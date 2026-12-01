@@ -87,7 +87,7 @@ And the plugin, which is what a consumer actually adds:
 
 | Artefact | For |
 |---|---|
-| `net.leibman:sbt-thicket` (`_sbt2_3`) | the build: GTK or Apple link flags, the Scala Native mode and GC, and the dependencies above. `ThicketGtkPlugin`, `ThicketMacPlugin`, `ThicketIosPlugin`; and, since after 0.2.0, `ThicketAndroidPlugin` (compiles for Android and hands the jars to the app's Gradle project, `docs/18`) |
+| `net.leibman:sbt-thicket` (`_sbt2_3`) | the build: GTK or Apple link flags, the Scala Native mode and GC, and the dependencies above. `ThicketGtkPlugin`, `ThicketMacPlugin`, `ThicketIosPlugin`; and, since 0.3.0, `ThicketAndroidPlugin` (compiles for Android and hands the jars to the app's Gradle project, `docs/18`) |
 
 The plugin takes the group id from the build that published it (`BuildInfo.organization`),
 as it takes the version, so it cannot ask for a group the framework was not published under.
@@ -207,6 +207,24 @@ None of it goes in the repository; `.gitignore` refuses `*.asc`, `*.gpg` and `.e
    version fails for anyone who copies it — measured: until 2026-11-12 all three defaulted to
    `0.1.0`, which was never published, and the GTK template failed to resolve
    `sbt-thicket_sbt2_3:0.1.0` with empty caches.
+
+### 0.3.0 (2026-12-01)
+
+Tag `v0.3.0` on `ee6071f`, the first release made with `bin/release.sh` from start to finish.
+The Mac built 70 modules (the new one is `thicket-camera-preview-apple`; 12 Swift static-library builds,
+across macOS and the iOS simulator); here every module was checked, 280 files signed and every signature
+verified; a 52 MB bundle went up as deployment `bc34a02a-d920-4a8c-babf-013949451a99`,
+validated, then published by hand. Everything since 0.2.0 is additive (a new module, the
+Android plugin, Apple fixes; `renderer-api` and `core` are unchanged), so §14.2 would have
+allowed 0.2.1; 0.3.0 because the owner ruled out a 0.2.1 after 0.2.0.
+
+From Central alone, the same day: `THICKET_VERSION=0.3.0 bin/verify-getting-started.sh` passed
+(GTK binary 6,089,368 bytes, up for 10 s), and `bin/verify-getting-started-android.sh` passed
+on the `s2test` emulator (debug APK 3,320,294 bytes; the counter read 0, a tap made it 1). The
+Apple one is the Mac's to run.
+
+`main`'s Linux CI was red at the tag, in the Android verify script only (sbt arguments joined
+by a space in CI; #165); `checkLinux`, the GTK self-tests and Apple CI passed on `ee6071f`.
 
 ### 0.2.0, the first release (2026-11-09)
 
