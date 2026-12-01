@@ -7,7 +7,7 @@
 **Native thick-client UIs in Scala 3.** One `Element` tree, real platform widgets —
 `android.view.*` on Android, UIKit/AppKit on iOS and macOS, GTK4 on Linux.
 
-Scala 3.9 · sbt 2.0.9 · Scala Native 0.5.12 · Apache-2.0 · **pre-release, 0.2.0 on Maven Central**
+Scala 3.9 · sbt 2.0.9 · Scala Native 0.5.12 · Apache-2.0 · **pre-release, 0.3.0 on Maven Central**
 
 <p align="center">
   <img src="docs/screenshots/android-todo.png" width="260" alt="The demo app on Android">
@@ -35,7 +35,7 @@ accessibility comes with the control rather than being retrofitted onto a canvas
 | Widgets | **26 of 32** as widgets, all 26 measured on every renderer (`TabView` reached AppKit and UIKit in [#69](https://github.com/rleibman/thicket/issues/69); `RadioGroup` and `Stepper`, built as §12.2a exceptions, in [#150](https://github.com/rleibman/thicket/issues/150): radio `NSButton`s and an iOS checkmark list, `NSStepper` and `UIStepper`). **32 of 32** covered, counting the six the framework provides another way (SafeArea and Link as props, List as `LazyColumn`, NavigationStack as `Nav`, Menu as a context-menu prop, Toolbar as screen actions) → [docs/12](docs/12-component-status.md) |
 | Navigation | Native container on all four: `AdwNavigationView`, a `FrameLayout` + `Slide`, `UINavigationController`, a macOS sidebar. Back gesture and title bar are the platform's own |
 | Theming | By role, scoped to a subtree with `Provide` |
-| Published artefacts | **0.2.0 on Maven Central** (2026-11-09), group `net.leibman`, 69 modules: the framework, every renderer and device service, and the `sbt-thicket` plugin. Two known Apple faults in it, fixed on `main` by #159. [docs/14](docs/14-releasing.md) |
+| Published artefacts | **0.3.0 on Maven Central** (2026-12-01), group `net.leibman`, 70 modules: the framework, every renderer and device service, and the `sbt-thicket` plugin with `ThicketAndroidPlugin`. 0.2.0 (2026-11-09) is the one before it. [docs/14](docs/14-releasing.md) |
 | API stability | **None.** Expect breaking changes without notice |
 | Windows | Not started, and out of the 0.1 scope |
 
@@ -45,12 +45,10 @@ toolkit. Where a prop is handled but not yet honoured on a platform, docs/12 §1
 
 What is genuinely missing: nothing from the v1 catalogue — its last two entries, Radio and
 Stepper, are built as §12.2a exceptions (#150). An app can be built from outside this repo,
-from Maven Central alone, on GTK, macOS and the iOS simulator — `bin/verify-getting-started.sh`
+from Maven Central alone, on GTK, Android, macOS and the iOS simulator —
+`bin/verify-getting-started.sh`, `bin/verify-getting-started-android.sh` (on the emulator)
 and `bin/verify-getting-started-apple.sh` check exactly that, by building a template outside
-the repo against the released artefacts and running it. Android has its template and plugin
-too (`templates/hello-thicket-android`, `ThicketAndroidPlugin`, checked on the emulator by
-`bin/verify-getting-started-android.sh`), but they are newer than 0.2.0: until the next
-release an Android app needs a local publish. And the Apple jars carry simulator-only Swift
+the repo against the released artefacts and running it. And the Apple jars carry simulator-only Swift
 libraries, so nothing runs on a real iPhone yet (#161).
 
 ## Getting started
@@ -171,7 +169,7 @@ sbt nativeLink && ./target/out/native0.5/scala-3.9.0/hello-thicket/hello-thicket
 ```
 
 It depends on published artefacts rather than on this repo: by default the latest release on
-Maven Central, `0.2.0`. To build it against this checkout instead, publish locally first and
+Maven Central, `0.3.0`. To build it against this checkout instead, publish locally first and
 name that version:
 
 ```bash
@@ -236,8 +234,8 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 SDK's `android.jar` for compiling (from `ANDROID_HOME`), and `thicketApk` copies the app's
 jars into `android/app/libs` before running Gradle, which needs a non-EA JDK 17+
 (`JAVA_HOME`). `./bin/verify-getting-started-android.sh` builds it outside the repo, installs
-it on the emulator, and taps the button. `ThicketAndroidPlugin` is new since 0.2.0, so until
-the next release this needs the local publish above (with `rendererAndroid/publishLocal`).
+it on the emulator, and taps the button. `ThicketAndroidPlugin` is in releases from 0.3.0 on;
+against this checkout, use the local publish above with `rendererAndroid/publishLocal` added.
 
 `./bin/verify-getting-started.sh` checks all of the above still works, by building the
 template outside the repo against a fresh local publish. See

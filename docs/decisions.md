@@ -72,6 +72,11 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-01 — **0.3.0 released, as a minor version.** The changes since 0.2.0 are additive
+  (a new module, `ThicketAndroidPlugin`, Apple fixes), so 0.2.1 would have been allowed; the
+  owner had ruled out a 0.2.1 after 0.2.0 (2026-11-09). Tag `v0.3.0` on `ee6071f`; 70
+  modules, deployment `bc34a02a…`, published by the owner. The templates now default to 0.3.0 — the Android one had defaulted to 0.2.0, which
+  has no `ThicketAndroidPlugin`. Details in docs/14 §14.5.
 - 2026-11-12 — **An Android app outside this repository: an sbt plugin, and a Gradle project the
   app owns** (`docs/18`, option A; the owner's choice).
   - **Built:** `ThicketAndroidPlugin` in `sbt-thicket` adds `thicket-renderer-android`,
