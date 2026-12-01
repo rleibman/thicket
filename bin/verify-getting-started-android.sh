@@ -45,9 +45,9 @@ if [ -n "${THICKET_VERSION:-}" ]; then
 else
   echo "== publishing the framework locally =="
   modules/renderer-android/setup.sh >/dev/null
-  sbt --error \
-    "signalsJVM/publishLocal; rendererApiJVM/publishLocal; coreJVM/publishLocal" \
-    "rendererAndroid/publishLocal; sbtThicket/publishLocal"
+  # One argument: CI's sbt joins separate arguments with a space, which runs two commands
+  # together ("coreJVM/publishLocal rendererAndroid/publishLocal", main's CI 2026-11-16).
+  sbt --error "signalsJVM/publishLocal; rendererApiJVM/publishLocal; coreJVM/publishLocal; rendererAndroid/publishLocal; sbtThicket/publishLocal"
   vers=$(sbt --error "print coreJVM/version; print sbtThicket/version" | tr -d '\r' |
     sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g' | grep -E '^[0-9]' | tail -2 || true)
   ver=$(echo "$vers" | head -1)
