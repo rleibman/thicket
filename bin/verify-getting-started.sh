@@ -32,13 +32,8 @@ if [ -n "${THICKET_VERSION:-}" ]; then
   export SBT_OPTS="${SBT_OPTS:-} -Dsbt.ivy.home=$work/ivy -Dsbt.global.base=$work/sbt-global -Dsbt.boot.directory=$HOME/.sbt/boot"
 else
   echo "== publishing the framework locally =="
-  sbt --error \
-    "signalsJVM/publishLocal; signalsNative/publishLocal" \
-    "rendererApiJVM/publishLocal; rendererApiNative/publishLocal" \
-    "coreJVM/publishLocal; coreNative/publishLocal" \
-    "effectZioJVM/publishLocal; effectZioNative/publishLocal" \
-    "rendererGtk/publishLocal" \
-    "sbtThicket/publishLocal"
+  # One argument: CI's sbt joins separate arguments with a space (see the Android script).
+  sbt --error "signalsJVM/publishLocal; signalsNative/publishLocal; rendererApiJVM/publishLocal; rendererApiNative/publishLocal; coreJVM/publishLocal; coreNative/publishLocal; effectZioJVM/publishLocal; effectZioNative/publishLocal; rendererGtk/publishLocal; sbtThicket/publishLocal"
 
   vers=$(sbt --error "print coreJVM/version; print sbtThicket/version" | tr -d '\r' | sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g' | grep -E '^[0-9]' | tail -2)
   ver=$(echo "$vers" | head -1)
