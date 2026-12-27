@@ -5,7 +5,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
-export JAVA_HOME="${JAVA_HOME:-$(cs java-home --jvm temurin:21)}"
+export JAVA_HOME="${JAVA_HOME:-$(cs java-home --jvm temurin:25)}"
 export PATH="$ANDROID_HOME/platform-tools:$JAVA_HOME/bin:$PATH"
 
 "$root/modules/renderer-android/setup.sh" >/dev/null
@@ -30,6 +30,7 @@ sv=$(sed -n 2p <<<"$vers")
 [ -n "$ver" ] && [ -n "$sv" ] || { echo "could not read the project version from sbt" >&2; exit 1; }
 echo "   version $ver, Scala $sv"
 
+mkdir -p "$here/app/libs"
 rm -f "$here"/app/libs/*.jar
 for module in thicket-signals thicket-renderer-api thicket-core \
               thicket-renderer-android thicket-examples-shared todo-android; do

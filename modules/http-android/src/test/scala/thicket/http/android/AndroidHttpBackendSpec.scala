@@ -127,14 +127,22 @@ object AndroidHttpBackendSpec extends ZIOSpecDefault {
         val r = scala.util.Try(basicRequest.get(uri"http://127.0.0.1:1/").send(AndroidHttpBackend()))
         assertTrue(r.failed.toOption.exists(_.isInstanceOf[SttpClientException.ConnectException]))
       },
-      test("repeatedHeaders: names compared without case, Content-Length left to sttp") {
-        val req = basicRequest
-          .header("x-a", "1")
-          .header("X-A", "2", DuplicateHeaderBehavior.Add)
-          .header("Content-Length", "1")
-          .header("Content-Length", "2", DuplicateHeaderBehavior.Add)
-          .get(uri"http://example.com/")
-        assertTrue(AndroidHttpBackend.repeatedHeaders(req) == List("x-a" -> List("1", "2")))
+      test("a header repeated under another case arrives each time, and Content-Length only once") {
+        val seen = new AtomicReference[List[String]](Nil)
+        val length = new AtomicReference[List[String]](Nil)
+        withServer { e =>
+          seen.set(Option(e.getRequestHeaders.get("X-A")).map(_.asScala.toList).getOrElse(Nil))
+          length.set(Option(e.getRequestHeaders.get("Content-Length")).map(_.asScala.toList).getOrElse(Nil))
+          reply(e, 200, "ok")
+        } { port =>
+          val r = basicRequest
+            .post(uri"http://127.0.0.1:$port/")
+            .body("ab")
+            .header("x-a", "1")
+            .header("X-A", "2", DuplicateHeaderBehavior.Add)
+            .send(AndroidHttpBackend())
+          assertTrue(r.code.code == 200, seen.get == List("1", "2"), length.get == List("2"))
+        }
       }
     ) @@ TestAspect.withLiveClock @@ TestAspect.sequential
 

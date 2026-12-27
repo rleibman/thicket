@@ -44,6 +44,9 @@ platform — but it does mean "we only added something" is not automatically com
 
 ## 14.3 What a consumer actually needs
 
+**Toolchain, from the release after 0.4.0:** sbt 2.0 or later for `sbt-thicket`, Scala 3.9.0 or later,
+Scala Native 0.5.13 or later, Scala.js 1.22.0 or later, Java 17 bytecode on Android (minSdk 26).
+
 The artefacts, with explicit suffixes, because sbt 2 has no `%%%`:
 
 | Artefact | For |
@@ -78,7 +81,7 @@ The artefacts, with explicit suffixes, because sbt 2 has no `%%%`:
 | `net.leibman:thicket-haptics-apple_native0.5_3` | haptic taps: iOS's feedback generators, macOS's `NSHapticFeedbackManager` (`thicket-haptics` comes with it); no Swift |
 | `net.leibman:thicket-http-apple_native0.5_3` | an sttp `SyncBackend` over `URLSession`, for iOS (no libcurl there), with its own Swift library inside the jar |
 | `net.leibman:thicket-http-gtk_native0.5_3` | an sttp `SyncBackend` over libcurl, in place of sttp's `CurlBackend`; libcurl is loaded at run time, so no `-dev` package |
-| `net.leibman:thicket-http-android_3` | sttp's `HttpURLConnectionBackend` with repeated headers and cancellation by interrupt (plain JVM bytecode, `-release 17`) |
+| `net.leibman:thicket-http-android_3` | sttp's `HttpURLConnectionBackend` with cancellation by interrupt (plain JVM bytecode, `-release 17`) |
 
 `thicket-signals` and `thicket-renderer-api` come in transitively; naming them is only
 necessary to write a renderer.

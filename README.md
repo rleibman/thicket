@@ -7,7 +7,7 @@
 **Native thick-client UIs in Scala 3.** One `Element` tree, real platform widgets —
 `android.view.*` on Android, UIKit/AppKit on iOS and macOS, GTK4 on Linux.
 
-Scala 3.9 · sbt 2.0.9 · Scala Native 0.5.12 · Apache-2.0 · **pre-release, 0.3.0 on Maven Central**
+Scala 3.9 · sbt 2.1.2 · Scala Native 0.5.13 · Apache-2.0 · **pre-release, 0.3.0 on Maven Central**
 
 <p align="center">
   <img src="docs/screenshots/android-todo.png" width="260" alt="The demo app on Android">
@@ -351,7 +351,7 @@ modules/
   renderer-apple/    AppKit + UIKit (Scala Native + Swift shim)
   http-apple/        an sttp backend over URLSession, for iOS (no libcurl) and macOS
   http-gtk/          an sttp backend over libcurl, for GTK (in place of sttp's CurlBackend)
-  http-android/      sttp's HttpURLConnectionBackend, with repeated headers and cancellation
+  http-android/      sttp's HttpURLConnectionBackend, with cancellation
 examples/
   shared/            TodoApp — the platform-free demo every host mounts
   counter-gtk/       the todo app on GTK (the name predates it)

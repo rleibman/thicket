@@ -29,8 +29,9 @@ p.setString(1, "hello"); p.executeUpdate(); p.close()
   - **On Native:** `com.github.lolgab::magnum` 1.3.1 works. Five of seven checks pass; the
     two failures are the driver's missing batches and `setFetchSize`.
   - **On Android:** the official `com.augustnagro::magnum` 1.3.1 does not run, because it
-    calls `System.getLogger`, which Android lacks. With that one line made lazy, it passes
-    all seven (`docs/16` §16.5).
+    calls `System.getLogger`, which Android lacks; 2.0.0 does the same. With that one line made
+    lazy and the app's own `SqlLogger`, 1.3.1 passed all seven, but that is not a fix upstream
+    can take (`docs/16` §16.5).
 - **Apple links the system SQLite.** The amalgamation costs 1.09 MiB of an iOS app in
   `releaseFast` + `LTO.full` (measured on the gallery, 2026-10-22: 8 576 040 B stripped with
   it, 7 433 528 B with `libsqlite3`), and iOS and macOS ship the library. In the app's build:

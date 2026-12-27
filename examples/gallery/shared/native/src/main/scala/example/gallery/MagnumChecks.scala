@@ -48,7 +48,9 @@ case class MagnumMealCreator(
   * level of the file that holds `connect`, and Android has no `System.getLogger`. R8 refuses to build the APK, and past
   * that every call fails with `NoSuchMethodError`. Measured 2026-10-21 on the `s2test` emulator, with one line changed
   * in Magnum — that logger made a `lazy val`, as the Native build already has it — and `SqlLogger.NoOp`: all seven of
-  * these pass over Thicket's Android driver. They move to shared code when Magnum has that change.
+  * these pass over Thicket's Android driver. That change alone is not enough upstream: Magnum's default logger would
+  * still fail on Android, and 2.0.0 creates the logger the same way. They move to shared code when a Magnum release
+  * runs on Android (docs/16 §16.5).
   */
 object MagnumChecks {
 

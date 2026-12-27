@@ -8,7 +8,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
 
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
-export JAVA_HOME="${JAVA_HOME:-$(cs java-home --jvm temurin:21)}"
+export JAVA_HOME="${JAVA_HOME:-$(cs java-home --jvm temurin:25)}"
 export PATH="$ANDROID_HOME/platform-tools:$JAVA_HOME/bin:$PATH"
 
 "$root/modules/renderer-android/setup.sh" >/dev/null
