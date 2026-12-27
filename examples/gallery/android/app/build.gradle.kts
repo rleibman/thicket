@@ -44,11 +44,11 @@ dependencies {
   implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar"))))
   implementation("org.scala-lang:scala3-library_3:3.9.0")
   // The gallery runs one ZIO effect (its Effects section), so the bridge's runtime ships with it.
-  implementation("dev.zio:zio_3:2.1.26")
-  implementation("dev.zio:zio-streams_3:2.1.26")
+  implementation("dev.zio:zio_3:2.1.27")
+  implementation("dev.zio:zio-streams_3:2.1.27")
   // The HTTP checks: sttp and caliban-client, at build.sbt's sttpV and calibanV.
-  implementation("com.softwaremill.sttp.client4:core_3:4.1.0")
-  implementation("com.softwaremill.sttp.client4:jsoniter_3:4.1.0")
-  implementation("com.softwaremill.sttp.client4:json-common_3:4.1.0")
-  implementation("com.github.ghostdogpr:caliban-client_3:3.2.0")
+  implementation("com.softwaremill.sttp.client4:core_3:4.1.6")
+  implementation("com.softwaremill.sttp.client4:jsoniter_3:4.1.6")
+  implementation("com.softwaremill.sttp.client4:json-common_3:4.1.6")
+  implementation("com.github.ghostdogpr:caliban-client_3:3.2.1")
 }

@@ -89,7 +89,9 @@ developers := List(
 // to keep binary compatibility within a minor line once it reaches 1.0 — see docs/14.
 versionScheme := Some("early-semver")
 
-val zioV = "2.1.26"
+// Not 2.1.28: it calls `java.lang.Runtime.version()` at startup, which Android does not have, and every Android app gets
+// this version through thicket-effect-zio (docs/decisions.md, 2026-12-27).
+val zioV = "2.1.27"
 
 /** Coverage settings, applied to every module that has JVM tests.
   *
@@ -388,8 +390,8 @@ lazy val rendererApple = project
   * with `cs complete-dep com.softwaremill.sttp.client4:core_native0.5_3:` and
   * `cs complete-dep com.github.ghostdogpr:caliban-client_native0.5_3:`.
   */
-val sttpV = "4.1.0"
-val calibanV = "3.2.0"
+val sttpV = "4.1.6"
+val calibanV = "3.2.1"
 
 /** HTTP for GTK: an sttp `SyncBackend` over libcurl, in place of sttp's own `CurlBackend` (docs/16 §16.4). libcurl is
   * loaded with `dlopen`, so neither building nor starting an app needs its `-dev` package; `thicket_curl.c` (in the
@@ -405,7 +407,7 @@ lazy val httpGtk = project
     libraryDependencies ++= zioTestNative :+ ("com.softwaremill.sttp.client4" % "core_native0.5_3" % sttpV)
   )
 
-/** HTTP for Android: sttp's `HttpURLConnectionBackend`, with repeated headers and cancellation by interrupt (docs/16
+/** HTTP for Android: sttp's `HttpURLConnectionBackend`, with cancellation by interrupt (docs/16
   * §16.4). Plain JVM — it uses no Android API — so its tests run on the desktop JDK, in `root`.
   */
 lazy val httpAndroid = project
@@ -481,7 +483,7 @@ lazy val effectZio = crossProject(JVMPlatform, NativePlatform)
     libraryDependencies ++= zioTestNative ++ Seq(
       "dev.zio"           % s"zio_native0.5_3"            % zioV,
       "dev.zio"           % s"zio-streams_native0.5_3"    % zioV,
-      "io.github.cquiroz" % "scala-java-time_native0.5_3" % "2.7.0"
+      "io.github.cquiroz" % "scala-java-time_native0.5_3" % "2.11.0"
     )
   )
 
@@ -537,7 +539,7 @@ lazy val sqlite = crossProject(JVMPlatform, NativePlatform)
   .settings(commonSettings, zioTestFramework, name := "thicket-sqlite", description := "Thicket: SQLite through JDBC, with the driver included on Scala Native")
   .jvmSettings(
     scalacOptions ++= Seq("-release", "17"),
-    libraryDependencies ++= zioTestJvm :+ ("org.xerial" % "sqlite-jdbc" % "3.53.4.0" % Test)
+    libraryDependencies ++= zioTestJvm :+ ("org.xerial" % "sqlite-jdbc" % "3.55.0.0" % Test)
   )
   .nativeSettings(
     libraryDependencies ++= zioTestNative :+ ("com.github.lolgab" % "scala-native-jdbc-sqlite_native0.5_3" % "0.0.7")
@@ -1093,7 +1095,7 @@ lazy val galleryShared = crossProject(JVMPlatform, NativePlatform)
   .settings(commonSettings, name := "thicket-gallery-shared", publish / skip := true)
   .jvmSettings(scalacOptions ++= Seq("-release", "17"))
   // Magnum, the typed layer over JDBC the docs point apps to (docs/16 §16.5), checked against the Native driver. Native
-  // only: the official build does not run on Android (see MagnumChecks).
+  // only: the official build does not run on Android, 1.3.1 or 2.0.0 (see MagnumChecks).
   .nativeSettings(libraryDependencies += "com.github.lolgab" % "magnum_native0.5_3" % "1.3.1")
 
 
@@ -1201,7 +1203,7 @@ lazy val httpChecks = crossProject(JVMPlatform, NativePlatform)
   .in(file("examples/http/checks"))
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
   .settings(commonSettings, name := "http-checks", publish / skip := true)
-  // caliban-client 3.2.0 was built against sttp 4.0.27; its JSON modules follow core to 4.1.0.
+  // caliban-client brings an older sttp than `sttpV`; its JSON modules follow core to `sttpV`.
   .jvmSettings(
     scalacOptions ++= Seq("-release", "17"),
     libraryDependencies ++= Seq(
@@ -1295,11 +1297,9 @@ lazy val shimGen = project
   * the same method on the same bytes. The alternative, this build depending on the published plugin, is circular: the
   * renderer could not be built until the plugin had been released.
   *
-  * `scalaVersion` is pinned to the Scala **sbt itself** is built with, which `ThisBuild / scalaVersion := "3.9.0"`
-  * would otherwise override. Being straight about the evidence: I expected 3.9.0 to break the consumer's meta-build,
-  * because that is compiled by sbt's own Scala and a 3.8 compiler cannot read 3.9 TASTy. It did not — the template
-  * loaded and linked against a plugin compiled with 3.9.0. So this is a precaution, for a consumer on an sbt older
-  * than ours rather than a failure I reproduced, and it costs nothing: the plugin's sources compile under both.
+  * `scalaVersion` and `pluginCrossBuild / sbtVersion` are those of the **oldest sbt the plugin serves** (2.0.9), not of
+  * the sbt that builds this repository. A consumer's meta-build is compiled by their sbt's own Scala, and a plugin
+  * compiled with 3.9 (sbt 2.1) cannot be read by the 3.8 of sbt 2.0.x.
   */
 lazy val sbtThicket = project
   .in(file("tools/sbt-thicket"))
@@ -1309,7 +1309,10 @@ lazy val sbtThicket = project
   .settings(
     name      := "sbt-thicket", description := "Thicket: the sbt plugin that sets up a Thicket app's build for GTK, macOS or iOS",
     sbtPlugin := true,
-    // org.scala-sbt:main_3:2.0.9 depends on scala3-library_3 3.8.4. Raise this only together with sbt.
+    // Built against sbt 2.0.9 although this build runs a newer one: sbt 2.1 is on Scala 3.9, and a plugin compiled
+    // for it does not load in sbt 2.0.x. One built for 2.0 works in both.
+    pluginCrossBuild / sbtVersion := "2.0.9",
+    // org.scala-sbt:main_3:2.0.9 depends on scala3-library_3 3.8.4. Raise the two only together.
     scalaVersion := "3.8.4",
     // ...and 3.8.4 has no 3.9 source level to ask for.
     scalacOptions -= "-source:3.9",
@@ -1318,7 +1321,7 @@ lazy val sbtThicket = project
     // The plugin needs `nativeConfig`, so it depends on the plugin that defines it — which also means a consumer's
     // `project/plugins.sbt` no longer adds sbt-scala-native itself, and `enablePlugins(ThicketGtkPlugin)` enables
     // `ScalaNativePlugin` too.
-    addSbtPlugin("org.scala-native" % "sbt-scala-native" % "0.5.12"),
+    addSbtPlugin("org.scala-native" % "sbt-scala-native" % "0.5.13"),
     libraryDependencies ++= zioTestJvm
   )
 

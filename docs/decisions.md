@@ -72,6 +72,42 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-27 — **Tech refresh: every pin at the newest version published by 2026-12-13.**
+  - **Moved:** sbt 2.0.9 → 2.1.2; Scala Native 0.5.12 → 0.5.13; sbt-git 2.1.0 → 3.0.0, sbt-buildinfo
+    0.13.1 → 0.14.0, sbt-pgp 2.3.1 → 2.4.0, sbt-scoverage 2.4.4 → 2.4.5; ZIO 2.1.26 → 2.1.27;
+    scala-java-time 2.7.0 → 2.11.0; sttp 4.1.0 → 4.1.6; caliban-client 3.2.0 → 3.2.1; sqlite-jdbc
+    3.53.4.0 → 3.55.0.0 (tests only); AGP 9.4.1 → 9.5.3, Gradle 9.7.1 → 9.9.4; build JDK 21 → 25;
+    `setup-java` 6.1.0 → 6.3.0, `setup-sbt` 1.5.12 → 1.6.0.
+  - **Not ZIO 2.1.28.** It calls `java.lang.Runtime.version()` at startup (`javap -c` on `zio_3`:
+    2.1.28 references it and `Runtime$Version`, 2.1.26 and 2.1.27 do not). Android has neither, so R8
+    refuses the build and the app would not start; no JVM test shows it. `thicket-effect-zio` would
+    push it onto every Android app. Before moving ZIO, check the jar for classes Android lacks, and
+    build and start a release APK.
+  - **Not Scala 3.10.1.** A library's Scala version is the oldest its users may have (TASTy), so it
+    would put every app on 3.9 (the LTS) below 0.5.0's minimum. This departs from "newest stable" in
+    the table above until the owner says otherwise.
+  - **Not Scala.js 1.23.0:** its output cannot be linked by 1.22, and nothing here needs it.
+  - **Not compileSdk/targetSdk 37** (the platform is not installed here) and not a higher minSdk or
+    Java target: still 36, 26 and 17. Deployment targets (iOS 17, macOS 13) are unchanged.
+  - **Too new on 2026-12-13:** sbt 2.1.3 and 2.1.4, Scala Native 0.5.14, sttp 4.2.0, caliban 3.3.0,
+    `setup-sbt` 1.6.1.
+  - **`sbt-thicket` still serves sbt 2.0.x.** sbt 2.1 runs on Scala 3.9, and a plugin built for it
+    does not load in 2.0, so the plugin is built for sbt 2.0.9 (`pluginCrossBuild / sbtVersion`).
+  - **Users of 0.5.0 need Scala Native 0.5.13** (`sbt-thicket` brings its plugin); ZIO, sttp and
+    caliban-client move with the dependency.
+  - **`AndroidHttpBackend` no longer re-adds repeated headers.** sttp 4.1.1 sends them itself, and
+    with both, the JDK's `HttpURLConnection` sent one value twice. It now only adds cancellation.
+  - **For the Mac to check:** Scala Native 0.5.13 supports iOS itself (`LinktimeInfo.isIOS`;
+    `isMac` is narrowed to macOS), so the `target.os -> "darwin"` override in `ThicketNativeFlags.ios`
+    may now be unnecessary, or wrong. LTO builds also use a different exception handling by default.
+  - **Left deprecated:** AGP warns about `android.enableR8.fullMode=false`, which Scala still needs
+    (S2), and a `Configuration.setVisible` notice comes from a plugin, not from our files.
+  - **Found on the way:** `examples/todo-android/build.sh` failed on a fresh clone (no `app/libs`).
+  - **Measured on Linux:** `checkLinux`; GTK gallery 154 and counter 69; `httpLinux`; Android gallery
+    and todo self-tests on `s2test` (release APKs, R8); both getting-started scripts, locally and
+    against 0.3.0 from Central, the Android one as a release APK too; the GTK template on sbt 2.0.9
+    against the plugin published from here. **Nothing Apple has been linked or run.**
+
 - 2026-12-27 — **A photo from the preview as bytes, and larger than the preview**.
   `CameraPreview.captureBytes` hands over the JPEG: on Android from memory, never a file; elsewhere through
   `capture`'s file, deleted once read (a default in the trait, so Apple needs no change now).

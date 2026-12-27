@@ -15,7 +15,7 @@
 #                                                                from repo1.maven.org)
 #
 # Needs: the Android SDK (ANDROID_HOME, default ~/Android/Sdk) with platforms;android-36, a
-# non-EA JDK 17+ for Gradle (JAVA_HOME, else coursier's temurin:21), and an emulator or device
+# non-EA JDK 17+ for Gradle (JAVA_HOME, else coursier's temurin:25), and an emulator or device
 # on adb. With none attached it fails, unless ALLOW_NO_DEVICE=1, which stops after the APK.
 # VARIANT=release builds and checks the R8-shrunk APK (`sbt thicketApkRelease`) instead: the
 # variant where Scala's run-time failures on Android live (docs/09 §9.3c).
@@ -27,7 +27,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
-export JAVA_HOME="${JAVA_HOME:-$(cs java-home --jvm temurin:21)}"
+export JAVA_HOME="${JAVA_HOME:-$(cs java-home --jvm temurin:25)}"
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 app_id=dev.thicket.hello
 variant="${VARIANT:-debug}"

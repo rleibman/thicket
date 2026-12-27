@@ -152,7 +152,7 @@ Android:
   buffers, so no Scala runs inside curl and its waits run with the thread Unmanaged; it waits
   in 50 ms slices, checking for an interrupt; errors are sttp's. `curl_easy_setopt`, variadic, goes
   through a few lines of C in the jar. **12 of 12**; a collection meanwhile takes 1 ms.
-- **`thicket-http-android`: `AndroidHttpBackend`.** sttp's backend, with a repeated header
+- **`thicket-http-android`: `AndroidHttpBackend`.** *(Since sttp 4.1.1 sttp sends repeated headers itself, and the backend only adds cancellation.)* sttp's backend, with a repeated header
   added back by `addRequestProperty` once sttp has set its own, and the exchange on a worker
   so that an interrupted caller returns at once and disconnects the connection, which on
   Android closes the socket (the server sees the hang-up). It refuses the main thread itself,
@@ -252,7 +252,7 @@ What Thicket provides, then, is small, and none of it is a query language:
 **Query libraries are the app's choice, and one exists on both runtimes.** The author of
 the Native driver also publishes Scala Native builds of Magnum
 (`com.github.lolgab::magnum` 1.3.1, the same version as the official
-`com.augustnagro::magnum` 1.3.1 on the JVM) and of ScalaSql (`com.github.lolgab::scalasql`
+`com.augustnagro::magnum` 1.3.1 on the JVM, where 2.0.0 has since followed) and of ScalaSql (`com.github.lolgab::scalasql`
 0.1.15, well behind the official 0.3.x). Quill has none.
 
 **Measured, 2026-10-21:** a scala-cli spike on Scala 3.9.0 and Scala Native 0.5.12, with
@@ -279,14 +279,22 @@ and `query.iterator` (`setFetchSize`).
 - **At run time:** with that warning suppressed, the first call fails with
   `NoSuchMethodError: No static method getLogger`, and every later one with
   `NoClassDefFoundError`.
-- **The fix is one line.** Built from the v1.3.1 tag with that `val` made a `lazy val`, as the
-  Native build already has it, and run with `SqlLogger.NoOp` so the logger is never created,
-  all seven `MagnumChecks` pass on Android over Thicket's driver, batches and the iterator
-  included.
+- **With one line changed, and the app's own logger:** built from the v1.3.1 tag with that
+  `val` made a `lazy val`, as the Native build already has it, and run with `SqlLogger.NoOp`
+  so the logger is never created, all seven `MagnumChecks` pass on Android over Thicket's
+  driver, batches and the iterator included.
 
-So Magnum is a typed layer with the same API everywhere, once that line is changed upstream.
-Until then the gallery runs `MagnumChecks` on Native only, and the Android build does not
-depend on Magnum.
+**That line is not enough upstream** (as of 2026-12-27). Magnum's default logger,
+`SqlLogger.Default`, would still create a `System.Logger` and fail on Android: the lazy `val`
+helps only an app that passes its own `SqlLogger`. The pull request that made it lazy
+(AugustNagro/magnum#171) was answered by the maintainer on 2026-11-07: it won't work, and
+Magnum would have to switch to slf4j. Magnum 2.0.0 (2026-11-08) still creates the logger in a
+top-level `val` in `util.scala`, so it does not run on Android any more than 1.3.1 does. A
+version on slf4j has been written and is being tested on Android; it is not upstream. The
+Scala Native build, `com.github.lolgab::magnum`, is still at 1.3.1, with the `lazy val`.
+
+So Magnum is not yet a typed layer for both runtimes. Until it runs on Android, the gallery
+runs `MagnumChecks` on Native only, and the Android build does not depend on Magnum.
 
 ## 16.6 The shape of the API
 

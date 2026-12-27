@@ -100,7 +100,7 @@ compiling them. The heap is in `.jvmopts`.
 
 | Machine | OS | Use for |
 |---|---|---|
-| This box | Linux (Ubuntu), clang 21, sbt, coursier, gradle, node 22; Android SDK at `~/Android/Sdk` with the `s2test` AVD (API 36); JDK 21 via `cs java-home --jvm temurin:21` | everything but Apple: core, signals, GTK, Android, CI |
+| This box | Linux (Ubuntu), clang 21, sbt, coursier, gradle, node 22; Android SDK at `~/Android/Sdk` with the `s2test` AVD (API 36); JDK 25 via `cs java-home --jvm temurin:25` | everything but Apple: core, signals, GTK, Android, CI |
 | Laptop | macOS + Xcode | the Apple renderer and apps; `bin/verify-apple.sh`; the self-hosted runner for `.github/workflows/apple.yml` |
 | Windows box | Windows 10/11 | later (Win32/WinUI) |
 
