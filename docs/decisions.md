@@ -72,6 +72,11 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-27 — **A photo from the preview as bytes, and larger than the preview**.
+  `CameraPreview.captureBytes` hands over the JPEG: on Android from memory, never a file; elsewhere through
+  `capture`'s file, deleted once read (a default in the trait, so Apple needs no change now).
+  `AndroidCameraPreview`'s `maxPhotoPixels` allows a photo larger than the 1920×1080 preview, in its shape.
+  Both additive: 0.3.1 or 0.4.0, the owner's choice.
 - 2026-12-01 — **0.3.0 released, as a minor version.** The changes since 0.2.0 are additive
   (a new module, `ThicketAndroidPlugin`, Apple fixes), so 0.2.1 would have been allowed; the
   owner had ruled out a 0.2.1 after 0.2.0 (2026-11-09). Tag `v0.3.0` on `ee6071f`; 70

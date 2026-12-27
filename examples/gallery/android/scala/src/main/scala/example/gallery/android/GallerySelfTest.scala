@@ -984,6 +984,14 @@ object GallerySelfTest {
       }
     var first: Option[Array[Int]] = None
     var framesBefore = 0
+    var bytes: Option[Option[Array[Byte]]] = None
+    var filesBefore = Set.empty[String]
+    // Every file under the app's cache, by name: a photo kept in memory adds none.
+    def cached: Set[String] = {
+      val all = java.nio.file.Files.walk(activity.getCacheDir.toPath)
+      try all.toArray.map(_.toString).toSet
+      finally all.close()
+    }
     List(
       () => {
         // A TextureView gets its surface when it is drawn: bring the section on screen.
@@ -1037,6 +1045,38 @@ object GallerySelfTest {
           photo.exists(p => p.startsWith(activity.getCacheDir.toPath) && java.nio.file.Files.size(p) > 1000) &&
             bounds.isDefined && size.exists(s => bounds.contains(s) || bounds.contains(s.swap)),
           s"$photo; decoded $bounds; preview/JPEG size $size"
+        )
+        filesBefore = cached
+        preview.foreach(_.captureBytes(b => bytes = Some(b)))
+      },
+      Await(10000, () => bytes.isDefined),
+      () => {
+        val decoded = bytes.flatten.map(b => android.graphics.BitmapFactory.decodeByteArray(b, 0, b.length))
+        val added = cached -- filesBefore
+        check(
+          "Preview: a photo as bytes is a JPEG, and no file is left or made for it",
+          decoded.exists(b => b != null && b.getWidth > 100) && added.isEmpty,
+          s"${bytes.flatten.map(_.length)} bytes; decoded ${decoded
+              .map(b => if b == null then "nothing" else s"${b.getWidth}x${b.getHeight}")}; files added: $added"
+        )
+        def sizes(all: (Int, Int)*) =
+          all.toList.map(
+            (
+              w,
+              h
+            ) => android.util.Size(w, h)
+          )
+        val offered = sizes((4000, 3000), (4000, 2250), (3264, 2448), (3264, 1836), (1920, 1080), (1280, 720))
+        val shown = sizes((1920, 1080), (1440, 1080), (1280, 720))
+        def chosen(most: Long) = AndroidCameraPreview.sizesForTests.chooseSizes(shown, offered, most)
+        check(
+          "Preview: a photo may be larger than the preview, in its shape and within the most asked for",
+          chosen(AndroidCameraPreview.PreviewPixels) == (
+            android.util.Size(1920, 1080),
+            android.util.Size(1920, 1080)
+          ) &&
+            chosen(8000000L) == (android.util.Size(1920, 1080), android.util.Size(3264, 1836)),
+          s"${chosen(AndroidCameraPreview.PreviewPixels)}, ${chosen(8000000L)}"
         )
         drive("home")
       },

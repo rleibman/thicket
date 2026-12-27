@@ -16,7 +16,7 @@
 
 package thicket.camera.preview
 
-import java.nio.file.Path
+import java.nio.file.{Files, Path}
 import thicket.camera.preview.testing.FakeCameraPreview
 import thicket.device.Availability
 import zio.test.*
@@ -45,6 +45,22 @@ object CameraPreviewSpec extends ZIOSpecDefault {
         var after: Option[Option[Path]] = None
         p.capture(r => after = Some(r))
         assertTrue(before.contains(None), after.contains(Some(photo)), p.captures == 2)
+      },
+      test(
+        "a photo as bytes, on a platform with no way of its own: read from the capture's file, which is gone after"
+      ) {
+        val file = Files.write(Files.createTempFile("preview", ".jpg"), Array[Byte](1, 2, 3))
+        val fake = FakeCameraPreview(Some(file))
+        fake.runningNow.set(true)
+        // Only `capture` is the platform's: the trait's own `captureBytes`.
+        val p = new CameraPreview {
+          export fake.{availability, capture, facing, platformView, running}
+        }
+        var got: Option[Array[Byte]] = None
+        p.captureBytes(r => got = r)
+        var none: Option[Option[Array[Byte]]] = None
+        CameraPreview.unavailable("none here").captureBytes(r => none = Some(r))
+        assertTrue(got.map(_.toList).contains(List[Byte](1, 2, 3)), !Files.exists(file), none.contains(None))
       }
     )
 
