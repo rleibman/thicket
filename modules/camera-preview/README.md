@@ -42,6 +42,10 @@ val preview = AppleCameraPreview(device, storage.dirs.cache)   // needs an Owner
 - **`capture`** answers on the UI thread with a JPEG in `<cache>/thicket-preview/`, the
   preview's size where the camera offers one size for both (at most 1920×1080), or `None` when
   the preview is not running or a capture is under way (5 s at most).
+- **`captureBytes`** answers with the JPEG itself, for an app that encrypts a photo before it stores it: on Android
+  it is never in a file. On Apple it goes through `capture`'s file, read and deleted at once.
+- **The photo's size:** `AndroidCameraPreview(context, device, maxPhotoPixels = 8_000_000)` takes the largest JPEG in the
+  preview's shape within that many pixels, for small print. The default is the preview's own size.
 - **Orientation** is composed by hand, since Camera2 does not do it: the view's transform turns
   the frame back by the display's rotation and scales it to the fit; the JPEG carries
   `JPEG_ORIENTATION` as `CaptureRequest` documents it.
@@ -74,7 +78,8 @@ val preview = AppleCameraPreview(device, storage.dirs.cache)   // needs an Owner
 
 ## How it is checked
 
-- `CameraPreviewSpec` (JVM and Native, 2 tests): `CameraPreview.unavailable` and the fake.
+- `CameraPreviewSpec` (JVM and Native, 3 tests): `CameraPreview.unavailable`, the fake, and `captureBytes` where
+  the platform has no way of its own.
 - The Android gallery, on the `s2test` emulator, whose back camera is a rendered scene and which
   has no front camera: the preview runs with the back camera open; frames keep arriving and the
   picture is not blank; a capture is a JPEG in the cache of the size the session runs at

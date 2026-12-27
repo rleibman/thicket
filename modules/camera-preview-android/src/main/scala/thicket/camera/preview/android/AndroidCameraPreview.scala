@@ -49,13 +49,19 @@ import thicket.signals.{Owner, Signal, Var}
   *   - **Orientation** is composed by hand, as Camera2 does not: the texture is upright in the device's natural
   *     orientation, so the view's transform turns it back by the display's rotation and scales it to the fit.
   *   - **One preview at a time** in the app: a second answers `Unavailable` while the first holds the camera.
-  *   - Everything but the JPEG's write runs on the UI thread, the camera's callbacks included; the write is on a thread
-  *     of the preview's own.
+  *   - Everything but reading and writing the JPEG runs on the UI thread, the camera's callbacks included; those are on
+  *     a thread of the preview's own.
+  *
+  * @param maxPhotoPixels
+  *   the most pixels a photo has: the largest JPEG size the camera offers within it and in the preview's shape, so that
+  *   what is seen is what is taken. The preview itself never goes past 1920×1080. The default is that size too; a photo
+  *   of a page of small print wants more (8 million, say).
   */
 final class AndroidCameraPreview(
-  context:     Context,
-  device:      Device
-)(using owner: Owner
+  context:        Context,
+  device:         Device,
+  maxPhotoPixels: Long = AndroidCameraPreview.PreviewPixels
+)(using owner:    Owner
 ) extends CameraPreview {
 
   import AndroidCameraPreview.*
@@ -88,7 +94,7 @@ final class AndroidCameraPreview(
   /** Bumped by every stop, so a callback for a camera asked for before it is ignored (and that camera closed). */
   private var generation = 0
   private var opening = false
-  private var capturing: Option[Option[Path] => Unit] = None
+  private var capturing: Option[Capture] = None
 
   // Follows the app in and out of the foreground, and the facing the app asks for.
   locally {
@@ -131,11 +137,14 @@ final class AndroidCameraPreview(
 
     }
 
-  def capture(onResult: Option[Path] => Unit): Unit =
+  def capture(onResult: Option[Path] => Unit): Unit = take(Capture.ToFile(onResult))
+
+  override def captureBytes(onResult: Option[Array[Byte]] => Unit): Unit = take(Capture.InMemory(onResult))
+
+  private def take(wanted: Capture): Unit =
     (open, capturing) match {
       case (Some(o), None) =>
-        capturing = Some(onResult)
-        val g = generation
+        capturing = Some(wanted)
         val request = o.camera.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE)
         request.addTarget(o.reader.getSurface)
         request.set(CaptureRequest.JPEG_ORIENTATION, Integer.valueOf(jpegOrientation(o)))
@@ -147,15 +156,15 @@ final class AndroidCameraPreview(
                 session: CameraCaptureSession,
                 request: CaptureRequest,
                 failure: CaptureFailure
-              ): Unit = finishCapture(None)
+              ): Unit = finishCapture()
             },
             main
           )
         )
-        if sent.isFailure then finishCapture(None)
+        if sent.isFailure then finishCapture()
         // A capture the camera never answers must still answer the app.
-        else main.postDelayed(() => if generation == g then finishCapture(None), CaptureTimeoutMs)
-      case _ => onResult(None)
+        else main.postDelayed(() => if capturing.exists(_ eq wanted) then finishCapture(), CaptureTimeoutMs)
+      case _ => wanted.nothing()
     }
 
   /** For the self-tests: what the preview is doing, read on the UI thread. */
@@ -306,7 +315,7 @@ final class AndroidCameraPreview(
       if g == generation then stop("no output sizes")
       return
     }
-    val (previewSize, jpegSize) = chooseSizes(previewSizes, jpegSizes)
+    val (previewSize, jpegSize) = chooseSizes(previewSizes, jpegSizes, maxPhotoPixels)
     val sensor = Option(chars.get(CameraCharacteristics.SENSOR_ORIENTATION)).map(_.intValue).getOrElse(0)
     mounted match {
       case None               => camera.close()
@@ -315,7 +324,7 @@ final class AndroidCameraPreview(
         st.setDefaultBufferSize(previewSize.getWidth, previewSize.getHeight)
         val surface = Surface(st)
         val reader = ImageReader.newInstance(jpegSize.getWidth, jpegSize.getHeight, ImageFormat.JPEG, 2)
-        reader.setOnImageAvailableListener(r => saveJpeg(r, g), worker)
+        reader.setOnImageAvailableListener(r => readJpeg(r, g), worker)
         val sessionCallback = new CameraCaptureSession.StateCallback {
           def onConfigured(session: CameraCaptureSession): Unit =
             if g != generation then { session.close(); camera.close(); reader.close(); surface.release() }
@@ -355,21 +364,24 @@ final class AndroidCameraPreview(
     open = None
     holder = holder.filter(_ ne this)
     if runningVar.now then runningVar.set(false)
-    finishCapture(None)
+    finishCapture()
   }
 
-  private def finishCapture(result: Option[Path]): Unit =
-    capturing.foreach { cb =>
+  /** Answers the capture under way with nothing. */
+  private def finishCapture(): Unit =
+    capturing.foreach { c =>
       capturing = None
-      cb(result)
+      c.nothing()
     }
 
-  /** On the worker thread: the JPEG into the app's cache, then the answer on the UI thread. */
-  private def saveJpeg(
+  /** On the worker thread: the JPEG read, and written into the app's cache if a file was asked for; then the answer on
+    * the UI thread.
+    */
+  private def readJpeg(
     reader: ImageReader,
     g:      Int
   ): Unit = {
-    val written: Try[Option[Path]] = Try {
+    val read: Try[Option[Array[Byte]]] = Try {
       val image = reader.acquireLatestImage()
       if image == null then None
       else
@@ -377,14 +389,39 @@ final class AndroidCameraPreview(
           val buffer = image.getPlanes()(0).getBuffer
           val bytes = new Array[Byte](buffer.remaining)
           buffer.get(bytes)
-          val dir = app.getCacheDir.toPath.resolve("thicket-preview")
-          Files.createDirectories(dir)
-          Some(Files.write(dir.resolve(s"preview-${System.currentTimeMillis()}.jpg"), bytes))
+          Some(bytes)
         } finally image.close()
     }
-    written.failed.foreach(e => Log.w(Tag, s"camera preview: the photo could not be written: $e"))
-    val _ = main.post(() => if g == generation then finishCapture(written.toOption.flatten))
+    read.failed.foreach(e => Log.w(Tag, s"camera preview: the photo could not be read: $e"))
+    val _ = main.post(() => if g == generation then answer(read.toOption.flatten, g))
   }
+
+  /** On the UI thread: `photo` to whoever asked, as they asked for it. */
+  private def answer(
+    photo: Option[Array[Byte]],
+    g:     Int
+  ): Unit =
+    (capturing, photo) match {
+      case (Some(Capture.InMemory(onResult)), Some(bytes)) =>
+        capturing = None
+        onResult(Some(bytes))
+      case (Some(c @ Capture.ToFile(onResult)), Some(bytes)) =>
+        val _ = worker.post { () =>
+          val written = Try {
+            val dir = app.getCacheDir.toPath.resolve("thicket-preview")
+            Files.createDirectories(dir)
+            Files.write(dir.resolve(s"preview-${System.currentTimeMillis()}.jpg"), bytes)
+          }
+          written.failed.foreach(e => Log.w(Tag, s"camera preview: the photo could not be written: $e"))
+          val _ = main.post(() =>
+            if g == generation && capturing.exists(_ eq c) then {
+              capturing = None
+              onResult(written.toOption)
+            }
+          )
+        }
+      case _ => finishCapture()
+    }
 
   /** Degrees the display is turned from the device's natural orientation. */
   private def displayDegrees(v: View): Int =
@@ -448,6 +485,35 @@ final class AndroidCameraPreview(
 object AndroidCameraPreview {
 
   private val Tag = "thicket"
+
+  /** The most pixels the preview shows: 1920×1080. */
+  val PreviewPixels: Long = 1920L * 1080
+
+  /** For the self-tests: the sizes chosen from those a camera offers. */
+  object sizesForTests {
+
+    def chooseSizes(
+      preview:        List[Size],
+      jpeg:           List[Size],
+      maxPhotoPixels: Long
+    ): (Size, Size) = AndroidCameraPreview.chooseSizes(preview, jpeg, maxPhotoPixels)
+
+  }
+
+  /** A photo asked for, and how it is wanted. */
+  private enum Capture {
+
+    case ToFile(onResult: Option[Path] => Unit)
+    case InMemory(onResult: Option[Array[Byte]] => Unit)
+
+    def nothing(): Unit =
+      this match {
+        case ToFile(onResult)   => onResult(None)
+        case InMemory(onResult) => onResult(None)
+      }
+
+  }
+
   private val CaptureTimeoutMs = 5000L
 
   /** The preview holding the camera: one at a time in the app (`docs/17` §17.5). */
@@ -464,21 +530,29 @@ object AndroidCameraPreview {
     facing:            Facing
   )
 
-  /** At most 1920×1080, the largest size both the preview and the JPEG offer, so the photo is the preview's size; if
-    * none is common, the largest of each within the bound.
+  /** The preview's size and the photo's. The preview: at most 1920×1080, the largest size the JPEG offers too; if none
+    * is common, the largest within the bound. The photo: the preview's size, or, when `maxPhotoPixels` allows more, the
+    * largest JPEG within it of the preview's shape (to 1 %).
     */
-  private[android] def chooseSizes(
-    preview: List[Size],
-    jpeg:    List[Size]
+  private def chooseSizes(
+    preview:        List[Size],
+    jpeg:           List[Size],
+    maxPhotoPixels: Long
   ): (Size, Size) = {
-    def within(s:      Size) = s.getWidth.toLong * s.getHeight <= 1920L * 1080
-    def area(s:        Size) = s.getWidth.toLong * s.getHeight
-    def largest(sizes: List[Size]) = sizes.filter(within).maxByOption(area).getOrElse(sizes.minBy(area))
+    def area(s: Size) = s.getWidth.toLong * s.getHeight
+    def largest(
+      sizes: List[Size],
+      most:  Long
+    ) = sizes.filter(area(_) <= most).maxByOption(area).getOrElse(sizes.minBy(area))
+    def shape(s: Size) = s.getWidth.toDouble / s.getHeight
     val common = preview.filter(p => jpeg.exists(j => j.getWidth == p.getWidth && j.getHeight == p.getHeight))
-    common.filter(within).maxByOption(area) match {
-      case Some(s) => (s, s)
-      case None    => (largest(preview), largest(jpeg))
-    }
+    val both = common.filter(area(_) <= PreviewPixels).maxByOption(area)
+    val shown = both.getOrElse(largest(preview, PreviewPixels))
+    val alike = jpeg.filter(j => math.abs(shape(j) - shape(shown)) <= shape(shown) * 0.01)
+    val photo =
+      if maxPhotoPixels > PreviewPixels then largest(if alike.isEmpty then jpeg else alike, maxPhotoPixels)
+      else both.getOrElse(largest(jpeg, maxPhotoPixels))
+    (shown, photo)
   }
 
 }

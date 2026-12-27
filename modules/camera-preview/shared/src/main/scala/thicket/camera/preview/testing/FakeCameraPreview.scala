@@ -23,9 +23,12 @@ import thicket.renderer.{ContentFit, PlatformView}
 import thicket.signals.{Signal, Var}
 
 /** A [[CameraPreview]] for tests: [[running]] is a `Var` the test sets, and a capture answers `photo` while it is true.
-  * [[captures]] counts the requests.
+  * [[captureBytes]] answers `bytes`, or what `photo` holds (the file stays). [[captures]] counts the requests of both.
   */
-final class FakeCameraPreview(photo: Option[Path]) extends CameraPreview {
+final class FakeCameraPreview(
+  photo: Option[Path],
+  bytes: Option[Array[Byte]] = None
+) extends CameraPreview {
 
   var captures: Int = 0
 
@@ -45,6 +48,15 @@ final class FakeCameraPreview(photo: Option[Path]) extends CameraPreview {
   def capture(onResult: Option[Path] => Unit): Unit = {
     captures += 1
     onResult(if runningNow.now then photo else None)
+  }
+
+  override def captureBytes(onResult: Option[Array[Byte]] => Unit): Unit = {
+    captures += 1
+    onResult(
+      if runningNow.now then
+        bytes.orElse(photo.flatMap(p => scala.util.Try(java.nio.file.Files.readAllBytes(p)).toOption))
+      else None
+    )
   }
 
 }

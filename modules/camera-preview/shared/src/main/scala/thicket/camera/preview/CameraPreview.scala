@@ -16,7 +16,8 @@
 
 package thicket.camera.preview
 
-import java.nio.file.Path
+import java.nio.file.{Files, Path}
+import scala.util.Try
 import thicket.core.Element
 import thicket.core.dsl.Platform
 import thicket.device.Availability
@@ -73,6 +74,19 @@ trait CameraPreview {
     * preview is not running or a capture is already under way. Called back on the UI thread.
     */
   def capture(onResult: Option[Path] => Unit): Unit
+
+  /** As [[capture]], the JPEG handed over as bytes and kept in no file: for a photo the app encrypts before it stores
+    * it.
+    *
+    * On Android it never leaves memory. A platform without its own way takes this one: through [[capture]]'s file, read
+    * and deleted at once.
+    */
+  def captureBytes(onResult: Option[Array[Byte]] => Unit): Unit =
+    capture { photo =>
+      val bytes = photo.flatMap(p => Try(Files.readAllBytes(p)).toOption)
+      photo.foreach(p => Try(Files.deleteIfExists(p)))
+      onResult(bytes)
+    }
 
 }
 
