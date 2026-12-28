@@ -485,7 +485,7 @@ object GtkApp {
 
   private var application: Ptr[GtkApplication] = null
 
-  // -- shown or not, and shutdown: what thicket-device-gtk turns into the app's lifecycle (docs/16 §16.3) --------
+  // -- shown or not, and shutdown: what thicket-services-gtk turns into the app's lifecycle (docs/16 §16.3) --------
 
   private var isShown = false
   private var watchedSurface: Ptr[sn.gnome.gdk4.internal.GdkSurface] = null

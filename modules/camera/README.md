@@ -35,9 +35,9 @@ Button("Take a photo")(camera.capturePhoto(_.foreach(attach)))
   iOS terminates the app when the camera opens: `availability` throws `IllegalStateException`
   naming it, as Android does for an undeclared permission. Then `Unavailable("This device has
   no camera")` when `isSourceTypeAvailable(.camera)` is false, `NeedsPermission(Camera)` while
-  `AVCaptureDevice`'s answer for video is not yet given or denied (`thicket-device-apple`'s
+  `AVCaptureDevice`'s answer for video is not yet given or denied (`thicket-services-apple`'s
   `Permissions.request(Camera)` asks), `Unavailable` where it is restricted. The iOS host's
-  final link takes `ios-sim/libthicketcamera.a` or `ios/libthicketcamera.a` and `thicket-device-apple`'s library.
+  final link takes `ios-sim/libthicketcamera.a` or `ios/libthicketcamera.a` and `thicket-services-apple`'s library.
 
 ## How it is checked
 

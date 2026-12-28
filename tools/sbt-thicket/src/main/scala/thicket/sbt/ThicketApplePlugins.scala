@@ -68,23 +68,31 @@ object ThicketAppleShim {
 
 }
 
-/** `thicket-http-apple`'s Swift library, unpacked from its jar when an app depends on it (#90).
+/** A module's Swift libraries, unpacked from its jar when an app depends on it.
   *
-  * Optional, unlike the renderer's shim: an app that does not use HTTP does not depend on `thicket-http-apple`, and
-  * then nothing is unpacked and nothing is linked. The jar carries `thicket-http-apple/` with `macos/`, `ios-sim/`,
-  * `ios/` and `include/`, put there at package time like the renderer's.
+  * Optional, unlike the renderer's shim: without the module on the classpath nothing is unpacked and nothing is linked.
+  * The jar carries `<module>/` with a directory of static libraries per slice — `macos/` (not for
+  * `thicket-motion-ios`), `ios-sim/`, `ios/` — and `include/`, put there at package time like the renderer's.
+  *
+  * A jar can hold several libraries (`thicket-services-apple`: `device`, `pickers`; `thicket-camera-apple`: `camera`,
+  * iOS only, and `preview`). They are separate archives, so a link takes only those the app refers to.
+  *
+  * @param module
+  *   the artefact's name, which is also the directory in its jar
   */
-object ThicketHttpApple {
+final class ThicketSwiftModule(module: String) {
 
-  /** `thicket-http-apple/` under `into`, or `None` when the module is not on the classpath. */
+  /** `<module>/` under `into`, or `None` when the module is not on the classpath. */
   def unpack(
     classpath: Seq[File],
     into:      File
   ): Option[File] =
-    classpath.find(_.getName.startsWith("thicket-http-apple")).map { jar =>
-      IO.unzip(jar, into, new SimpleFilter(_.startsWith("thicket-http-apple/")))
-      val dir = into / "thicket-http-apple"
-      if !(dir / "include" / "thicket_http.h").exists then
+    classpath.find(_.getName.startsWith(module)).map { jar =>
+      val dir = into / module
+      // Emptied first: a library an older version carried must not stay behind and be linked.
+      IO.delete(dir)
+      IO.unzip(jar, into, new SimpleFilter(_.startsWith(module + "/")))
+      if !(dir / "include").exists then
         sys.error(s"$jar has no Swift library in it. Was it published from a machine without Xcode?")
       dir
     }
@@ -97,136 +105,12 @@ object ThicketHttpApple {
 
 }
 
-/** `thicket-device-apple`'s Swift library, unpacked from its jar when an app depends on it (#114). Optional, like
-  * [[ThicketHttpApple]]: the jar carries `thicket-device-apple/` with `macos/`, `ios-sim/`, `ios/` and `include/`.
-  */
-object ThicketDeviceApple {
+object ThicketSwiftModule {
 
-  /** `thicket-device-apple/` under `into`, or `None` when the module is not on the classpath. */
-  def unpack(
-    classpath: Seq[File],
-    into:      File
-  ): Option[File] =
-    classpath.find(_.getName.startsWith("thicket-device-apple")).map { jar =>
-      IO.unzip(jar, into, new SimpleFilter(_.startsWith("thicket-device-apple/")))
-      val dir = into / "thicket-device-apple"
-      if !(dir / "include" / "thicket_device.h").exists then
-        sys.error(s"$jar has no Swift library in it. Was it published from a machine without Xcode?")
-      dir
-    }
-
-  val unpackTask: Def.Initialize[Task[Option[File]]] = Def.task {
-    val conv = fileConverter.value
-    val jars = (Compile / dependencyClasspath).value.map(a => conv.toPath(a.data).toFile)
-    unpack(jars, target.value)
-  }
-
-}
-
-/** `thicket-motion-ios`'s Swift library, unpacked from its jar when an iOS app depends on it (#120). Optional, like
-  * [[ThicketDeviceApple]]; iOS only, since macOS has no `CMMotionManager`: the jar carries `thicket-motion-ios/` with
-  * `ios-sim/`, `ios/` and `include/`.
-  */
-object ThicketMotionIos {
-
-  /** `thicket-motion-ios/` under `into`, or `None` when the module is not on the classpath. */
-  def unpack(
-    classpath: Seq[File],
-    into:      File
-  ): Option[File] =
-    classpath.find(_.getName.startsWith("thicket-motion-ios")).map { jar =>
-      IO.unzip(jar, into, new SimpleFilter(_.startsWith("thicket-motion-ios/")))
-      val dir = into / "thicket-motion-ios"
-      if !(dir / "include" / "thicket_motion.h").exists then
-        sys.error(s"$jar has no Swift library in it. Was it published from a machine without Xcode?")
-      dir
-    }
-
-  val unpackTask: Def.Initialize[Task[Option[File]]] = Def.task {
-    val conv = fileConverter.value
-    val jars = (Compile / dependencyClasspath).value.map(a => conv.toPath(a.data).toFile)
-    unpack(jars, target.value)
-  }
-
-}
-
-/** `thicket-camera-apple`'s Swift library, unpacked from its jar when an iOS app depends on it (#129). Optional, like
-  * [[ThicketMotionIos]]; iOS only, since macOS has no camera screen: the jar carries `thicket-camera-apple/` with
-  * `ios-sim/`, `ios/` and `include/`.
-  */
-object ThicketCameraApple {
-
-  /** `thicket-camera-apple/` under `into`, or `None` when the module is not on the classpath. */
-  def unpack(
-    classpath: Seq[File],
-    into:      File
-  ): Option[File] =
-    classpath.find(_.getName.startsWith("thicket-camera-apple")).map { jar =>
-      IO.unzip(jar, into, new SimpleFilter(_.startsWith("thicket-camera-apple/")))
-      val dir = into / "thicket-camera-apple"
-      if !(dir / "include" / "thicket_camera.h").exists then
-        sys.error(s"$jar has no Swift library in it. Was it published from a machine without Xcode?")
-      dir
-    }
-
-  val unpackTask: Def.Initialize[Task[Option[File]]] = Def.task {
-    val conv = fileConverter.value
-    val jars = (Compile / dependencyClasspath).value.map(a => conv.toPath(a.data).toFile)
-    unpack(jars, target.value)
-  }
-
-}
-
-/** `thicket-pickers-apple`'s Swift library, unpacked from its jar when an app depends on it (#125). Optional, like
-  * [[ThicketDeviceApple]]: the jar carries `thicket-pickers-apple/` with `macos/`, `ios-sim/`, `ios/` and `include/`.
-  */
-object ThicketPickersApple {
-
-  /** `thicket-pickers-apple/` under `into`, or `None` when the module is not on the classpath. */
-  def unpack(
-    classpath: Seq[File],
-    into:      File
-  ): Option[File] =
-    classpath.find(_.getName.startsWith("thicket-pickers-apple")).map { jar =>
-      IO.unzip(jar, into, new SimpleFilter(_.startsWith("thicket-pickers-apple/")))
-      val dir = into / "thicket-pickers-apple"
-      if !(dir / "include" / "thicket_pickers.h").exists then
-        sys.error(s"$jar has no Swift library in it. Was it published from a machine without Xcode?")
-      dir
-    }
-
-  val unpackTask: Def.Initialize[Task[Option[File]]] = Def.task {
-    val conv = fileConverter.value
-    val jars = (Compile / dependencyClasspath).value.map(a => conv.toPath(a.data).toFile)
-    unpack(jars, target.value)
-  }
-
-}
-
-/** `thicket-camera-preview-apple`'s Swift library, unpacked from its jar when an app depends on it (#148). Optional,
-  * like [[ThicketPickersApple]]: the jar carries `thicket-camera-preview-apple/` with `macos/`, `ios-sim/`, `ios/` and
-  * `include/`.
-  */
-object ThicketCameraPreviewApple {
-
-  /** `thicket-camera-preview-apple/` under `into`, or `None` when the module is not on the classpath. */
-  def unpack(
-    classpath: Seq[File],
-    into:      File
-  ): Option[File] =
-    classpath.find(_.getName.startsWith("thicket-camera-preview-apple")).map { jar =>
-      IO.unzip(jar, into, new SimpleFilter(_.startsWith("thicket-camera-preview-apple/")))
-      val dir = into / "thicket-camera-preview-apple"
-      if !(dir / "include" / "thicket_preview.h").exists then
-        sys.error(s"$jar has no Swift library in it. Was it published from a machine without Xcode?")
-      dir
-    }
-
-  val unpackTask: Def.Initialize[Task[Option[File]]] = Def.task {
-    val conv = fileConverter.value
-    val jars = (Compile / dependencyClasspath).value.map(a => conv.toPath(a.data).toFile)
-    unpack(jars, target.value)
-  }
+  val http:     ThicketSwiftModule = ThicketSwiftModule("thicket-http-apple")
+  val services: ThicketSwiftModule = ThicketSwiftModule("thicket-services-apple")
+  val camera:   ThicketSwiftModule = ThicketSwiftModule("thicket-camera-apple")
+  val motion:   ThicketSwiftModule = ThicketSwiftModule("thicket-motion-ios")
 
 }
 
@@ -257,48 +141,37 @@ object ThicketMacPlugin extends AutoPlugin {
     @transient
     lazy val thicketHttpApple = taskKey[Option[File]]("thicket-http-apple's Swift library, if the app depends on it")
 
-    /** `thicket-device-apple`'s Swift library, unpacked from its jar, or `None` when the app does not depend on it
-      * (#114). On iOS the host's link takes `ios-sim/` or `ios/` `libthicketdevice.a` from here.
+    /** `thicket-services-apple`'s Swift libraries, unpacked from its jar, or `None` when the app does not depend on it.
+      * On iOS the host's link takes `libthicketdevice.a` (lifecycle and permissions) and `libthicketpickers.a` from
+      * `ios-sim/` or `ios/` here.
       */
     @transient
-    lazy val thicketDeviceApple =
-      taskKey[Option[File]]("thicket-device-apple's Swift library, if the app depends on it")
+    lazy val thicketServicesApple =
+      taskKey[Option[File]]("thicket-services-apple's Swift libraries, if the app depends on it")
 
-    /** `thicket-pickers-apple`'s Swift library, unpacked from its jar, or `None` when the app does not depend on it
-      * (#125). On iOS the host's link takes `ios-sim/` or `ios/` `libthicketpickers.a` from here.
+    /** `thicket-camera-apple`'s Swift libraries, unpacked from its jar, or `None` when the app does not depend on it.
+      * On iOS the host's link takes `libthicketcamera.a` (the camera screen) and `libthicketpreview.a` (the live
+      * preview) from `ios-sim/` or `ios/` here; macOS has the preview only.
       */
     @transient
-    lazy val thicketPickersApple =
-      taskKey[Option[File]]("thicket-pickers-apple's Swift library, if the app depends on it")
-
-    /** `thicket-camera-preview-apple`'s Swift library, unpacked from its jar, or `None` when the app does not depend on
-      * it (#148). On iOS the host's link takes `ios-sim/` or `ios/` `libthicketpreview.a` from here.
-      */
-    @transient
-    lazy val thicketCameraPreviewApple =
-      taskKey[Option[File]]("thicket-camera-preview-apple's Swift library, if the app depends on it")
+    lazy val thicketCameraApple =
+      taskKey[Option[File]]("thicket-camera-apple's Swift libraries, if the app depends on it")
 
     lazy val thicketMacSettings: Seq[Setting[?]] = Seq(
       thicketVersion := BuildInfo.version,
       libraryDependencies ++= ThicketAppleShim.dependencies(thicketVersion.value),
-      thicketAppleShim          := ThicketAppleShim.unpackTask.value,
-      thicketHttpApple          := ThicketHttpApple.unpackTask.value,
-      thicketDeviceApple        := ThicketDeviceApple.unpackTask.value,
-      thicketPickersApple       := ThicketPickersApple.unpackTask.value,
-      thicketCameraPreviewApple := ThicketCameraPreviewApple.unpackTask.value,
+      thicketAppleShim     := ThicketAppleShim.unpackTask.value,
+      thicketHttpApple     := ThicketSwiftModule.http.unpackTask.value,
+      thicketServicesApple := ThicketSwiftModule.services.unpackTask.value,
+      thicketCameraApple   := ThicketSwiftModule.camera.unpackTask.value,
       // Uncached: it depends on files unpacked into `target/`, and a NativeConfig has no JSON form for sbt 2's cache.
       nativeConfig := Def.uncached {
         val shim = thicketAppleShim.value
         val app =
           ThicketNativeFlags.apple(shimLibDir = shim / "macos", shimIncludeDir = shim / "include")(nativeConfig.value)
         val withHttp = thicketHttpApple.value.fold(app)(http => ThicketNativeFlags.appleHttp(http / "macos")(app))
-        val withDevice =
-          thicketDeviceApple.value.fold(withHttp)(device => ThicketNativeFlags.appleDevice(device / "macos")(withHttp))
-        val withPickers =
-          thicketPickersApple.value.fold(withDevice)(p => ThicketNativeFlags.applePickers(p / "macos")(withDevice))
-        thicketCameraPreviewApple.value.fold(withPickers)(p =>
-          ThicketNativeFlags.appleCameraPreview(p / "macos")(withPickers)
-        )
+        val libraries = Seq(thicketServicesApple.value, thicketCameraApple.value).flatten.map(_ / "macos")
+        ThicketNativeFlags.appleLibraries(libraries*)(withHttp)
       }
     )
 
@@ -342,24 +215,15 @@ object ThicketIosPlugin extends AutoPlugin {
     @transient
     lazy val thicketMotionIos = taskKey[Option[File]]("thicket-motion-ios's Swift library, if the app depends on it")
 
-    /** `thicket-camera-apple`'s Swift library, unpacked from its jar, or `None` when the app does not depend on it
-      * (#129). The host's link takes `ios-sim/` or `ios/` `libthicketcamera.a` from here.
-      */
-    @transient
-    lazy val thicketCameraApple =
-      taskKey[Option[File]]("thicket-camera-apple's Swift library, if the app depends on it")
-
     lazy val thicketIosSettings: Seq[Setting[?]] = Seq(
       thicketVersion := BuildInfo.version,
       libraryDependencies ++= ThicketAppleShim.dependencies(thicketVersion.value),
-      ThicketMacPlugin.autoImport.thicketAppleShim          := ThicketAppleShim.unpackTask.value,
-      ThicketMacPlugin.autoImport.thicketHttpApple          := ThicketHttpApple.unpackTask.value,
-      ThicketMacPlugin.autoImport.thicketDeviceApple        := ThicketDeviceApple.unpackTask.value,
-      thicketMotionIos                                      := ThicketMotionIos.unpackTask.value,
-      thicketCameraApple                                    := ThicketCameraApple.unpackTask.value,
-      ThicketMacPlugin.autoImport.thicketPickersApple       := ThicketPickersApple.unpackTask.value,
-      ThicketMacPlugin.autoImport.thicketCameraPreviewApple := ThicketCameraPreviewApple.unpackTask.value,
-      thicketIosTarget                                      := ThicketIosTarget.Simulator,
+      ThicketMacPlugin.autoImport.thicketAppleShim     := ThicketAppleShim.unpackTask.value,
+      ThicketMacPlugin.autoImport.thicketHttpApple     := ThicketSwiftModule.http.unpackTask.value,
+      ThicketMacPlugin.autoImport.thicketServicesApple := ThicketSwiftModule.services.unpackTask.value,
+      ThicketMacPlugin.autoImport.thicketCameraApple   := ThicketSwiftModule.camera.unpackTask.value,
+      thicketMotionIos                                 := ThicketSwiftModule.motion.unpackTask.value,
+      thicketIosTarget                                 := ThicketIosTarget.Simulator,
       // Uncached, as on macOS: a NativeConfig has no JSON form for sbt 2's cache.
       nativeConfig := Def.uncached {
         val target = thicketIosTarget.value

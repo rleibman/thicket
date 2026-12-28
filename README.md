@@ -174,7 +174,7 @@ Maven Central, `0.3.0`. To build it against this checkout instead, publish local
 name that version:
 
 ```bash
-cd /path/to/thicket && sbt 'signalsNative/publishLocal; rendererApiNative/publishLocal; coreNative/publishLocal; rendererGtk/publishLocal; sbtThicket/publishLocal'
+cd /path/to/thicket && sbt 'coreNative/publishLocal; rendererGtk/publishLocal; sbtThicket/publishLocal'
 cd ~/my-app && THICKET_VERSION=<the version sbt printed> sbt nativeLink
 ```
 
@@ -371,7 +371,7 @@ moving, removing and destroying widgets, presenting the ones that float (`Alert`
 a virtualising list, posting to the UI thread, and a layout half that no renderer uses yet.
 It has absorbed four structurally different toolkits; when it grows, every renderer breaks
 until it is handled, which is the point:
-[`modules/renderer-api`](modules/renderer-api/shared/src/main/scala/thicket/renderer/Renderer.scala).
+[`modules/core`](modules/core/shared/src/main/scala/thicket/renderer/Renderer.scala).
 
 ## Development
 

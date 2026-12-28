@@ -215,40 +215,19 @@ def thicketBuildInfo(
   buildInfoOptions ++= (if buildTime then Seq(BuildInfoOption.BuildTime) else Nil)
 )
 
-/** Fine-grained reactive core. No dependencies beyond the Scala library (S5). */
-lazy val signals = crossProject(JVMPlatform, JSPlatform, NativePlatform)
-  .crossType(CrossType.Full)
-  .in(file("modules/signals"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, BuildInfoPlugin)
-  .settings(thicketBuildInfo("thicket.signals.buildinfo"))
-  .settings(commonSettings, zioTestFramework, coverageSettings, name := "thicket-signals", description := "Thicket: reactive signals, the state model the element tree is built on")
-  .jvmSettings(libraryDependencies ++= zioTestJvm)
-  .jsSettings(libraryDependencies ++= zioTestJs)
-  .nativeSettings(libraryDependencies ++= zioTestNative)
-
-/** The framework/toolkit seam. Pure types: no platform code. */
-lazy val rendererApi = crossProject(JVMPlatform, JSPlatform, NativePlatform)
-  .crossType(CrossType.Full)
-  .in(file("modules/renderer-api"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, BuildInfoPlugin)
-  .settings(thicketBuildInfo("thicket.renderer.buildinfo"))
-  .settings(commonSettings, name := "thicket-renderer-api", description := "Thicket: the Renderer trait, widget kinds and props a platform renderer implements")
-  // Instrumented code writes its measurements into its *own* module's scoverage-data
-  // directory, and that directory is only created when that module's tests run. This
-  // module is pure types with no tests of its own, so under `coverage` its default methods
-  // — `Renderer.moveAfter` and friends, reached from core's tests — throw
-  // FileNotFoundException mid-test. It is exercised through core either way; instrumenting
-  // it only buys a number for three default method bodies.
-  .settings(coverageEnabled := false)
-
-/** Element tree, DSL and reconciler. */
+/** Element tree, DSL and reconciler, with what they stand on: `thicket.signals`, the reactive core, and
+  * `thicket.renderer`, the framework/toolkit seam (pure types, no platform code). Three modules until 0.6.0 (#171);
+  * nothing used one without the others. No dependencies beyond the Scala library (S5).
+  */
 lazy val core = crossProject(JVMPlatform, JSPlatform, NativePlatform)
   .crossType(CrossType.Full)
   .in(file("modules/core"))
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, BuildInfoPlugin)
   .settings(thicketBuildInfo("thicket.core.buildinfo"))
-  .dependsOn(signals % "compile->compile;test->test", rendererApi)
   .settings(commonSettings, zioTestFramework, coverageSettings, name := "thicket-core", description := "Thicket: one element tree, rendered with each platform's native widgets (GTK 4, Android, AppKit, UIKit)")
+  // `thicket.renderer` has no tests of its own: it is exercised through the reconciler's, and was never instrumented
+  // as a module either.
+  .settings(coverageExcludedPackages := "thicket\\.renderer.*")
   .jvmSettings(libraryDependencies ++= zioTestJvm)
   .jsSettings(libraryDependencies ++= zioTestJs)
   .nativeSettings(libraryDependencies ++= zioTestNative)
@@ -489,46 +468,104 @@ lazy val effectZio = crossProject(JVMPlatform, NativePlatform)
     )
   )
 
-/** Device services (`docs/16-device-services.md`): one API module per service, one implementation module per service
-  * and platform, so an app takes only what it uses (owner's decision, 2026-10-21).
+/** Swift libraries carried in an Apple module's jar, one static library per slice: `<jarDir>/macos/`, `ios-sim/`, `ios/`
+  * (an iPhone) and `include/`. Built at package time, on a Mac, by each library's own `build-shim.sh`; `sbt-thicket`'s
+  * Apple plugins unpack them. Each stays its own archive: a linker takes from an archive only what something refers
+  * to, so an app that never touches a service links neither its library nor the frameworks that library names.
+  *
+  * Off a Mac the jar has only the Scala half, good to compile against and wrong to publish, hence `publish / skip`.
+  *
+  * @param libraries
+  *   the library's directory under `shim/` (its archive and header are `libthicket<name>.a` and `thicket_<name>.h`),
+  *   and the targets it is built for
   */
+def swiftLibraries(
+  module:    String,
+  jarDir:    String,
+  libraries: (String, Seq[String])*
+): Seq[Setting[?]] = Seq(
+  publish / skip := !isMac,
+  Compile / packageBin / mappings ++= {
+    val shims = (ThisBuild / baseDirectory).value / "modules" / module / "shim"
+    val conv = fileConverter.value
+    if !isMac then Seq.empty
+    else {
+      libraries.flatMap { (lib, targets) =>
+        val shim = shims / lib
+        val slices = targets.map { target =>
+          val code = scala.sys.process.Process(Seq("bash", (shim / "build-shim.sh").getAbsolutePath, target), shim).!
+          if code != 0 then sys.error(s"$module $lib build-shim.sh $target failed with exit $code")
+          val out = Map("macos" -> "build", "ios-sim" -> "build-ios", "ios" -> "build-iphoneos")(target)
+          shim / out / s"libthicket$lib.a" -> s"$jarDir/$target/libthicket$lib.a"
+        }
+        slices :+ (shim / "include" / s"thicket_$lib.h" -> s"$jarDir/include/thicket_$lib.h")
+      }.map((f, path) => conv.toVirtualFile(f.toPath) -> path)
+    }
+  }
+)
 
-/** Where an app keeps its files, and its preferences: the API, the file-backed preferences, and test fakes. */
-lazy val storage = crossProject(JVMPlatform, NativePlatform)
+/** Device services (`docs/16-device-services.md`): the services every app may use without the user's leave are one
+  * library, `services`, with one implementation module per platform (#171). Camera, location and motion stay apart:
+  * they need a permission, and an app that never uses them must not have to explain them.
+  *
+  * The API half, one package each: `thicket.storage`, `.secrets`, `.device` (lifecycle and permissions), `.clipboard`,
+  * `.haptics`, `.pickers` and `.share`, with their fakes. `core` for the signals.
+  */
+lazy val services = crossProject(JVMPlatform, NativePlatform)
   .crossType(CrossType.Full)
-  .in(file("modules/storage"))
+  .in(file("modules/services"))
+  .dependsOn(core)
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .settings(commonSettings, zioTestFramework, name := "thicket-storage", description := "Thicket: app directories and preferences, the cross-platform API")
+  .settings(commonSettings, zioTestFramework, name := "thicket-services", description := "Thicket: storage, secrets, lifecycle and permissions, clipboard, haptics, pickers and share, the cross-platform API")
   .jvmSettings(libraryDependencies ++= zioTestJvm, scalacOptions ++= Seq("-release", "17"))
   .nativeSettings(libraryDependencies ++= zioTestNative)
 
-/** Storage on GTK: the XDG base directories. Plain Scala Native — it needs nothing from GTK itself, so it links no
-  * GTK and its tests run in `testFull`.
+/** The services on Linux: XDG directories, the Secret Service, and GTK's window, clipboard and file dialogs. libsecret
+  * is loaded with `dlopen`, so it is optional at run time and needs no `-dev` package.
+  *
+  * In `platforms`, with the renderer it depends on, so `root` still tests without GTK; `checkLinux` runs its tests.
   */
-lazy val storageGtk = project
-  .in(file("modules/storage-gtk"))
+lazy val servicesGtk = project
+  .in(file("modules/services-gtk"))
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, ScalaNativePlugin)
-  .dependsOn(storage.native)
-  .settings(commonSettings, zioTestFramework, name := "thicket-storage-gtk", description := "Thicket: app directories and preferences on Linux (XDG)", libraryDependencies ++= zioTestNative)
+  .dependsOn(services.native, rendererGtk)
+  .settings(commonSettings, zioTestFramework, name := "thicket-services-gtk", description := "Thicket: storage, secrets, lifecycle, clipboard and pickers on Linux", libraryDependencies ++= zioTestNative)
+  // Its tests link GTK, whose C glue needs these; an app gets them from `ThicketGtkPlugin`.
+  .settings(gtkNativeSettings)
 
-/** Storage on macOS and iOS: Application Support, Caches and the per-user temporary directory, each under the bundle
-  * id, and preferences in a file. Plain Scala Native, no Swift: it links nothing from the renderer, so an Apple app that
-  * stores nothing does not carry it, and its tests run in `testFull` on any machine.
+/** The services on Android: `SharedPreferences`, the Keystore, `ThicketActivity`'s callbacks, `ClipboardManager`,
+  * `performHapticFeedback`, the photo picker and the Storage Access Framework, and `ACTION_SEND` with
+  * `ThicketFileProvider`, which an app that shares files declares in its manifest (owner's decision, 2026-11-01).
+  * `android.jar` comes through the renderer (`modules/renderer-android/setup.sh`).
   */
-lazy val storageApple = project
-  .in(file("modules/storage-apple"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, ScalaNativePlugin)
-  .dependsOn(storage.native)
-  .settings(commonSettings, zioTestFramework, name := "thicket-storage-apple", description := "Thicket: app directories and preferences on macOS and iOS", libraryDependencies ++= zioTestNative)
-
-/** Storage on Android: the app's internal directories and `SharedPreferences`. `android.jar` comes through the
-  * renderer (`modules/renderer-android/setup.sh`).
-  */
-lazy val storageAndroid = project
-  .in(file("modules/storage-android"))
+lazy val servicesAndroid = project
+  .in(file("modules/services-android"))
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .dependsOn(storage.jvm, rendererAndroid)
-  .settings(commonSettings, name := "thicket-storage-android", description := "Thicket: app directories and preferences on Android", scalacOptions ++= Seq("-release", "17"))
+  .dependsOn(services.jvm, rendererAndroid)
+  .settings(commonSettings, name := "thicket-services-android", description := "Thicket: storage, secrets, lifecycle and permissions, clipboard, haptics, pickers and share on Android", scalacOptions ++= Seq("-release", "17"))
+
+/** The services on macOS and iOS. Lifecycle and permissions (#114) and the pickers (#125) are Swift libraries, `device`
+  * and `pickers`, carried in the jar. The Keychain (#108), pasteboard and haptics (#123) and share sheet (#134) are C
+  * helpers in `resources/scala-native`, which Scala Native compiles in every app that has this jar: each is empty
+  * unless the Scala object that calls it is reachable (`@define`), so an app names only the frameworks it uses.
+  *
+  * In `platforms`. Its tests ask the real Keychain, so they run on a Mac (`servicesApple/testFull`).
+  */
+lazy val servicesApple = project
+  .in(file("modules/services-apple"))
+  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, ScalaNativePlugin)
+  .dependsOn(services.native, rendererApple)
+  .settings(commonSettings, zioTestFramework, name := "thicket-services-apple", description := "Thicket: storage, secrets, lifecycle and permissions, clipboard, haptics, pickers and share on macOS and iOS, with their Swift libraries in the jar", libraryDependencies ++= zioTestNative)
+  // Generated by shimGen and compared byte for byte, like the renderer's `Shim.scala`.
+  .settings(headerSources / excludeFilter := HiddenFileFilter || "DeviceShim.scala" || "PickersShim.scala")
+  .settings(
+    swiftLibraries(
+      "services-apple",
+      "thicket-services-apple",
+      "device"  -> Seq("macos", "ios-sim", "ios"),
+      "pickers" -> Seq("macos", "ios-sim", "ios")
+    )
+  )
 
 /** SQLite through plain JDBC: `Sqlite.open`, the Scala Native driver, and the conformance checks every driver is held
   * to. The JVM side has no driver of its own (Android's is `sqliteAndroid`); its tests use xerial's.
@@ -537,7 +574,7 @@ lazy val sqlite = crossProject(JVMPlatform, NativePlatform)
   .crossType(CrossType.Full)
   .in(file("modules/sqlite"))
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .dependsOn(storage)
+  .dependsOn(services)
   .settings(commonSettings, zioTestFramework, name := "thicket-sqlite", description := "Thicket: SQLite through JDBC, with the driver included on Scala Native")
   .jvmSettings(
     scalacOptions ++= Seq("-release", "17"),
@@ -554,113 +591,13 @@ lazy val sqliteAndroid = project
   .dependsOn(sqlite.jvm, rendererAndroid)
   .settings(commonSettings, name := "thicket-sqlite-android", description := "Thicket: a JDBC driver over android.database.sqlite, for thicket-sqlite on Android", scalacOptions ++= Seq("-release", "17"))
 
-/** Secrets: small strings kept by the platform's secure store (`docs/16` §16.3). The API, a memory implementation and
-  * the conformance checks every store is held to.
-  */
-lazy val secrets = crossProject(JVMPlatform, NativePlatform)
-  .crossType(CrossType.Full)
-  .in(file("modules/secrets"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .settings(commonSettings, zioTestFramework, name := "thicket-secrets", description := "Thicket: tokens and passwords in the platform's secure store, the cross-platform API")
-  .jvmSettings(libraryDependencies ++= zioTestJvm, scalacOptions ++= Seq("-release", "17"))
-  .nativeSettings(libraryDependencies ++= zioTestNative)
-
-/** Secrets on GTK: the Secret Service through libsecret, loaded with `dlopen` so that it is optional at run time and
-  * needs no `-dev` package to build. Links no GTK, so its tests run in `testFull`.
-  */
-lazy val secretsGtk = project
-  .in(file("modules/secrets-gtk"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, ScalaNativePlugin)
-  .dependsOn(secrets.native)
-  .settings(commonSettings, zioTestFramework, name := "thicket-secrets-gtk", description := "Thicket: tokens and passwords through libsecret on Linux", libraryDependencies ++= zioTestNative)
-
-/** Secrets on macOS and iOS: the Keychain (#108). Plain Scala Native over a small C helper that Scala Native's own clang
-  * compiles (`resources/scala-native/thicket_keychain.c`); the helper names the Security and CoreFoundation frameworks
-  * in its object file, so an app links them with no flags. No Swift, and no dependency on `rendererApple`.
-  *
-  * In `platforms`, not `root`: its tests ask the real Keychain, so they run on a Mac (`secretsApple/testFull`), and
-  * Linux only compiles it (`platforms/Test/compile`).
-  */
-lazy val secretsApple = project
-  .in(file("modules/secrets-apple"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, ScalaNativePlugin)
-  .dependsOn(secrets.native)
-  .settings(commonSettings, zioTestFramework, name := "thicket-secrets-apple", description := "Thicket: tokens and passwords in the Keychain on macOS and iOS", libraryDependencies ++= zioTestNative)
-
-/** Secrets on Android: each value encrypted with an AES key that never leaves the Android Keystore. */
-lazy val secretsAndroid = project
-  .in(file("modules/secrets-android"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .dependsOn(secrets.jvm, rendererAndroid)
-  .settings(commonSettings, name := "thicket-secrets-android", description := "Thicket: tokens and passwords through the Android Keystore", scalacOptions ++= Seq("-release", "17"))
-
-/** The app's lifecycle and permissions (`docs/16` §16.3, §16.10 item 3): the API every later device service sits on,
-  * and fakes for tests. Depends on `signals` alone: the lifecycle is a `Signal`.
-  */
-lazy val device = crossProject(JVMPlatform, NativePlatform)
-  .crossType(CrossType.Full)
-  .in(file("modules/device"))
-  .dependsOn(signals)
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .settings(commonSettings, zioTestFramework, name := "thicket-device", description := "Thicket: the app's lifecycle and runtime permissions, the cross-platform API")
-  .jvmSettings(libraryDependencies ++= zioTestJvm, scalacOptions ++= Seq("-release", "17"))
-  .nativeSettings(libraryDependencies ++= zioTestNative)
-
-/** Lifecycle and permissions on GTK, from `GtkApp`'s window and application. In `platforms`, with the renderer. */
-lazy val deviceGtk = project
-  .in(file("modules/device-gtk"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, ScalaNativePlugin)
-  .dependsOn(device.native, rendererGtk)
-  .settings(commonSettings, name := "thicket-device-gtk", description := "Thicket: the app's lifecycle and permissions on Linux")
-
-/** Lifecycle and permissions on Android, from `ThicketActivity`'s callbacks and the system's permission dialog. */
-lazy val deviceAndroid = project
-  .in(file("modules/device-android"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .dependsOn(device.jvm, rendererAndroid)
-  .settings(commonSettings, name := "thicket-device-android", description := "Thicket: the app's lifecycle and runtime permissions on Android", scalacOptions ++= Seq("-release", "17"))
-
-/** Lifecycle and permissions on macOS and iOS (#114): scene notifications on iOS, NSApp's occlusion state on macOS,
-  * and each service's own authorisation API. A Swift library of its own (`shim/`, `libthicketdevice.a`) carried in the
-  * jar like `httpApple`'s, so an app without it links none of it nor the frameworks it names. `core` for
-  * `GcState.guarded`: the library calls back into Scala on the main thread. In `platforms`; building the Swift needs
-  * Xcode, so only a Mac links it.
-  */
-lazy val deviceApple = project
-  .in(file("modules/device-apple"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, ScalaNativePlugin)
-  .dependsOn(device.native, core.native)
-  .settings(commonSettings, name := "thicket-device-apple", description := "Thicket: the app's lifecycle and permissions on macOS and iOS, with its Swift library in the jar")
-  // Generated by shimGen and compared byte for byte, like the renderer's `Shim.scala`.
-  .settings(headerSources / excludeFilter := HiddenFileFilter || "DeviceShim.scala")
-  .settings(
-    publish / skip := !isMac,
-    Compile / packageBin / mappings ++= {
-      val shim = (ThisBuild / baseDirectory).value / "modules" / "device-apple" / "shim"
-      val conv = fileConverter.value
-      if !isMac then Seq.empty
-      else {
-        for target <- Seq("macos", "ios-sim", "ios") do {
-          val code = scala.sys.process.Process(Seq("bash", (shim / "build-shim.sh").getAbsolutePath, target), shim).!
-          if code != 0 then sys.error(s"device-apple build-shim.sh $target failed with exit $code")
-        }
-        Seq(
-          shim / "build" / "libthicketdevice.a"     -> "thicket-device-apple/macos/libthicketdevice.a",
-          shim / "build-ios" / "libthicketdevice.a" -> "thicket-device-apple/ios-sim/libthicketdevice.a",
-          shim / "build-iphoneos" / "libthicketdevice.a" -> "thicket-device-apple/ios/libthicketdevice.a",
-          shim / "include" / "thicket_device.h"     -> "thicket-device-apple/include/thicket_device.h"
-        ).map((f, path) => conv.toVirtualFile(f.toPath) -> path)
-      }
-    }
-  )
-
 /** The device's position (`docs/16` §16.3, §16.10 item 4): `Location`, `Fix`, `Accuracy`, the lifecycle-aware
   * `Location(provider, lifecycle)`, and a fake provider for tests. GTK and macOS use `Location.unavailable`.
   */
 lazy val location = crossProject(JVMPlatform, NativePlatform)
   .crossType(CrossType.Full)
   .in(file("modules/location"))
-  .dependsOn(device)
+  .dependsOn(services)
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
   .settings(commonSettings, zioTestFramework, name := "thicket-location", description := "Thicket: the device's position, the cross-platform API")
   .jvmSettings(libraryDependencies ++= zioTestJvm, scalacOptions ++= Seq("-release", "17"))
@@ -670,17 +607,17 @@ lazy val location = crossProject(JVMPlatform, NativePlatform)
 lazy val locationAndroid = project
   .in(file("modules/location-android"))
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .dependsOn(location.jvm, deviceAndroid)
+  .dependsOn(location.jvm, servicesAndroid)
   .settings(commonSettings, name := "thicket-location-android", description := "Thicket: the device's position on Android", scalacOptions ++= Seq("-release", "17"))
 
 /** Location on iOS, from `CLLocationManager` (#118). Scala only: the manager and its delegate are in
-  * `thicket-device-apple`'s Swift library, beside the location permission, which needs the same delegate. macOS uses
+  * `thicket-services-apple`'s `device` library, beside the location permission, which needs the same delegate. macOS uses
   * `Location.unavailable` (`docs/16` §16.9, decision 7). In `platforms`; only a Mac links it.
   */
 lazy val locationApple = project
   .in(file("modules/location-apple"))
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, ScalaNativePlugin)
-  .dependsOn(location.native, deviceApple)
+  .dependsOn(location.native, servicesApple)
   .settings(commonSettings, name := "thicket-location-apple", description := "Thicket: the device's position on iOS through CLLocationManager", publish / skip := !isMac)
 
 /** The motion sensors (`docs/16` §16.3, §16.10 item 4): `Motion`'s acceleration, rotation rate and attitude, run only
@@ -689,7 +626,7 @@ lazy val locationApple = project
 lazy val motion = crossProject(JVMPlatform, NativePlatform)
   .crossType(CrossType.Full)
   .in(file("modules/motion"))
-  .dependsOn(device)
+  .dependsOn(services)
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
   .settings(commonSettings, zioTestFramework, name := "thicket-motion", description := "Thicket: acceleration, rotation rate and attitude, the cross-platform API")
   .jvmSettings(libraryDependencies ++= zioTestJvm, scalacOptions ++= Seq("-release", "17"))
@@ -699,17 +636,17 @@ lazy val motion = crossProject(JVMPlatform, NativePlatform)
 lazy val motionAndroid = project
   .in(file("modules/motion-android"))
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .dependsOn(motion.jvm, deviceAndroid)
+  .dependsOn(motion.jvm, servicesAndroid)
   .settings(commonSettings, name := "thicket-motion-android", description := "Thicket: acceleration, rotation rate and attitude on Android", scalacOptions ++= Seq("-release", "17"))
 
 /** Motion on iOS (#120), from `CMMotionManager`: a Swift library of its own (`shim/`, `libthicketmotion.a`, iOS only)
-  * carried in the jar like `deviceApple`'s, so an app without it links none of it nor CoreMotion. macOS has no
+  * carried in the jar like `servicesApple`'s, so an app without it links none of it nor CoreMotion. macOS has no
   * `CMMotionManager` and uses `Motion.unavailable`. In `platforms`; building the Swift needs Xcode.
   */
 lazy val motionIos = project
   .in(file("modules/motion-ios"))
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, ScalaNativePlugin)
-  .dependsOn(motion.native, deviceApple, core.native)
+  .dependsOn(motion.native, servicesApple, core.native)
   .settings(commonSettings, name := "thicket-motion-ios", description := "Thicket: acceleration, rotation rate and attitude on iOS through CMMotionManager")
   // Generated by shimGen and compared byte for byte, like the renderer's `Shim.scala`.
   .settings(headerSources / excludeFilter := HiddenFileFilter || "MotionShim.scala")
@@ -733,265 +670,47 @@ lazy val motionIos = project
     }
   )
 
-/** Text on the system clipboard (`docs/16` §16.3, §16.10 item 5), and an in-memory one for tests. */
-lazy val clipboard = crossProject(JVMPlatform, NativePlatform)
-  .crossType(CrossType.Full)
-  .in(file("modules/clipboard"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .settings(commonSettings, zioTestFramework, name := "thicket-clipboard", description := "Thicket: text on the system clipboard, the cross-platform API")
-  .jvmSettings(libraryDependencies ++= zioTestJvm, scalacOptions ++= Seq("-release", "17"))
-  .nativeSettings(libraryDependencies ++= zioTestNative)
-
-/** The clipboard on GTK, through `GdkClipboard`. */
-lazy val clipboardGtk = project
-  .in(file("modules/clipboard-gtk"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, ScalaNativePlugin)
-  .dependsOn(clipboard.native, rendererGtk)
-  .settings(commonSettings, name := "thicket-clipboard-gtk", description := "Thicket: text on the system clipboard on Linux (GTK 4)")
-
-/** The clipboard on Android, through `ClipboardManager`. */
-lazy val clipboardAndroid = project
-  .in(file("modules/clipboard-android"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .dependsOn(clipboard.jvm, rendererAndroid)
-  .settings(commonSettings, name := "thicket-clipboard-android", description := "Thicket: text on the system clipboard on Android", scalacOptions ++= Seq("-release", "17"))
-
-/** Haptic taps (`docs/16` §16.3, §16.10 item 5), and a recording fake. GTK uses `Haptics.none`. */
-lazy val haptics = crossProject(JVMPlatform, NativePlatform)
-  .crossType(CrossType.Full)
-  .in(file("modules/haptics"))
-  .dependsOn(device)
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .settings(commonSettings, zioTestFramework, name := "thicket-haptics", description := "Thicket: haptic taps, the cross-platform API")
-  .jvmSettings(libraryDependencies ++= zioTestJvm, scalacOptions ++= Seq("-release", "17"))
-  .nativeSettings(libraryDependencies ++= zioTestNative)
-
-/** Haptics on Android, through `View.performHapticFeedback`. */
-lazy val hapticsAndroid = project
-  .in(file("modules/haptics-android"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .dependsOn(haptics.jvm, rendererAndroid)
-  .settings(commonSettings, name := "thicket-haptics-android", description := "Thicket: haptic taps on Android", scalacOptions ++= Seq("-release", "17"))
-
-/** The photo picker and the document picker and save dialog (`docs/16` §16.3, §16.10 item 5): picked files copied into
-  * the app's cache and handed back as paths. Fakes for tests.
-  */
-lazy val pickers = crossProject(JVMPlatform, NativePlatform)
-  .crossType(CrossType.Full)
-  .in(file("modules/pickers"))
-  .dependsOn(device)
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .settings(commonSettings, zioTestFramework, name := "thicket-pickers", description := "Thicket: the photo picker, document picker and save dialog, the cross-platform API")
-  .jvmSettings(libraryDependencies ++= zioTestJvm, scalacOptions ++= Seq("-release", "17"))
-  .nativeSettings(libraryDependencies ++= zioTestNative)
-
-/** The pickers on GTK, through `GtkFileDialog`. */
-lazy val pickersGtk = project
-  .in(file("modules/pickers-gtk"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, ScalaNativePlugin)
-  .dependsOn(pickers.native, rendererGtk)
-  .settings(commonSettings, name := "thicket-pickers-gtk", description := "Thicket: the photo picker, document picker and save dialog on Linux (GTK 4)")
-
-/** The pickers on Android: the photo picker and the Storage Access Framework, through `ThicketActivity`. */
-lazy val pickersAndroid = project
-  .in(file("modules/pickers-android"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .dependsOn(pickers.jvm, rendererAndroid)
-  .settings(commonSettings, name := "thicket-pickers-android", description := "Thicket: the photo picker, document picker and save dialog on Android", scalacOptions ++= Seq("-release", "17"))
-
-/** The pickers on macOS and iOS (#125): `PHPickerViewController` and `UIDocumentPickerViewController` on iOS,
-  * `NSOpenPanel` and `NSSavePanel` sheets on macOS. A Swift library of its own (`shim/`, `libthicketpickers.a`) carried
-  * in the jar like `deviceApple`'s, so an app without it links none of it nor PhotosUI. `rendererApple` for `postToUi`,
-  * as `pickersGtk` uses its renderer's. In `platforms`; building the Swift needs Xcode, so only a Mac links it.
-  */
-lazy val pickersApple = project
-  .in(file("modules/pickers-apple"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, ScalaNativePlugin)
-  .dependsOn(pickers.native, rendererApple, core.native)
-  .settings(commonSettings, name := "thicket-pickers-apple", description := "Thicket: the photo picker, document picker and save dialog on macOS and iOS")
-  // Generated by shimGen and compared byte for byte, like the renderer's `Shim.scala`.
-  .settings(headerSources / excludeFilter := HiddenFileFilter || "PickersShim.scala")
-  .settings(
-    publish / skip := !isMac,
-    Compile / packageBin / mappings ++= {
-      val shim = (ThisBuild / baseDirectory).value / "modules" / "pickers-apple" / "shim"
-      val conv = fileConverter.value
-      if !isMac then Seq.empty
-      else {
-        for target <- Seq("macos", "ios-sim", "ios") do {
-          val code = scala.sys.process.Process(Seq("bash", (shim / "build-shim.sh").getAbsolutePath, target), shim).!
-          if code != 0 then sys.error(s"pickers-apple build-shim.sh $target failed with exit $code")
-        }
-        Seq(
-          shim / "build" / "libthicketpickers.a"     -> "thicket-pickers-apple/macos/libthicketpickers.a",
-          shim / "build-ios" / "libthicketpickers.a" -> "thicket-pickers-apple/ios-sim/libthicketpickers.a",
-          shim / "build-iphoneos" / "libthicketpickers.a" -> "thicket-pickers-apple/ios/libthicketpickers.a",
-          shim / "include" / "thicket_pickers.h"     -> "thicket-pickers-apple/include/thicket_pickers.h"
-        ).map((f, path) => conv.toVirtualFile(f.toPath) -> path)
-      }
-    }
-  )
-
-/** Taking a photo with the platform's camera screen (`docs/16` §16.3, §16.10 item 5); the photo arrives as a copy in
-  * the app's cache, as a picked file does. GTK and macOS use `Camera.unavailable`.
+/** The camera: `thicket.camera`, a photo taken with the platform's camera screen (`docs/16` §16.3), handed back as a
+  * copy in the app's cache as a picked file is; and `thicket.camera.preview`, a live preview in the app's layout with a
+  * still capture from it (`docs/17`). GTK uses `Camera.unavailable` and `CameraPreview.unavailable`.
   */
 lazy val camera = crossProject(JVMPlatform, NativePlatform)
   .crossType(CrossType.Full)
   .in(file("modules/camera"))
-  .dependsOn(pickers)
+  .dependsOn(core, services)
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .settings(commonSettings, zioTestFramework, name := "thicket-camera", description := "Thicket: taking a photo with the camera app, the cross-platform API")
+  .settings(commonSettings, zioTestFramework, name := "thicket-camera", description := "Thicket: a photo from the camera screen and a live camera preview, the cross-platform API")
   .jvmSettings(libraryDependencies ++= zioTestJvm, scalacOptions ++= Seq("-release", "17"))
   .nativeSettings(libraryDependencies ++= zioTestNative)
 
-/** A live camera preview in the app's layout, with a still capture from it (`docs/17`): the handle, its widget through
-  * `core`'s embedding point, and a fake. Only an app that shows a preview links a platform camera stack.
+/** The camera on Android: the camera app's `ACTION_IMAGE_CAPTURE`, writing to a MediaStore entry; and the preview,
+  * Camera2 into a `TextureView` (not CameraX, which is AndroidX) with a JPEG `ImageReader` on the same session.
   */
-lazy val cameraPreview = crossProject(JVMPlatform, NativePlatform)
-  .crossType(CrossType.Full)
-  .in(file("modules/camera-preview"))
-  .dependsOn(core, device)
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .settings(commonSettings, zioTestFramework, name := "thicket-camera-preview", description := "Thicket: a live camera preview in the app's layout, the cross-platform API")
-  .jvmSettings(libraryDependencies ++= zioTestJvm, scalacOptions ++= Seq("-release", "17"))
-  .nativeSettings(libraryDependencies ++= zioTestNative)
-
-/** The camera preview on Android: Camera2 into a `TextureView` (not CameraX, which is AndroidX), and a JPEG
-  * `ImageReader` on the same session for the capture.
-  */
-lazy val cameraPreviewAndroid = project
-  .in(file("modules/camera-preview-android"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .dependsOn(cameraPreview.jvm, rendererAndroid)
-  .settings(commonSettings, name := "thicket-camera-preview-android", description := "Thicket: a live camera preview on Android through Camera2", scalacOptions ++= Seq("-release", "17"))
-
-/** The camera preview on iOS and macOS (#148): `AVCaptureSession` with an `AVCaptureVideoPreviewLayer` in a `UIView` or
-  * an `NSView`, and an `AVCapturePhotoOutput` on the same session for the capture. Through a Swift library of its own
-  * (`shim/`, `libthicketpreview.a`, both targets) carried in the jar like `pickersApple`'s, so an app that shows no
-  * preview links none of it. The permission is `deviceApple`'s. In `platforms`; building the Swift needs Xcode.
-  */
-lazy val cameraPreviewApple = project
-  .in(file("modules/camera-preview-apple"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, ScalaNativePlugin)
-  .dependsOn(cameraPreview.native, deviceApple, rendererApple, core.native)
-  .settings(
-    commonSettings,
-    name        := "thicket-camera-preview-apple",
-    description := "Thicket: a live camera preview on iOS and macOS through AVCaptureSession"
-  )
-  // Generated by shimGen and compared byte for byte, like the renderer's `Shim.scala`.
-  .settings(headerSources / excludeFilter := HiddenFileFilter || "PreviewShim.scala")
-  .settings(
-    publish / skip := !isMac,
-    Compile / packageBin / mappings ++= {
-      val shim = (ThisBuild / baseDirectory).value / "modules" / "camera-preview-apple" / "shim"
-      val conv = fileConverter.value
-      if !isMac then Seq.empty
-      else {
-        for target <- Seq("macos", "ios-sim", "ios") do {
-          val code = scala.sys.process.Process(Seq("bash", (shim / "build-shim.sh").getAbsolutePath, target), shim).!
-          if code != 0 then sys.error(s"camera-preview-apple build-shim.sh $target failed with exit $code")
-        }
-        Seq(
-          shim / "build" / "libthicketpreview.a"     -> "thicket-camera-preview-apple/macos/libthicketpreview.a",
-          shim / "build-ios" / "libthicketpreview.a" -> "thicket-camera-preview-apple/ios-sim/libthicketpreview.a",
-          shim / "build-iphoneos" / "libthicketpreview.a" -> "thicket-camera-preview-apple/ios/libthicketpreview.a",
-          shim / "include" / "thicket_preview.h"     -> "thicket-camera-preview-apple/include/thicket_preview.h"
-        ).map((f, path) => conv.toVirtualFile(f.toPath) -> path)
-      }
-    }
-  )
-
-/** The camera on Android: the camera app's `ACTION_IMAGE_CAPTURE`, writing to a MediaStore entry. */
 lazy val cameraAndroid = project
   .in(file("modules/camera-android"))
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
   .dependsOn(camera.jvm, rendererAndroid)
-  .settings(commonSettings, name := "thicket-camera-android", description := "Thicket: taking a photo with the camera app on Android", scalacOptions ++= Seq("-release", "17"))
+  .settings(commonSettings, name := "thicket-camera-android", description := "Thicket: a photo from the camera app and a live preview through Camera2 on Android", scalacOptions ++= Seq("-release", "17"))
 
-/** The camera on iOS (#129): `UIImagePickerController`, through a Swift library of its own (`shim/`,
-  * `libthicketcamera.a`, iOS only) carried in the jar like `motionIos`'s, so an app without it links none of it. The
-  * permission is `deviceApple`'s. macOS has no camera screen and uses `Camera.unavailable` (decision 7). In
-  * `platforms`; building the Swift needs Xcode.
+/** The camera on Apple, two Swift libraries in the jar: `camera` (#129), `UIImagePickerController`, iOS only, since
+  * macOS has no camera screen and uses `Camera.unavailable` (decision 7); and `preview` (#148), an `AVCaptureSession`
+  * on iOS and macOS. The permission is `servicesApple`'s. In `platforms`; building the Swift needs Xcode.
   */
 lazy val cameraApple = project
   .in(file("modules/camera-apple"))
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, ScalaNativePlugin)
-  .dependsOn(camera.native, deviceApple, core.native)
-  .settings(commonSettings, name := "thicket-camera-apple", description := "Thicket: taking a photo on iOS with UIImagePickerController")
+  .dependsOn(camera.native, servicesApple)
+  .settings(commonSettings, name := "thicket-camera-apple", description := "Thicket: a photo from UIImagePickerController on iOS, and a live camera preview on iOS and macOS")
   // Generated by shimGen and compared byte for byte, like the renderer's `Shim.scala`.
-  .settings(headerSources / excludeFilter := HiddenFileFilter || "CameraShim.scala")
+  .settings(headerSources / excludeFilter := HiddenFileFilter || "CameraShim.scala" || "PreviewShim.scala")
   .settings(
-    publish / skip := !isMac,
-    Compile / packageBin / mappings ++= {
-      val shim = (ThisBuild / baseDirectory).value / "modules" / "camera-apple" / "shim"
-      val conv = fileConverter.value
-      if !isMac then Seq.empty
-      else {
-        for target <- Seq("ios-sim", "ios") do {
-          val code = scala.sys.process.Process(Seq("bash", (shim / "build-shim.sh").getAbsolutePath, target), shim).!
-          if code != 0 then sys.error(s"camera-apple build-shim.sh $target failed with exit $code")
-        }
-        Seq(
-          shim / "build-ios" / "libthicketcamera.a" -> "thicket-camera-apple/ios-sim/libthicketcamera.a",
-          shim / "build-iphoneos" / "libthicketcamera.a" -> "thicket-camera-apple/ios/libthicketcamera.a",
-          shim / "include" / "thicket_camera.h"     -> "thicket-camera-apple/include/thicket_camera.h"
-        ).map((f, path) => conv.toVirtualFile(f.toPath) -> path)
-      }
-    }
+    swiftLibraries(
+      "camera-apple",
+      "thicket-camera-apple",
+      "camera"  -> Seq("ios-sim", "ios"),
+      "preview" -> Seq("macos", "ios-sim", "ios")
+    )
   )
-
-/** Handing text or a file to another app through the platform's share sheet (`docs/16` §16.3, §16.10 item 5), and the
-  * shared copies' store. GTK uses `Share.unavailable`.
-  */
-lazy val share = crossProject(JVMPlatform, NativePlatform)
-  .crossType(CrossType.Full)
-  .in(file("modules/share"))
-  .dependsOn(device)
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .settings(commonSettings, zioTestFramework, name := "thicket-share", description := "Thicket: the share sheet, the cross-platform API")
-  .jvmSettings(libraryDependencies ++= zioTestJvm, scalacOptions ++= Seq("-release", "17"))
-  .nativeSettings(libraryDependencies ++= zioTestNative)
-
-/** Share on Android: `ACTION_SEND` through the chooser, files served by Thicket's own `ThicketFileProvider`, which the
-  * app declares in its manifest (owner's decision, 2026-11-01: not AndroidX's `FileProvider`).
-  */
-lazy val shareAndroid = project
-  .in(file("modules/share-android"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
-  .dependsOn(share.jvm, rendererAndroid)
-  .settings(commonSettings, name := "thicket-share-android", description := "Thicket: the share sheet on Android", scalacOptions ++= Seq("-release", "17"))
-
-/** The clipboard on macOS and iOS: `NSPasteboard` and `UIPasteboard` (#123), through a small C helper that Scala
-  * Native's own clang compiles (`resources/scala-native/thicket_pasteboard.c`) and that sends its few Objective-C
-  * messages through the runtime. No Swift. Depends on `rendererApple` for `postToUi`, as `clipboardGtk` does on its
-  * renderer. In `platforms`: linking needs Xcode.
-  */
-lazy val clipboardApple = project
-  .in(file("modules/clipboard-apple"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, ScalaNativePlugin)
-  .dependsOn(clipboard.native, rendererApple)
-  .settings(commonSettings, name := "thicket-clipboard-apple", description := "Thicket: text on the pasteboard on macOS and iOS")
-
-/** Share on macOS and iOS (#134): `NSSharingServicePicker` and `UIActivityViewController`, through a C helper as
-  * `clipboardApple`'s (`resources/scala-native/thicket_share.c`); the text's subject goes through a
-  * `UIActivityItemSource` class the helper makes at run time, so there is no Swift. Files are shared as copies, through
-  * `thicket-share`'s `SharedFiles`. Needs no renderer. In `platforms`: linking needs Xcode.
-  */
-lazy val shareApple = project
-  .in(file("modules/share-apple"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, ScalaNativePlugin)
-  .dependsOn(share.native)
-  .settings(commonSettings, name := "thicket-share-apple", description := "Thicket: the share sheet on macOS and iOS")
-
-/** Haptics on macOS and iOS (#123): `UIImpactFeedbackGenerator` and `UISelectionFeedbackGenerator`, and
-  * `NSHapticFeedbackManager` for a Force Touch trackpad, through a C helper as `clipboardApple`'s. Needs no renderer.
-  */
-lazy val hapticsApple = project
-  .in(file("modules/haptics-apple"))
-  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, ScalaNativePlugin)
-  .dependsOn(haptics.native)
-  .settings(commonSettings, name := "thicket-haptics-apple", description := "Thicket: haptic taps on iOS and macOS")
 
 /** Android renderer. Plain JVM Scala: R8 dexes it and ART runs it (S2).
   *
@@ -1099,8 +818,8 @@ lazy val galleryShared = crossProject(JVMPlatform, NativePlatform)
   .crossType(CrossType.Full)
   .in(file("examples/gallery/shared"))
   // effect-zio too: the gallery runs one real effect, so every host proves it installed a UI-thread poster.
-  // storage and sqlite: the device services' section; each host supplies its platform's implementation.
-  .dependsOn(core, effectZio, storage, sqlite, secrets, device, location, motion, clipboard, haptics, pickers, camera, share, cameraPreview)
+  // services and sqlite: the device services' sections; each host supplies its platform's implementation.
+  .dependsOn(core, effectZio, services, sqlite, location, motion, camera)
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, BuildInfoPlugin)
   .settings(thicketBuildInfo("example.gallery.buildinfo", buildTime = true))
   .settings(commonSettings, name := "thicket-gallery-shared", publish / skip := true)
@@ -1114,7 +833,7 @@ lazy val galleryGtk = project
   .in(file("examples/gallery/gtk"))
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, BuildInfoPlugin, ScalaNativePlugin)
   .settings(thicketBuildInfo("example.gallery.gtk.buildinfo"))
-  .dependsOn(rendererGtk, galleryShared.native, storageGtk, secretsGtk, deviceGtk, clipboardGtk, pickersGtk)
+  .dependsOn(rendererGtk, galleryShared.native, servicesGtk)
   .settings(commonSettings)
   .settings(gtkNativeSettings)
   .settings(
@@ -1132,18 +851,11 @@ lazy val galleryAndroid = project
   .dependsOn(
     rendererAndroid,
     galleryShared.jvm,
-    storageAndroid,
+    servicesAndroid,
     sqliteAndroid,
-    secretsAndroid,
-    deviceAndroid,
     locationAndroid,
     motionAndroid,
-    clipboardAndroid,
-    hapticsAndroid,
-    pickersAndroid,
     cameraAndroid,
-    cameraPreviewAndroid,
-    shareAndroid,
     httpChecks.jvm,
     httpAndroid
   )
@@ -1164,24 +876,18 @@ lazy val galleryMacos = project
   .in(file("examples/gallery/macos"))
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, BuildInfoPlugin, ScalaNativePlugin)
   .settings(thicketBuildInfo("example.gallery.macos.buildinfo"))
-  .dependsOn(rendererApple, galleryShared.native, storageApple, secretsApple, deviceApple, locationApple, clipboardApple, hapticsApple, shareApple, pickersApple, cameraPreviewApple)
+  .dependsOn(rendererApple, galleryShared.native, servicesApple, locationApple, cameraApple)
   .settings(commonSettings)
   .settings(appleNativeSettings)
   .settings(galleryAppleSharedSources)
   .settings(appleSystemSqlite)
-  // thicket-device-apple's Swift library (#114): `modules/device-apple/shim/build-shim.sh` builds it.
-  .settings(
-    nativeConfig ~= thicket.sbt.ThicketNativeFlags.appleDevice(file("modules") / "device-apple" / "shim" / "build")
-  )
-  // thicket-pickers-apple's Swift library (#125): `modules/pickers-apple/shim/build-shim.sh` builds it.
-  .settings(
-    nativeConfig ~= thicket.sbt.ThicketNativeFlags.applePickers(file("modules") / "pickers-apple" / "shim" / "build")
-  )
-  // thicket-camera-preview-apple's Swift library (#148): `modules/camera-preview-apple/shim/build-shim.sh` builds it.
+  // The Swift libraries of thicket-services-apple and thicket-camera-apple, which each one's build-shim.sh builds.
   // The executable runs outside an app bundle, so its NSCameraUsageDescription is an Info.plist embedded in it.
   .settings(
-    nativeConfig ~= thicket.sbt.ThicketNativeFlags.appleCameraPreview(
-      file("modules") / "camera-preview-apple" / "shim" / "build"
+    nativeConfig ~= thicket.sbt.ThicketNativeFlags.appleLibraries(
+      file("modules") / "services-apple" / "shim" / "device" / "build",
+      file("modules") / "services-apple" / "shim" / "pickers" / "build",
+      file("modules") / "camera-apple" / "shim" / "preview" / "build"
     ),
     nativeConfig ~= thicket.sbt.ThicketNativeFlags.appleInfoPlist(file("examples") / "gallery" / "macos" / "Info.plist")
   )
@@ -1195,7 +901,7 @@ lazy val galleryIos = project
   .in(file("examples/gallery/ios"))
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, BuildInfoPlugin, ScalaNativePlugin)
   .settings(thicketBuildInfo("example.gallery.ios.buildinfo"))
-  .dependsOn(rendererApple, galleryShared.native, storageApple, secretsApple, deviceApple, locationApple, motionIos, cameraApple, clipboardApple, hapticsApple, shareApple, pickersApple, cameraPreviewApple)
+  .dependsOn(rendererApple, galleryShared.native, servicesApple, locationApple, motionIos, cameraApple)
   .settings(commonSettings)
   .settings(iosNativeSettings)
   .settings(galleryAppleSharedSources)
@@ -1359,31 +1065,16 @@ lazy val platforms = project
     httpChecks.jvm,
     httpChecks.native,
     httpLinux,
-    storageAndroid,
+    servicesGtk,
+    servicesAndroid,
+    servicesApple,
     sqliteAndroid,
-    secretsAndroid,
-    secretsApple,
-    deviceGtk,
-    deviceAndroid,
-    deviceApple,
     locationAndroid,
     locationApple,
     motionAndroid,
     motionIos,
-    clipboardGtk,
-    clipboardAndroid,
-    hapticsAndroid,
-    pickersGtk,
-    pickersAndroid,
-    pickersApple,
     cameraAndroid,
     cameraApple,
-    cameraPreviewAndroid,
-    cameraPreviewApple,
-    shareAndroid,
-    clipboardApple,
-    hapticsApple,
-    shareApple,
     examplesShared.jvm,
     examplesShared.native,
     counterGtk,
@@ -1409,44 +1100,21 @@ lazy val root = project
   .in(file("."))
   .enablePlugins(com.github.sbt.git.GitVersioning)
   .aggregate(
-    signals.jvm,
-    signals.js,
-    signals.native,
-    rendererApi.jvm,
-    rendererApi.js,
-    rendererApi.native,
     core.jvm,
     core.js,
     core.native,
     effectZio.jvm,
     effectZio.native,
-    storage.jvm,
-    storage.native,
-    storageGtk,
-    storageApple,
+    services.jvm,
+    services.native,
     sqlite.jvm,
     sqlite.native,
-    secrets.jvm,
-    secrets.native,
-    secretsGtk,
-    device.jvm,
-    device.native,
     location.jvm,
     location.native,
     motion.jvm,
     motion.native,
-    clipboard.jvm,
-    clipboard.native,
-    haptics.jvm,
-    haptics.native,
-    pickers.jvm,
-    pickers.native,
     camera.jvm,
     camera.native,
-    cameraPreview.jvm,
-    cameraPreview.native,
-    share.jvm,
-    share.native,
     httpGtk,
     httpAndroid,
     shimGen,
@@ -1464,4 +1132,5 @@ lazy val root = project
 
 // What CI runs on Linux, and what to run before pushing. `testFull`, not `test`: sbt 2's `test` is incremental and
 // runs nothing when nothing changed, which reads as a pass.
-addCommandAlias("checkLinux", ";testFull;scalafmtCheckAll;headerCheckAll;platforms/Test/compile")
+// servicesGtk by name: it needs GTK, so it is in `platforms`, not `root`.
+addCommandAlias("checkLinux", ";testFull;servicesGtk/testFull;scalafmtCheckAll;headerCheckAll;platforms/Test/compile")

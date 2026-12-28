@@ -41,7 +41,7 @@ import thicket.pickers.PickedFiles
   *
   * On macOS use `Camera.unavailable("no camera screen on the desktop")`: decision 7, no desktop capture. Needs
   * `libthicketcamera.a` at the iOS host's final link (`ios-sim/libthicketcamera.a` or `ios/libthicketcamera.a` in this
-  * jar) and `thicket-device-apple`'s `libthicketdevice.a`.
+  * jar) and `thicket-services-apple`'s `libthicketdevice.a`.
   *
   * @param cache
   *   the app's cache directory, e.g. `AppleStorage(bundleId).dirs.cache`: photos are copied under `<cache>/picked`.

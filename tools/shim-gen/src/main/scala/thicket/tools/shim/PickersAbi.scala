@@ -19,12 +19,12 @@ package thicket.tools.shim
 import thicket.tools.shim.Abi.{Fn, Group}
 import thicket.tools.shim.Abi.CType.*
 
-/** The `thk_pick_*` ABI: `thicket-pickers-apple`'s Swift library, the system's pickers on macOS and iOS (#125, docs/16
+/** The `thk_pick_*` ABI: `thicket-services-apple`'s Swift library, the system's pickers on macOS and iOS (#125, docs/16
   * §16.10 item 5): `PHPickerViewController` and `UIDocumentPickerViewController` on iOS, `NSOpenPanel` and
   * `NSSavePanel` as sheets on macOS.
   *
   * Its own surface, header, externs and Swift library, like [[DeviceAbi]]: an app that does not depend on
-  * `thicket-pickers-apple` links none of it, nor PhotosUI.
+  * `thicket-services-apple` links none of it, nor PhotosUI.
   *
   * **Push, on the main thread only**, as [[DeviceAbi]]. A pick hands Scala each file as a *hold*: `file` is called on
   * the main thread with the hold's id, Scala reads its path with `thk_pick_path` there, copies the file into the app's

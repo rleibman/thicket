@@ -30,8 +30,8 @@ import thicket.tools.shim.Abi.CType.*
   * side wraps the answer in `GcState.guarded`. The answer is a path: the Swift side writes the photo as a JPEG to a
   * file of its own in `NSTemporaryDirectory()`, and Scala copies it into the app's cache through `PickedFiles` and
   * deletes it. No bytes cross the boundary. The permission is not here: `AVCaptureDevice`'s authorisation is
-  * `thicket-device-apple`'s (`thk_dev_permission_*`, `Permission.Camera`). `thicket_camera.h` defines the one callback
-  * type, `thk_cam_text_cb`.
+  * `thicket-services-apple`'s (`thk_dev_permission_*`, `Permission.Camera`). `thicket_camera.h` defines the one
+  * callback type, `thk_cam_text_cb`.
   */
 object CameraAbi {
 

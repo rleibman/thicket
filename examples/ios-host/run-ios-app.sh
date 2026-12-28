@@ -50,7 +50,7 @@ flags=()
 # The simulator reads an app's entitlements from a __TEXT,__entitlements section, as Xcode's
 # "Sign to Run Locally" writes it; entitlements in an ad-hoc code signature get the app killed at
 # launch instead. The Keychain needs them: without, every call is errSecMissingEntitlement and
-# thicket-secrets-apple's open returns Left (#108, both measured on the iOS 27 simulator). The
+# thicket-services-apple's open returns Left (#108, both measured on the iOS 27 simulator). The
 # app's own keychain group, named by its bundle id.
 cat >build/entitlements.plist <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -79,7 +79,7 @@ swiftc \
 # One Info.plist for every example — a UIScene manifest, without which iOS 27 will not launch
 # the app (S3) — with only the names filled in.
 sed -e "s/@APP_NAME@/$APP_NAME/g" -e "s/@BUNDLE_ID@/$BUNDLE_ID/g" "$HOST_DIR/Info.plist.in" >"$APP/Info.plist"
-# A usage string the app asks for: without it iOS terminates an app that asks (thicket-device-apple
+# A usage string the app asks for: without it iOS terminates an app that asks (thicket-services-apple
 # throws first, naming the key).
 while IFS= read -r usage; do
   [ -n "$usage" ] || continue
@@ -93,7 +93,7 @@ strip -x "$APP/$APP_NAME" 2>/dev/null || true
 echo "RESULT app_stripped_bytes=$(stat -f%z "$APP/$APP_NAME")"
 
 # Signed ad hoc, after stripping (which would break the signature): an unsigned app on the
-# simulator gets errSecMissingEntitlement from every Keychain call, so thicket-secrets-apple's
+# simulator gets errSecMissingEntitlement from every Keychain call, so thicket-services-apple's
 # open returns Left (#108, measured on the iOS 27 simulator).
 codesign --force --sign - "$APP"
 

@@ -41,7 +41,7 @@ import thicket.signals.{Disposable, Owner, Signal, Tracking}
   *   - **Chrome.** Title, Up and the options menu follow the top screen; Back and Up pop, and Back at the root finishes
   *     the Activity.
   *   - **Device services.** Start, stop, destruction, permission results and activity results go to every
-  *     [[ThicketActivity.Listener]], which is how `thicket-device-android` hears them without the app forwarding
+  *     [[ThicketActivity.Listener]], which is how `thicket-services-android` hears them without the app forwarding
   *     anything (`docs/16` §16.7).
   */
 abstract class ThicketActivity extends Activity {

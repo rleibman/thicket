@@ -20,13 +20,13 @@ import java.nio.file.{Files, Paths}
 import zio.test.*
 import scala.jdk.CollectionConverters.*
 
-/** [[ConsistencySpec]] for `thicket-pickers-apple`'s `thk_pick_*` surface ([[PickersAbi]]): the generated header, the
+/** [[ConsistencySpec]] for `thicket-services-apple`'s `thk_pick_*` surface ([[PickersAbi]]): the generated header, the
   * generated Scala externs and the hand-written Swift library all declare the same functions, with the same types.
   */
 object PickersConsistencySpec extends ZIOSpecDefault {
 
   private val root = Paths.get(sys.props.getOrElse("thicket.root", ".")).toAbsolutePath
-  private val module = root.resolve("modules/pickers-apple")
+  private val module = root.resolve("modules/services-apple")
   private val prefix = "thk_pick"
 
   private def read(p: java.nio.file.Path): String = {

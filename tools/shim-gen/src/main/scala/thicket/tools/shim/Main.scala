@@ -38,22 +38,22 @@ object Main {
 
   /** The generated files, as paths relative to the repository root. */
   val generated: List[(String, () => String)] = List(
-    "modules/renderer-apple/shim/include/thicket_apple.h"                          -> (() => Emit.cHeader()),
-    "modules/renderer-apple/src/main/scala/thicket/renderer/apple/Shim.scala"      -> (() => Emit.scalaExterns()),
-    "modules/http-apple/shim/include/thicket_http.h"                               -> (() => Emit.httpHeader()),
-    "modules/http-apple/src/main/scala/thicket/http/apple/HttpShim.scala"          -> (() => Emit.httpScalaExterns()),
-    "modules/device-apple/shim/include/thicket_device.h"                           -> (() => Emit.deviceHeader()),
-    "modules/device-apple/src/main/scala/thicket/device/apple/DeviceShim.scala"    -> (() => Emit.deviceScalaExterns()),
-    "modules/motion-ios/shim/include/thicket_motion.h"                             -> (() => Emit.motionHeader()),
-    "modules/motion-ios/src/main/scala/thicket/motion/ios/MotionShim.scala"        -> (() => Emit.motionScalaExterns()),
-    "modules/pickers-apple/shim/include/thicket_pickers.h"                         -> (() => Emit.pickersHeader()),
-    "modules/pickers-apple/src/main/scala/thicket/pickers/apple/PickersShim.scala" -> (() =>
+    "modules/renderer-apple/shim/include/thicket_apple.h"                         -> (() => Emit.cHeader()),
+    "modules/renderer-apple/src/main/scala/thicket/renderer/apple/Shim.scala"     -> (() => Emit.scalaExterns()),
+    "modules/http-apple/shim/include/thicket_http.h"                              -> (() => Emit.httpHeader()),
+    "modules/http-apple/src/main/scala/thicket/http/apple/HttpShim.scala"         -> (() => Emit.httpScalaExterns()),
+    "modules/services-apple/shim/device/include/thicket_device.h"                 -> (() => Emit.deviceHeader()),
+    "modules/services-apple/src/main/scala/thicket/device/apple/DeviceShim.scala" -> (() => Emit.deviceScalaExterns()),
+    "modules/motion-ios/shim/include/thicket_motion.h"                            -> (() => Emit.motionHeader()),
+    "modules/motion-ios/src/main/scala/thicket/motion/ios/MotionShim.scala"       -> (() => Emit.motionScalaExterns()),
+    "modules/services-apple/shim/pickers/include/thicket_pickers.h"               -> (() => Emit.pickersHeader()),
+    "modules/services-apple/src/main/scala/thicket/pickers/apple/PickersShim.scala" -> (() =>
       Emit.pickersScalaExterns()
     ),
-    "modules/camera-apple/shim/include/thicket_camera.h"                        -> (() => Emit.cameraHeader()),
+    "modules/camera-apple/shim/camera/include/thicket_camera.h"                 -> (() => Emit.cameraHeader()),
     "modules/camera-apple/src/main/scala/thicket/camera/apple/CameraShim.scala" -> (() => Emit.cameraScalaExterns()),
-    "modules/camera-preview-apple/shim/include/thicket_preview.h"               -> (() => Emit.previewHeader()),
-    "modules/camera-preview-apple/src/main/scala/thicket/camera/preview/apple/PreviewShim.scala" -> (() =>
+    "modules/camera-apple/shim/preview/include/thicket_preview.h"               -> (() => Emit.previewHeader()),
+    "modules/camera-apple/src/main/scala/thicket/camera/preview/apple/PreviewShim.scala" -> (() =>
       Emit.previewScalaExterns()
     )
   )

@@ -1,7 +1,7 @@
 // thicket-motion-ios: the motion sensors on iOS, through CMMotionManager (#120,
 // docs/16-device-services.md §16.3, §16.10 item 4).
 //
-// PUSH, ON THE MAIN THREAD ONLY, like thicket-device-apple: every update is delivered to
+// PUSH, ON THE MAIN THREAD ONLY, like thicket-services-apple: every update is delivered to
 // OperationQueue.main, the one non-Scala thread allowed to enter Scala (S1), and the Scala side
 // wraps each sample in GcState.guarded (S3).
 //

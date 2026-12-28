@@ -20,7 +20,7 @@ import java.nio.file.{Files, Paths}
 import zio.test.*
 import scala.jdk.CollectionConverters.*
 
-/** [[ConsistencySpec]] for `thicket-device-apple`'s `thk_dev_*` surface ([[DeviceAbi]]): the generated header, the
+/** [[ConsistencySpec]] for `thicket-services-apple`'s `thk_dev_*` surface ([[DeviceAbi]]): the generated header, the
   * generated Scala externs and the hand-written Swift library all declare the same functions, with the same types.
   *
   * The hazard is sharper here than for HTTP: this surface calls back into Scala, and a callback whose `int32_t` status
@@ -29,7 +29,7 @@ import scala.jdk.CollectionConverters.*
 object DeviceConsistencySpec extends ZIOSpecDefault {
 
   private val root = Paths.get(sys.props.getOrElse("thicket.root", ".")).toAbsolutePath
-  private val module = root.resolve("modules/device-apple")
+  private val module = root.resolve("modules/services-apple")
   private val prefix = "thk_dev"
 
   private def read(p: java.nio.file.Path): String = {

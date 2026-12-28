@@ -69,7 +69,7 @@ most of them, which is why they come first.
 
 | Service | Shape (proposal) | Android | iOS | macOS | GTK |
 |---|---|---|---|---|---|
-| **Location** | `Location.updates(accuracy): Signal[Option[Fix]]`, scoped to an `Owner`; `Location.current` one-shot | `LocationManager` (framework, not Play Services; §16.9) | **built** (#118): `CLLocationManager`, its delegate in `thicket-device-apple`'s Swift library | `Location.unavailable` for now (decision 7) | GeoClue2 over D-Bus via GIO, where installed; otherwise `Unavailable` |
+| **Location** | `Location.updates(accuracy): Signal[Option[Fix]]`, scoped to an `Owner`; `Location.current` one-shot | `LocationManager` (framework, not Play Services; §16.9) | **built** (#118): `CLLocationManager`, its delegate in `thicket-services-apple`'s Swift library | `Location.unavailable` for now (decision 7) | GeoClue2 over D-Bus via GIO, where installed; otherwise `Unavailable` |
 | **Motion** | `Motion.acceleration`, `.rotationRate`, `.attitude`: `Signal[Option[Vec3]]` at a requested rate | `SensorManager` | `CMMotionManager` | none (no motion hardware): `Unavailable` | iio-sensor-proxy over D-Bus on convertibles, else `Unavailable` |
 | **Camera: capture** | `Camera.capturePhoto(): Future/ZIO[Option[Path]]`, the platform's own camera UI | `ACTION_IMAGE_CAPTURE` intent writing to a `MediaStore` URI (`FileProvider` is AndroidX) | `UIImagePickerController` (camera) | n/a (no system camera UI): `Unavailable` | n/a: `Unavailable` (portal camera is a PipeWire stream, i.e. preview, not capture) |
 | **Photo picker** | `Photos.pick(limit): …[Seq[Path]]` | Android photo picker (`ACTION_PICK_IMAGES`, API 33+; `ACTION_GET_CONTENT` below) | `PHPickerViewController` | `NSOpenPanel` filtered to images | `GtkFileDialog` filtered to images |
@@ -321,24 +321,24 @@ this means many modules. Names follow the published ones:
 
 | Service | API (cross: JVM, JS, Native) | Implementations |
 |---|---|---|
-| shared plumbing: `Availability`, `Permissions`, lifecycle, fakes | `thicket-device` (JVM, Native; `Availability` added with location) | `thicket-device-android`, `-gtk`, `-apple` (built) |
+| shared plumbing: `Availability`, `Permissions`, lifecycle, fakes | `thicket-services` (JVM, Native; `Availability` added with location) | `thicket-services-android`, `-gtk`, `-apple` (built) |
 | HTTP | none: sttp is the API | `thicket-http-apple` (#90), `thicket-http-android`, `thicket-http-gtk` |
-| storage: directories, preferences | `thicket-storage` | `-android`, `-apple`, `-gtk` |
-| secrets | `thicket-secrets` | `-android` (Keystore), `-apple` (Keychain), `-gtk` (libsecret) |
+| storage: directories, preferences | `thicket-services` | `-android`, `-apple`, `-gtk` |
+| secrets | `thicket-services` | `-android` (Keystore), `-apple` (Keychain), `-gtk` (libsecret) |
 | SQLite | `thicket-sqlite` (`Sqlite.open`; `java.sql` is the API) | `thicket-sqlite-android` (a JDBC driver); Native uses `scala-native-jdbc-sqlite` |
 | location | `thicket-location` (built) | `-android` (built), `-apple` (built, iOS; #118); GTK and macOS use `Location.unavailable` |
 | motion | `thicket-motion` (built) | `-android` (built), `-ios` (built, #120); GTK and macOS use `Motion.unavailable` |
-| clipboard | `thicket-clipboard` (built) | `-gtk`, `-android`, `-apple` (built) |
-| haptics | `thicket-haptics` (built) | `-android`, `-apple` (built); GTK uses `Haptics.none` |
-| pickers: photos, documents | `thicket-pickers` (built; `Documents`, not `Files`) | `-gtk`, `-android` (built); `-apple` (built, #125) |
+| clipboard | `thicket-services` (built) | `-gtk`, `-android`, `-apple` (built) |
+| haptics | `thicket-services` (built) | `-android`, `-apple` (built); GTK uses `Haptics.none` |
+| pickers: photos, documents | `thicket-services` (built; `Documents`, not `Files`) | `-gtk`, `-android` (built); `-apple` (built, #125) |
 | camera capture | `thicket-camera` (built) | `-android` (built), `-apple` (built, iOS; #129); GTK and macOS use `Camera.unavailable` |
-| share | `thicket-share` (built) | `-android` (built; Thicket's own `ThicketFileProvider`, declared in the app's manifest), `-apple` (Mac issue); GTK uses `Share.unavailable` |
+| share | `thicket-services` (built) | `-android` (built; Thicket's own `ThicketFileProvider`, declared in the app's manifest), `-apple` (Mac issue); GTK uses `Share.unavailable` |
 
 The implementations need the host (`ThicketActivity`, `GtkApp`, a Swift library), so each
 platform module depends on its renderer. Each Apple module carries its own small Swift
 library, like `renderer-apple` does since #41, so nothing links into an app that did not ask
-for it. (As built, storage and secrets need none: `thicket-storage-apple` is plain Scala Native,
-and `thicket-secrets-apple` is Scala Native over a C helper compiled by Scala Native's clang.)
+for it. (As built, storage and secrets need none: `thicket-services-apple` is plain Scala Native,
+and `thicket-services-apple` is Scala Native over a C helper compiled by Scala Native's clang.)
 
 ## 16.7 What it costs on each host
 
@@ -407,7 +407,7 @@ Every service gets a gallery section and self-test checks on every host where it
    `Sqlite.open`, the conformance suite, and the upstream fix for the Native driver's
    swallowed errors. *Done on GTK and Android, 2026-10-21, and on macOS and iOS, 2026-10-22
    (#98); the upstream fix is in `scala-native-jdbc-sqlite` 0.0.7, 2026-10-22.* *Secrets done
-   on GTK and Android, 2026-10-23 (`modules/secrets/README.md`):*
+   on GTK and Android, 2026-10-23 (`modules/services/docs/secrets.md`):*
    - GTK uses the Secret Service through libsecret, loaded with `dlopen`, so it is the
      optional dependency the table in §16.3 asks for: without it, `open` returns why.
    - Android uses AES-256-GCM under an Android Keystore key, with each ciphertext bound to
@@ -416,15 +416,15 @@ Every service gets a gallery section and self-test checks on every host where it
      one run is read back on the next.
    - CI starts a keyring of its own (`bin/with-keyring.sh`), so the Secret Service is tested
      there, not skipped.
-   - The Keychain half is done too, 2026-10-27 (#108, `thicket-secrets-apple`): a C helper
+   - The Keychain half is done too, 2026-10-27 (#108, `thicket-services-apple`): a C helper
      that Scala Native compiles, no Swift. The iOS simulator uses the app's data-protection
      keychain. An unsigned Mac binary uses the login keychain, bound to the build that made
      each item. Conformance passes 11/11 on both, and the gallery's secret goes from stored
      to kept.
 3. **Lifecycle and permissions:** the host plumbing every later service sits on. *Done on GTK
-   and Android, 2026-10-28 (`modules/device/README.md`); on Apple 2026-10-30 (#114).*
+   and Android, 2026-10-28 (`modules/services/docs/device.md`); on Apple 2026-10-30 (#114).*
    - `ThicketActivity` and `GtkApp` tell listeners what they hear (start, stop, destruction
-     and permission results; shown or hidden, and shutdown). `thicket-device-android` and
+     and permission results; shown or hidden, and shutdown). `thicket-services-android` and
      `-gtk` turn that into `AppLifecycle` and `Permissions`, so an app forwards nothing.
    - GTK's foreground is the window being on screen, not its focus. On GNOME 50 (Wayland),
      minimising reaches the background after 3.3 s, when mutter reports the window suspended.
@@ -438,7 +438,7 @@ Every service gets a gallery section and self-test checks on every host where it
    with `simctl location set`, and the listeners are counted as on Android, since iOS suspends a
    background app (measured: with the background stop removed, the on-screen check still
    passed and the count failed).*
-   - Both use `thicket-device`'s `WhileInFront`: start while the owner lives and the app is in
+   - Both use `thicket-services`'s `WhileInFront`: start while the owner lives and the app is in
      front, stop in the background, try again on each return.
    - `Location(provider, lifecycle)` is shared: a platform supplies a `LocationProvider`, and
      `updates` listens only while its owner lives and the app is in front, picking up the
@@ -457,8 +457,8 @@ Every service gets a gallery section and self-test checks on every host where it
      hardware. The simulator's gallery checks each sensor's `Unavailable` reason and counts
      that `WhileInFront` starts none. macOS uses `Motion.unavailable`.
 5. **Pickers, camera capture, share, clipboard, haptics.** *Clipboard (GTK, Android) and
-   haptics (Android; GTK has none) done 2026-10-30 (`modules/clipboard/README.md`,
-   `modules/haptics/README.md`); Apple the same day (#123: `NSPasteboard`, `UIPasteboard`, the
+   haptics (Android; GTK has none) done 2026-10-30 (`modules/services/docs/clipboard.md`,
+   `modules/services/docs/haptics.md`); Apple the same day (#123: `NSPasteboard`, `UIPasteboard`, the
    feedback generators, `NSHapticFeedbackManager`). The owner decided the pickers' shape
    the same day: a picked file is copied into the app's cache and returned as a `Path` on
    every platform, and results arrive by UI-thread callback, as every service's do.*
@@ -466,11 +466,11 @@ Every service gets a gallery section and self-test checks on every host where it
      process, and a paste read text a previous run had left. The haptic tap is in Android's
      vibrator history, which `build.sh` checks. On Apple, `pbpaste` and `xcrun simctl pbpaste`
      read the galleries' last copy after the run (`bin/verify-apple.sh`).
-   - *Pickers done on GTK and Android, 2026-10-30 (`modules/pickers/README.md`):* `Photos.pick`
+   - *Pickers done on GTK and Android, 2026-10-30 (`modules/services/docs/pickers.md`):* `Photos.pick`
      and `Documents.open`/`save`, driven in the real system UI. `build.sh` taps the Android
      photo picker and documents UI; the GTK self-test answers the file chooser in-process
      (`GDK_DEBUG=no-portals`).
-   - *Pickers on Apple, 2026-11-02 (#125):* `thicket-pickers-apple`, a Swift library of its
+   - *Pickers on Apple, 2026-11-02 (#125):* `thicket-services-apple`, a Swift library of its
      own: `PHPickerViewController` and `UIDocumentPickerViewController` on iOS, `NSOpenPanel` and
      `NSSavePanel` sheets on macOS, each file copied through `PickedFiles`. The iOS gallery's
      pickers are tapped by the XCUITest tapper. On macOS 27 the panels are out of process and
@@ -483,11 +483,11 @@ Every service gets a gallery section and self-test checks on every host where it
      `thicket-camera-apple` over `UIImagePickerController`; macOS uses `Camera.unavailable`. The
      iOS 27 simulator has a camera screen, but its shutter takes nothing, so the copy into the
      cache is unmeasured on Apple.
-   - *Share done on Android, `Unavailable` on GTK, 2026-11-01 (`modules/share/README.md`):*
+   - *Share done on Android, `Unavailable` on GTK, 2026-11-01 (`modules/services/docs/share.md`):*
      text and files through the chooser. Files are served by Thicket's own `ContentProvider`
      (owner's decision 2026-11-01: not AndroidX's `FileProvider`), which the app declares in its
      manifest. The gallery is its own share target, and the share sheet's own read of the file
-     shows the grant works. *Apple done 2026-11-02 (#134): `thicket-share-apple`, a C helper (no
+     shows the grant works. *Apple done 2026-11-02 (#134): `thicket-services-apple`, a C helper (no
      Swift; the subject through a `UIActivityItemSource` class made at run time). On iOS an
      XCUITest taps "Copy" in the `UIActivityViewController` and `simctl pbpaste` reads the text;
      on macOS the `NSSharingServicePicker` popover is found, its offered services read and it is
@@ -495,5 +495,5 @@ Every service gets a gallery section and self-test checks on every host where it
 6. **Tier 3** as separate designs, live camera preview first if wanted. *The owner wants tier 3
    (2026-11-01); the camera preview's design is `docs/17-camera-preview.md`, approved with every
    recommendation (2026-11-01). The embedding point is built (2026-11-02, #146), and the preview
-   on Android (2026-11-03, `thicket-camera-preview`, `-android`), and on Apple (2026-11-03, #148,
+   on Android (2026-11-03, `thicket-camera`, `-android`), and on Apple (2026-11-03, #148,
    `-apple`; no session measured yet, `docs/17`); GTK later.*

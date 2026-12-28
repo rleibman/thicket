@@ -19,11 +19,11 @@ package thicket.tools.shim
 import thicket.tools.shim.Abi.{Fn, Group}
 import thicket.tools.shim.Abi.CType.*
 
-/** The `thk_dev_*` ABI: `thicket-device-apple`'s Swift library, the app's lifecycle and permissions on macOS and iOS
+/** The `thk_dev_*` ABI: `thicket-services-apple`'s Swift library, the app's lifecycle and permissions on macOS and iOS
   * (#114, docs/16 §16.3).
   *
   * Its own surface, header, externs and Swift library, like [[HttpAbi]]: an app that does not depend on
-  * `thicket-device-apple` links none of it, nor the UserNotifications and AVFoundation frameworks it names.
+  * `thicket-services-apple` links none of it, nor the UserNotifications and AVFoundation frameworks it names.
   *
   * **Push, on the main thread only.** Unlike HTTP, this surface calls into Scala: the lifecycle observers are
   * registered on the main queue, and every permission answer — which the platform delivers on a queue of its own — is
