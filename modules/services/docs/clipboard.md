@@ -1,4 +1,6 @@
-# thicket-services
+# Clipboard
+
+`thicket.clipboard`, part of [`thicket-services`](../README.md).
 
 Text on the system clipboard, shared with every other app. The plan is in
 `docs/16-device-services.md`, §16.3 and §16.10 item 5.

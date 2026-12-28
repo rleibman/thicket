@@ -1,4 +1,6 @@
-# thicket-services
+# Share
+
+`thicket.share`, part of [`thicket-services`](../README.md).
 
 Handing text or a file to another app through the platform's share sheet. The plan is in
 `docs/16-device-services.md`, §16.3 and §16.10 item 5.

@@ -72,6 +72,30 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-28 — **70 published modules become 32 (#171), for 0.6.0.**
+  - **Why:** Maven Central limits the files an organisation publishes in a month, and a module
+    costs 16 however small it is. This replaces 2026-10-21's "one module per service and
+    platform".
+  - **Merged:** `clipboard`, `device`, `haptics`, `pickers`, `secrets`, `share` and `storage` into
+    `thicket-services`; `camera-preview` into `camera`; `signals` and `renderer-api` into `core`.
+    Packages keep their names. Camera, location and motion stay apart: they need a permission.
+  - **`services-gtk` and `services-apple` depend on the renderer**, though storage and secrets do
+    not need it. Accepted: an app with those is a Thicket app and has the renderer already, and
+    Scala Native links only what is reachable. A command-line tool that wants only
+    `thicket.storage` now resolves GTK's bindings too.
+  - **One archive per Swift library, not one per jar**, so a link takes only what is used. The C
+    helpers have no such protection (Scala Native compiles every C file of every jar), so each is
+    guarded by `@define` on the Scala object that calls it.
+  - **`services-gtk`'s 6 tests moved out of `root`** (they link GTK now); `checkLinux` runs them by
+    name. **`AppleDirsSpec`'s 4 no longer run on Linux**: `services-apple` links only on a Mac, where
+    `bin/verify-apple.sh` runs them.
+  - **No relocation POMs:** they would cost files too. `CHANGELOG.md` maps the names.
+
+- 2026-12-28 — **`ScaleSpec`'s frame budget is checked on the fastest sample, not the median (#160).**
+  Its output on Native and Scala.js is `[info]`, which `--error` hides, so on CI only sbt's "Failed
+  tests" line was left and the suite seemed to fail with every test passing. O(1) is still asserted
+  by counting renderer operations.
+
 - 2026-12-28 — **iOS device builds: an `ios/` slice of every Swift library, and `thicketIosTarget` (#161).**
   - **Chosen:** static libraries per slice (`thicket-<module>/ios/lib*.a`, `arm64-apple-ios17.0`, `iphoneos`) beside
     `ios-sim/`, not an XCFramework: the Scala link wants one archive per slice. One setting, `thicketIosTarget :=

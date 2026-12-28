@@ -1,4 +1,6 @@
-# thicket-services
+# Secrets
+
+`thicket.secrets`, part of [`thicket-services`](../README.md).
 
 Small secrets that outlive the app, such as a token or a password, kept by the platform's
 secure store. The plan is in `docs/16-device-services.md`.

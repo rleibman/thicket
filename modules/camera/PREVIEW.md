@@ -1,4 +1,6 @@
-# thicket-camera
+# The live camera preview
+
+`thicket.camera.preview`, part of [`thicket-camera`](README.md).
 
 A live camera preview in the app's own layout, with a still capture from it. `thicket-camera`
 hands the user to the camera app; this keeps them in the app (a profile photo framed in place,

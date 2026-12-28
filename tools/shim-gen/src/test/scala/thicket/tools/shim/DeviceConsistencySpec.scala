@@ -39,8 +39,8 @@ object DeviceConsistencySpec extends ZIOSpecDefault {
   }
 
   lazy private val externsSource = read(module.resolve("src/main/scala/thicket/device/apple/DeviceShim.scala"))
-  lazy private val header = Parse.cHeader(read(module.resolve("shim/include/thicket_device.h")), prefix)
-  lazy private val swift = Parse.swiftShim(read(module.resolve("shim/Sources/DeviceShim.swift")))
+  lazy private val header = Parse.cHeader(read(module.resolve("shim/device/include/thicket_device.h")), prefix)
+  lazy private val swift = Parse.swiftShim(read(module.resolve("shim/device/Sources/DeviceShim.swift")))
   lazy private val externs = Parse.scalaExterns(externsSource, prefix)
 
   private def byName(r: Parse.Result): Map[String, Parse.Decl] = r.decls.map(d => d.name -> d).toMap
@@ -77,8 +77,8 @@ object DeviceConsistencySpec extends ZIOSpecDefault {
         assertTrue(annotated == DeviceAbi.all.filter(_.blocking).map(_.name).toSet, annotated.nonEmpty)
       },
       test("the callback types are the header's own, the same shape as the renderer's") {
-        val h = read(module.resolve("shim/include/thicket_device.h"))
-        val s = read(module.resolve("shim/Sources/DeviceShim.swift"))
+        val h = read(module.resolve("shim/device/include/thicket_device.h"))
+        val s = read(module.resolve("shim/device/Sources/DeviceShim.swift"))
         assertTrue(
           h.contains("typedef void (*thk_dev_void_cb)(int64_t ctx);"),
           h.contains("typedef void (*thk_dev_int_cb)(int64_t ctx, int32_t value);"),

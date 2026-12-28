@@ -312,7 +312,15 @@ runs `MagnumChecks` on Native only, and the Android build does not depend on Mag
 - **Fakes for tests.** A `thicket.device.testing` package with scripted fakes (a location
   track, a motion trace, an in-memory database), as `TestRenderer` is for widgets.
 
-### Where the code lives (decided: one module per service, per platform)
+### Where the code lives (since 0.6.0: one `services` library per platform)
+
+*Update, 2026-12-28 (#171):* the services that need no permission share one library,
+`thicket-services`, with `-gtk`, `-android` and `-apple`; the preview is part of
+`thicket-camera`. Central limits the files an organisation publishes in a month, and one module
+per service and platform had reached 70 modules. Camera, location and motion stay apart, for the
+reason below. The table has the names since 0.6.0; `CHANGELOG.md` maps the old ones. The rest of
+this section is the decision as first made.
+
 
 **One API module per service, and one implementation module per service and platform**, so
 an app depends on exactly what it uses. On Android this decides which permissions end up in
@@ -337,8 +345,8 @@ this means many modules. Names follow the published ones:
 The implementations need the host (`ThicketActivity`, `GtkApp`, a Swift library), so each
 platform module depends on its renderer. Each Apple module carries its own small Swift
 library, like `renderer-apple` does since #41, so nothing links into an app that did not ask
-for it. (As built, storage and secrets need none: `thicket-services-apple` is plain Scala Native,
-and `thicket-services-apple` is Scala Native over a C helper compiled by Scala Native's clang.)
+for it. (As built, storage and secrets need none: storage is plain Scala Native, and secrets is
+Scala Native over a C helper compiled by Scala Native's clang.)
 
 ## 16.7 What it costs on each host
 

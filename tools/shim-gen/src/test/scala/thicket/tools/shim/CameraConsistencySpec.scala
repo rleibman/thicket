@@ -39,8 +39,8 @@ object CameraConsistencySpec extends ZIOSpecDefault {
   }
 
   lazy private val externsSource = read(module.resolve("src/main/scala/thicket/camera/apple/CameraShim.scala"))
-  lazy private val header = Parse.cHeader(read(module.resolve("shim/include/thicket_camera.h")), prefix)
-  lazy private val swift = Parse.swiftShim(read(module.resolve("shim/Sources/CameraShim.swift")))
+  lazy private val header = Parse.cHeader(read(module.resolve("shim/camera/include/thicket_camera.h")), prefix)
+  lazy private val swift = Parse.swiftShim(read(module.resolve("shim/camera/Sources/CameraShim.swift")))
   lazy private val externs = Parse.scalaExterns(externsSource, prefix)
 
   private def byName(r: Parse.Result): Map[String, Parse.Decl] = r.decls.map(d => d.name -> d).toMap
@@ -78,8 +78,8 @@ object CameraConsistencySpec extends ZIOSpecDefault {
         assertTrue(annotated == CameraAbi.all.filter(_.blocking).map(_.name).toSet, annotated.isEmpty)
       },
       test("the answer callback is the header's own: a C string after the context") {
-        val h = read(module.resolve("shim/include/thicket_camera.h"))
-        val s = read(module.resolve("shim/Sources/CameraShim.swift"))
+        val h = read(module.resolve("shim/camera/include/thicket_camera.h"))
+        val s = read(module.resolve("shim/camera/Sources/CameraShim.swift"))
         assertTrue(
           h.contains("typedef void (*thk_cam_text_cb)(int64_t ctx, const char *path);"),
           s.contains("public typealias thk_cam_text_cb = @convention(c) (Int64, UnsafePointer<CChar>) -> Void"),

@@ -1,5 +1,7 @@
 # thicket-camera
 
+The live preview in the app's own layout is in the same library: [PREVIEW.md](PREVIEW.md).
+
 Taking a photo with the platform's own camera screen: the user frames and shoots there, and
 the app gets the photo. The plan is in `docs/16-device-services.md`, §16.3 and §16.10 item 5.
 

@@ -1,4 +1,6 @@
-# thicket-services
+# Storage
+
+`thicket.storage`, part of [`thicket-services`](../README.md).
 
 Where an app keeps its files, and its preferences. The plan and the decisions are in
 `docs/16-device-services.md`.
