@@ -108,7 +108,7 @@ OS versions and vendors, so they would look different on every phone.
    relative; arcs converted to cubics) builds an `android.graphics.Path`. A small `Drawable`
    subclass draws it scaled to its bounds and honours `setTint`. It uses only framework
    APIs: `Path`, `Paint`, `Drawable`.
-3. **The parser lives in `renderer-api`** as plain Scala that produces a list of absolute
+3. **The parser lives in `core`** (`thicket.renderer`) as plain Scala that produces a list of absolute
    commands, because §15.5 uses it on every platform.
 
 A cost to check: 24 path strings are about 10–15 KB of class data in the APK, against the
@@ -194,7 +194,7 @@ Controls: map one built-in to a non-existent name, and drop the tint.
    any that don't exist in the installed Adwaita. Record the result here or in the decision
    log.
 2. **Contract and core:** `Icon`, `Prop.Glyph`, `IconButton`, the `Icon` element, and the
-   path parser in `renderer-api` with its tests (round-tripping every built-in path, and
+   path parser in `core` with its tests (round-tripping every built-in path, and
    arcs).
 3. **GTK and Android (Linux box)**, including `tools/icon-gen` and the `NOTICE` entry.
 4. **Apple (Mac):** SF Symbol names, template images, and the custom-path ABI call.

@@ -40,8 +40,8 @@ object PreviewConsistencySpec extends ZIOSpecDefault {
   }
 
   lazy private val externsSource = read(module.resolve("src/main/scala/thicket/camera/preview/apple/PreviewShim.scala"))
-  lazy private val header = Parse.cHeader(read(module.resolve("shim/include/thicket_preview.h")), prefix)
-  lazy private val swift = Parse.swiftShim(read(module.resolve("shim/Sources/PreviewShim.swift")))
+  lazy private val header = Parse.cHeader(read(module.resolve("shim/preview/include/thicket_preview.h")), prefix)
+  lazy private val swift = Parse.swiftShim(read(module.resolve("shim/preview/Sources/PreviewShim.swift")))
   lazy private val externs = Parse.scalaExterns(externsSource, prefix)
 
   private def byName(r: Parse.Result): Map[String, Parse.Decl] = r.decls.map(d => d.name -> d).toMap
@@ -79,8 +79,8 @@ object PreviewConsistencySpec extends ZIOSpecDefault {
         assertTrue(annotated == PreviewAbi.all.filter(_.blocking).map(_.name).toSet, annotated.isEmpty)
       },
       test("the answer callbacks are the header's own: an int32_t, and a C string, after the context") {
-        val h = read(module.resolve("shim/include/thicket_preview.h"))
-        val s = read(module.resolve("shim/Sources/PreviewShim.swift"))
+        val h = read(module.resolve("shim/preview/include/thicket_preview.h"))
+        val s = read(module.resolve("shim/preview/Sources/PreviewShim.swift"))
         assertTrue(
           h.contains("typedef void (*thk_prev_int_cb)(int64_t ctx, int32_t result);"),
           h.contains("typedef void (*thk_prev_text_cb)(int64_t ctx, const char *path);"),

@@ -331,22 +331,14 @@ Not asserted — measured, with the method recorded in
 
 ```
 modules/
-  signals/           fine-grained reactivity (JVM / JS / Native)
-  renderer-api/      the renderer contract — one small, versioned interface
-  core/              element tree, reconciler, navigation, theming
+  core/              signals, the renderer contract, element tree, reconciler, navigation, theming (JVM / JS / Native)
   effect-zio/        the ZIO bridge
-  storage/           app directories and preferences; storage-gtk/, storage-android/, storage-apple/
-  sqlite/            SQLite through plain JDBC; sqlite-android/ (a JDBC driver), Native via a library
-  secrets/           tokens and passwords in the platform's secure store; secrets-gtk/, secrets-android/, secrets-apple/
-  device/            the app's lifecycle and permissions; device-gtk/, device-android/
-  location/          the device's position; location-android/ (GTK: Location.unavailable)
+  services/          storage, secrets, lifecycle and permissions, clipboard, haptics, pickers, share;
+                     services-gtk/, services-android/, services-apple/
+  camera/            a photo from the camera screen, and a live preview in the app's layout; camera-android/, camera-apple/
+  location/          the device's position; location-android/, location-apple/ (GTK: Location.unavailable)
   motion/            acceleration, rotation rate, attitude; motion-android/, motion-ios/ (GTK, macOS: Motion.unavailable)
-  clipboard/         text on the system clipboard; clipboard-gtk/, clipboard-android/, clipboard-apple/
-  haptics/           haptic taps; haptics-android/, haptics-apple/ (GTK: Haptics.none)
-  pickers/           photo and document pickers, save dialog; pickers-gtk/, pickers-android/
-  camera/            taking a photo with the camera app; camera-android/, camera-apple/ (GTK, macOS: Camera.unavailable)
-  share/             the share sheet; share-android/, share-apple/ (GTK: Share.unavailable)
-  camera-preview/    a live camera preview in the app's layout; camera-preview-android/, camera-preview-apple/ (GTK: CameraPreview.unavailable)
+  sqlite/            SQLite through plain JDBC; sqlite-android/ (a JDBC driver), Native via a library
   renderer-gtk/      GTK4           (Scala Native)
   renderer-android/  android.view   (Scala on ART)
   renderer-apple/    AppKit + UIKit (Scala Native + Swift shim)

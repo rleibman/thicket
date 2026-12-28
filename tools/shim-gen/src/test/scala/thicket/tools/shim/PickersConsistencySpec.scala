@@ -36,8 +36,8 @@ object PickersConsistencySpec extends ZIOSpecDefault {
   }
 
   lazy private val externsSource = read(module.resolve("src/main/scala/thicket/pickers/apple/PickersShim.scala"))
-  lazy private val header = Parse.cHeader(read(module.resolve("shim/include/thicket_pickers.h")), prefix)
-  lazy private val swift = Parse.swiftShim(read(module.resolve("shim/Sources/PickersShim.swift")))
+  lazy private val header = Parse.cHeader(read(module.resolve("shim/pickers/include/thicket_pickers.h")), prefix)
+  lazy private val swift = Parse.swiftShim(read(module.resolve("shim/pickers/Sources/PickersShim.swift")))
   lazy private val externs = Parse.scalaExterns(externsSource, prefix)
 
   private def byName(r: Parse.Result): Map[String, Parse.Decl] = r.decls.map(d => d.name -> d).toMap
@@ -75,8 +75,8 @@ object PickersConsistencySpec extends ZIOSpecDefault {
         assertTrue(annotated == PickersAbi.all.filter(_.blocking).map(_.name).toSet, annotated.isEmpty)
       },
       test("the callback is the header's own: an int after the context") {
-        val h = read(module.resolve("shim/include/thicket_pickers.h"))
-        val s = read(module.resolve("shim/Sources/PickersShim.swift"))
+        val h = read(module.resolve("shim/pickers/include/thicket_pickers.h"))
+        val s = read(module.resolve("shim/pickers/Sources/PickersShim.swift"))
         assertTrue(
           h.contains("typedef void (*thk_pick_int_cb)(int64_t ctx, int32_t value);"),
           s.contains("public typealias thk_pick_int_cb = @convention(c) (Int64, Int32) -> Void"),

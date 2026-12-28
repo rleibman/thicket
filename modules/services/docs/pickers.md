@@ -1,4 +1,6 @@
-# thicket-services
+# Pickers
+
+`thicket.pickers`, part of [`thicket-services`](../README.md).
 
 The system's photo picker, document picker and save dialog. The plan is in
 `docs/16-device-services.md`, §16.3 and §16.10 item 5.

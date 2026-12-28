@@ -57,6 +57,6 @@ permission it asks for is missing from `ios-app/Info.plist`:
 
 | The app uses | Key |
 |---|---|
-| the camera (`thicket-camera`, `-camera-preview`, camera permission) | `NSCameraUsageDescription` |
+| the camera (`thicket-camera`, camera permission) | `NSCameraUsageDescription` |
 | the microphone permission | `NSMicrophoneUsageDescription` |
 | location | `NSLocationWhenInUseUsageDescription` |

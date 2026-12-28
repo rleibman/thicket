@@ -51,40 +51,23 @@ The artefacts, with explicit suffixes, because sbt 2 has no `%%%`:
 
 | Artefact | For |
 |---|---|
-| `net.leibman:thicket-core_3` / `_native0.5_3` | the element tree, signals, navigation |
+| `net.leibman:thicket-core_3` / `_sjs1_3` / `_native0.5_3` | the element tree, signals, navigation, and the renderer contract |
 | `net.leibman:thicket-renderer-gtk_native0.5_3` | the GTK4 renderer |
-| `net.leibman:thicket-effect-zio_3` / `_native0.5_3` | the ZIO bridge, if wanted |
-| `net.leibman:thicket-storage-gtk_native0.5_3` / `thicket-storage-android_3` | app directories and preferences (`thicket-storage` comes with them) |
-| `net.leibman:thicket-sqlite_3` / `_native0.5_3`, `thicket-sqlite-android_3` | SQLite through JDBC; on Native the driver comes with it, on Android add `thicket-sqlite-android` |
-| `net.leibman:thicket-secrets-gtk_native0.5_3` / `thicket-secrets-android_3` | tokens and passwords in the platform's secure store (`thicket-secrets` comes with them); libsecret is optional at run time on GTK |
-| `net.leibman:thicket-device-gtk_native0.5_3` / `thicket-device-android_3` | the app's lifecycle and permissions (`thicket-device` comes with them) |
-| `net.leibman:thicket-device-apple_native0.5_3` | the app's lifecycle and permissions on macOS and iOS (`thicket-device` comes with it), with its own Swift library inside the jar; an iOS app adds the usage strings for what it asks |
-| `net.leibman:thicket-location_3` / `_native0.5_3`, `thicket-location-android_3` | the device's position; on GTK and macOS, `Location.unavailable` from `thicket-location` |
-| `net.leibman:thicket-location-apple_native0.5_3` | the device's position on iOS, from `CLLocationManager` (Scala only: it uses `thicket-device-apple`'s Swift library); the app's `Info.plist` needs `NSLocationWhenInUseUsageDescription` |
-| `net.leibman:thicket-motion_3` / `_native0.5_3`, `thicket-motion-android_3` | acceleration, rotation rate and attitude; on GTK, `Motion.unavailable` from `thicket-motion` |
-| `net.leibman:thicket-motion-ios_native0.5_3` | motion on iOS through `CMMotionManager`, with its own Swift library inside the jar (`ios-sim/libthicketmotion.a` or `ios/libthicketmotion.a`); on macOS, `Motion.unavailable` from `thicket-motion` |
-| `net.leibman:thicket-clipboard-gtk_native0.5_3` / `thicket-clipboard-android_3` | text on the system clipboard (`thicket-clipboard` comes with them) |
-| `net.leibman:thicket-haptics_3` / `_native0.5_3`, `thicket-haptics-android_3` | haptic taps; on GTK, `Haptics.none` from `thicket-haptics` |
-| `net.leibman:thicket-pickers-gtk_native0.5_3` / `thicket-pickers-android_3` | the photo picker, the document picker and save dialog (`thicket-pickers` comes with them) |
-| `net.leibman:thicket-pickers-apple_native0.5_3` | the same on macOS and iOS: `PHPickerViewController` and `UIDocumentPickerViewController`, `NSOpenPanel` and `NSSavePanel` sheets, with its own Swift library inside the jar (`macos/`, `ios-sim/` and `ios/libthicketpickers.a` or `ios/libthicketpickers.a`); the Apple renderer comes with it |
-| `net.leibman:thicket-camera_3` / `_native0.5_3`, `thicket-camera-android_3` | taking a photo with the camera app; on GTK, `Camera.unavailable` from `thicket-camera` |
-| `net.leibman:thicket-camera-apple_native0.5_3` | taking a photo on iOS with `UIImagePickerController`, with its own Swift library inside the jar (`ios-sim/libthicketcamera.a` or `ios/libthicketcamera.a`); the app's `Info.plist` needs `NSCameraUsageDescription`; on macOS, `Camera.unavailable` from `thicket-camera` |
-| `net.leibman:thicket-share_3` / `_native0.5_3`, `thicket-share-android_3` | the share sheet; on Android the app declares `ThicketFileProvider`; on GTK, `Share.unavailable` |
-| `net.leibman:thicket-camera-preview_3` / `_native0.5_3`, `thicket-camera-preview-android_3` | a live camera preview in the app's layout (`docs/17`): Camera2 on Android, the app declaring `CAMERA`; elsewhere, `CameraPreview.unavailable` from `thicket-camera-preview` |
-| `net.leibman:thicket-camera-preview-apple_native0.5_3` | the preview on iOS and macOS: `AVCaptureSession` in a `UIView` / `NSView`, with its own Swift library inside the jar (`macos/`, `ios-sim/` and `ios/libthicketpreview.a`); the app's `Info.plist` needs `NSCameraUsageDescription` (a macOS executable outside a bundle embeds one, `ThicketNativeFlags.appleInfoPlist`) |
 | `net.leibman:thicket-renderer-android_3` | the Android renderer (plain JVM bytecode, `-release 17`; R8 dexes it) |
 | `net.leibman:thicket-renderer-apple_native0.5_3` | the AppKit and UIKit renderers, with the Swift shim inside the jar |
-| `net.leibman:thicket-storage-apple_native0.5_3` | app directories and preferences on macOS and iOS (`thicket-storage` comes with it); no Swift |
-| `net.leibman:thicket-secrets-apple_native0.5_3` | tokens and passwords in the Keychain on macOS and iOS (`thicket-secrets` comes with it); no Swift, and it links Security itself. An iOS app needs keychain entitlements, on the simulator too (`modules/secrets/README.md`) |
-| `net.leibman:thicket-clipboard-apple_native0.5_3` | text on the general pasteboard, `NSPasteboard` / `UIPasteboard` (`thicket-clipboard` and the Apple renderer come with it); no Swift, and it links UIKit or AppKit itself |
-| `net.leibman:thicket-share-apple_native0.5_3` | the share sheet on macOS and iOS, `NSSharingServicePicker` / `UIActivityViewController` (`thicket-share` comes with it); no Swift, and it links UIKit or AppKit itself |
-| `net.leibman:thicket-haptics-apple_native0.5_3` | haptic taps: iOS's feedback generators, macOS's `NSHapticFeedbackManager` (`thicket-haptics` comes with it); no Swift |
+| `net.leibman:thicket-effect-zio_3` / `_native0.5_3` | the ZIO bridge, if wanted |
+| `net.leibman:thicket-services-gtk_native0.5_3` / `thicket-services-android_3` / `thicket-services-apple_native0.5_3` | storage, secrets, lifecycle and permissions, clipboard, haptics, pickers and share (`modules/services/README.md`); `thicket-services` (`_3`, `_native0.5_3`), the API and fakes, comes with them. On Apple two Swift libraries are inside the jar (`libthicketdevice.a`, `libthicketpickers.a`), an iOS app adds the usage strings for what it asks, and secrets need keychain entitlements (`modules/services/docs/secrets.md`) |
+| `net.leibman:thicket-camera_3` / `_native0.5_3`, `thicket-camera-android_3`, `thicket-camera-apple_native0.5_3` | a photo from the camera screen, and a live preview in the app's layout (`docs/17`). Android declares `CAMERA` for the preview; Apple needs `NSCameraUsageDescription`, and its jar carries `libthicketcamera.a` (iOS only) and `libthicketpreview.a`. Elsewhere, `Camera.unavailable` and `CameraPreview.unavailable` from `thicket-camera` |
+| `net.leibman:thicket-location_3` / `_native0.5_3`, `thicket-location-android_3` | the device's position; on GTK and macOS, `Location.unavailable` from `thicket-location` |
+| `net.leibman:thicket-location-apple_native0.5_3` | the device's position on iOS, from `CLLocationManager` (Scala only: it uses `thicket-services-apple`'s Swift library); the app's `Info.plist` needs `NSLocationWhenInUseUsageDescription` |
+| `net.leibman:thicket-motion_3` / `_native0.5_3`, `thicket-motion-android_3` | acceleration, rotation rate and attitude; on GTK, `Motion.unavailable` from `thicket-motion` |
+| `net.leibman:thicket-motion-ios_native0.5_3` | motion on iOS through `CMMotionManager`, with its own Swift library inside the jar (`ios-sim/libthicketmotion.a` or `ios/libthicketmotion.a`); on macOS, `Motion.unavailable` from `thicket-motion` |
+| `net.leibman:thicket-sqlite_3` / `_native0.5_3`, `thicket-sqlite-android_3` | SQLite through JDBC; on Native the driver comes with it, on Android add `thicket-sqlite-android` |
 | `net.leibman:thicket-http-apple_native0.5_3` | an sttp `SyncBackend` over `URLSession`, for iOS (no libcurl there), with its own Swift library inside the jar |
 | `net.leibman:thicket-http-gtk_native0.5_3` | an sttp `SyncBackend` over libcurl, in place of sttp's `CurlBackend`; libcurl is loaded at run time, so no `-dev` package |
 | `net.leibman:thicket-http-android_3` | sttp's `HttpURLConnectionBackend` with cancellation by interrupt (plain JVM bytecode, `-release 17`) |
 
-`thicket-signals` and `thicket-renderer-api` come in transitively; naming them is only
-necessary to write a renderer.
+Until 0.5.0 these were 70 modules; `CHANGELOG.md` has the old name of each (#171).
 
 And the plugin, which is what a consumer actually adds:
 
@@ -169,7 +152,7 @@ person can measure that; this checks the half that does not need one.
 The group id is `net.leibman` (decision log, 2026-10-20), on the Central Portal.
 
 **The Mac builds; Linux signs and uploads** (decision log, 2026-11-12). Only a Mac can build
-every artefact: eight Apple modules carry Swift libraries that need Xcode, and off a Mac their
+every artefact: five Apple modules carry Swift libraries that need Xcode, and off a Mac their
 `publish` is skipped rather than shipping a jar with no library in it. The signing key and the
 Central token stay on Linux, so the Mac needs neither gpg nor credentials.
 `bin/release.sh` does the whole of it.
@@ -211,6 +194,16 @@ None of it goes in the repository; `.gitignore` refuses `*.asc`, `*.gpg` and `.e
    `0.1.0`, which was never published, and the GTK template failed to resolve
    `sbt-thicket_sbt2_3:0.1.0` with empty caches.
 
+### How many files a release costs
+
+Central limits the files an organisation publishes in a calendar month, and every module costs
+16: the jar, sources, javadoc and POM, each with a signature and two checksums. Since 0.6.0
+(#171) that is **32 modules, 512 files**; until 0.5.0 it was 70 modules, about 1,120. Before
+adding a module, ask whether it can be a package in one that exists.
+
+Counted 2026-12-28 on the Mac: `sbt 'set every version := "0.6.0"; publish; platforms/publish'`
+staged 32 POMs and 384 files, 128 of them artefacts, each of which `bin/release.sh` then signs.
+
 ### 0.3.0 (2026-12-01)
 
 Tag `v0.3.0` on `ee6071f`, the first release made with `bin/release.sh` from start to finish.
@@ -224,7 +217,9 @@ allowed 0.2.1; 0.3.0 because the owner ruled out a 0.2.1 after 0.2.0.
 From Central alone, the same day: `THICKET_VERSION=0.3.0 bin/verify-getting-started.sh` passed
 (GTK binary 6,089,368 bytes, up for 10 s), and `bin/verify-getting-started-android.sh` passed
 on the `s2test` emulator (debug APK 3,320,294 bytes; the counter read 0, a tap made it 1). The
-Apple one is the Mac's to run.
+Apple one passed on the Mac on 2026-12-28 (#167, macOS 27.0.1, Xcode 27): the macOS app showed
+its 320×192 window (4,617,288 bytes) and the iOS app stayed up in the iPhone 17 simulator, every
+thicket jar from `repo1.maven.org`. 0.5.0 passed the same way that day (4,880,520 bytes).
 
 `main`'s Linux CI was red at the tag, in the Android verify script only (sbt arguments joined
 by a space in CI; #165); `checkLinux`, the GTK self-tests and Apple CI passed on `ee6071f`.
@@ -269,11 +264,6 @@ then dropped in the Portal; nothing was published. What it settled:
   module name. A new module adds one.
 
 The examples have `publish / skip := true`; the `platforms` aggregate publishes the three
-renderers and the platform modules that are not in `root`: `thicket-http-apple`,
-`thicket-storage-android`, `thicket-sqlite-android`, `thicket-secrets-android`,
-`thicket-secrets-apple`, `thicket-device-gtk`, `thicket-device-android`, `thicket-device-apple`,
-`thicket-location-android`, `thicket-location-apple`, `thicket-motion-android`, `thicket-motion-ios`, `thicket-clipboard-gtk`,
-`thicket-clipboard-android`, `thicket-clipboard-apple`, `thicket-haptics-android`,
-`thicket-haptics-apple`, `thicket-pickers-gtk`, `thicket-pickers-android`, `thicket-pickers-apple`,
-`thicket-camera-android`, `thicket-camera-apple`, `thicket-share-android`, `thicket-share-apple`,
-`thicket-camera-preview-android` and `thicket-camera-preview-apple`.
+renderers and the platform modules that are not in `root`: `thicket-services-gtk`,
+`-services-android`, `-services-apple`, `-http-apple`, `-sqlite-android`, `-location-android`,
+`-location-apple`, `-motion-android`, `-motion-ios`, `-camera-android` and `-camera-apple`.

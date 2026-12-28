@@ -1,4 +1,6 @@
-# thicket-services
+# Device: lifecycle and permissions
+
+`thicket.device`, part of [`thicket-services`](../README.md).
 
 The app's lifecycle and its permissions. Every later device service (location, motion, the
 camera) is built on these, because only the host hears either: the Activity, the GTK window,
