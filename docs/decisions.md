@@ -91,10 +91,15 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
     `bin/verify-apple.sh` runs them.
   - **No relocation POMs:** they would cost files too. `CHANGELOG.md` maps the names.
 
-- 2026-12-28 — **`ScaleSpec`'s frame budget is checked on the fastest sample, not the median (#160).**
-  Its output on Native and Scala.js is `[info]`, which `--error` hides, so on CI only sbt's "Failed
-  tests" line was left and the suite seemed to fail with every test passing. O(1) is still asserted
-  by counting renderer operations.
+- 2026-12-28 — **`ScaleSpec` reports its frame budget and no longer asserts it (#160).**
+  - **Cause:** the median of a single-row change had to stay under 16.6 ms, and CI runs every
+    suite at once. In the failing runs the two platforms whose output was shown had medians of up
+    to 14.0 ms; Native's output was not shown at all (sbt 2.0.9, Scala Native 0.5.12), so its
+    failing check left only sbt's "Failed tests" line, and looked like a lost result.
+  - **Reproduced:** on two cores shared with eight busy loops, Native took 26.3 ms (3.4 ms idle) and
+    failed. Asserting the fastest of the 40 samples instead failed too, at 23.9 ms.
+  - **Now:** O(1) is asserted by counting renderer operations, as before, and the time only has to
+    be under 500 ms. CI shows Native's output again since the 0.5.0 tech refresh.
 
 - 2026-12-28 — **iOS device builds: an `ios/` slice of every Swift library, and `thicketIosTarget` (#161).**
   - **Chosen:** static libraries per slice (`thicket-<module>/ios/lib*.a`, `arm64-apple-ios17.0`, `iphoneos`) beside

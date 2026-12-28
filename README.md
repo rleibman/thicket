@@ -376,18 +376,16 @@ SELFTEST=1 examples/todo-android/build.sh
 ```
 
 `checkLinux` is what CI runs (`.github/workflows/ci.yml`), with the GTK self-tests under
-xvfb; the Apple self-tests run on a self-hosted Mac (`apple.yml`). Counts as of 2026-11-02:
-signals 30, core 176, effect-zio 25, storage 14, sqlite 2 and secrets 2 per backend,
-storage-gtk 4, storage-apple 4, secrets-gtk 2, http-gtk 5, http-android 5, device 8,
-location 7, motion 5, clipboard 1, haptics 2, pickers 4, camera 2, share 5 and camera-preview 2 per backend, shim-gen 15,
-sbt-thicket 9; GTK 148 + 69 self-test checks, Android 102 + 84 (2026-11-03, the gallery's with
-the HTTP checks, every device section's, the Platform section's and the Camera preview's),
-the HTTP checks on Linux 12.
+xvfb; the Apple self-tests run on a self-hosted Mac (`apple.yml`). Counts as of 2026-12-28:
+core 207 (signals included), effect-zio 25, services 36, location 7, motion 5, camera 5 and
+sqlite 3 per backend, services-gtk 6, http-gtk 5, http-android 5, shim-gen 58, sbt-thicket 13,
+and on a Mac services-apple 8. Self-test checks: GTK 154 + 69, Android 109 + 84, macOS 247 + 88,
+iOS 258 + 83, and the HTTP checks on Linux 12.
 
 Coverage over the JVM-tested modules:
 
 ```bash
-./bin/coverage.sh          # 94.04% statement, 88.22% branch on 2026-10-21; exits non-zero below the ratchet
+./bin/coverage.sh          # 95.05% statement, 87.21% branch on 2026-12-28; exits non-zero below the ratchet
 ```
 
 It forces a real compile on every run, without touching the machine-wide sbt cache, and it
