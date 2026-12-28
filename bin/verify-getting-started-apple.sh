@@ -25,7 +25,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$(pwd)
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# The builds leave an sbt server running in each copy of a template; one that is still writing
+# makes the rm fail ("Directory not empty", measured), and the script with it.
+cleanup() {
+  local d
+  for d in "$work/mac" "$work/ios"; do
+    [ ! -d "$d" ] || (cd "$d" && sbt --error shutdown >/dev/null 2>&1) || true
+  done
+  rm -rf "$work" ${server_dir:+"$server_dir"}
+}
+trap cleanup EXIT
 device="${1:-iPhone 17}"
 
 if [ -n "${THICKET_VERSION:-}" ]; then
@@ -37,7 +46,6 @@ if [ -n "${THICKET_VERSION:-}" ]; then
   # the socket path passes the 104-byte limit ("socket file absolute path too long" —
   # measured). sbt's own suggested fix: a short server directory.
   server_dir=$(mktemp -d /tmp/thk.XXXXXX)
-  trap 'rm -rf "$work" "$server_dir"' EXIT
   export SBT_GLOBAL_SERVER_DIR="$server_dir"
 else
   echo "== publishing the framework locally (needs Xcode: the renderer's jar carries the Swift shim) =="

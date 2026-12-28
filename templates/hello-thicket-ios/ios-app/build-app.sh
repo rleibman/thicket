@@ -60,8 +60,9 @@ SDK=$(xcrun --sdk "$SDK_NAME" --show-sdk-path)
 APP="build/HelloThicket.app"
 rm -rf build && mkdir -p "$APP"
 
-# swiftc's ClangImporter may warn about the macOS sysroot when targeting the simulator. It is
-# cosmetic: the bridging header is types-only, and the link uses the simulator SDK.
+# swiftc's ClangImporter may warn "using sysroot for 'macOS' but targeting 'arm64-apple-ios...'",
+# for the simulator and the iPhone alike. The bridging header is types-only, and the link uses
+# the iOS SDK (`xcrun vtool -show-build` on the binary says which platform it came out for).
 echo "=== linking the host, the shim and $(basename "$A") ==="
 swiftc \
   -target "$TRIPLE" \

@@ -185,9 +185,9 @@ trait ApplePlatformView extends PlatformView {
 - `Divider` is implemented but unexercised — `TodoApp` does not use it.
 - `setFrame` is a no-op while every container is `ToolkitManaged`. It becomes real when a
   Yoga-driven `FrameBased` container lands.
-- **The iOS side is simulator-only.** A device build needs `arm64-apple-ios` rather than the
-  simulator triple and a signing identity; nothing in the code is simulator-specific, but it
-  is untested and should not be claimed until M1 runs it.
+- **iOS has run only on the simulator.** The libraries also build for an iPhone
+  (`build-shim.sh ios`, `thicketIosTarget := Device`, #161) and the template links for one, but
+  nothing has been signed, installed or run on a phone.
 - **`Shim+AppKit.swift` and `Shim+UIKit.swift` will drift.** Two hand-written files against
   one header have no mechanism keeping them in step beyond the header and the self-test. At
   240 functions that is untenable, which is the second argument for S3's generate-from-one-
