@@ -20,7 +20,7 @@ def level(motion: Motion)(using Owner): Element =
 
 - **Only while the app is in front.** Each reading is a `Signal`, scoped to the `Owner` it is
   asked for in. The sensor runs while that owner lives and the app is in the foreground
-  (`thicket-device`'s `WhileInFront`), and stops in the background. `None` until the first
+  (`thicket-services`'s `WhileInFront`), and stops in the background. `None` until the first
   sample.
 - **The readings.**
   - `acceleration`: m/s², gravity included, about (0, 0, 9.81) flat on a table, screen up.

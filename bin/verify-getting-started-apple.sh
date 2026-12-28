@@ -49,7 +49,7 @@ if [ -n "${THICKET_VERSION:-}" ]; then
   export SBT_GLOBAL_SERVER_DIR="$server_dir"
 else
   echo "== publishing the framework locally (needs Xcode: the renderer's jar carries the Swift shim) =="
-  for t in signalsNative rendererApiNative coreNative rendererApple sbtThicket; do
+  for t in coreNative rendererApple sbtThicket; do
     sbt --error "$t/publishLocal"
   done
 
@@ -145,7 +145,7 @@ crashes_after=$(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -c '^hell
 if grep -qiE "Unhandled signal|uncaught|Fatal error" "$work/mac-run.log"; then
   echo "FAIL: the macOS app reported a problem:" >&2; cat "$work/mac-run.log" >&2; exit 1
 fi
-from_central sbt-thicket_sbt2_3 thicket-core_native0.5_3 thicket-renderer-apple_native0.5_3 thicket-signals_native0.5_3
+from_central sbt-thicket_sbt2_3 thicket-core_native0.5_3 thicket-renderer-apple_native0.5_3
 echo "PASS: macOS — outside the repo, it resolves, links and runs against $ver${THICKET_VERSION:+ from Maven Central}"
 
 # --- iOS simulator -----------------------------------------------------------------------

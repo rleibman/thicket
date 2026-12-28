@@ -332,7 +332,7 @@ object AppleInspect {
 
   def stopRecordingUrls(): Unit = Shim.sui_record_opened_urls(0)
 
-  /** What Foundation reports for the app's directories, to check `thicket-storage-apple`'s paths against:
+  /** What Foundation reports for the app's directories, to check `thicket-services-apple`'s paths against:
     * `FileManager.urls(for:in:)`'s Application Support and Caches, `NSTemporaryDirectory()`, and the bundle id (`None`
     * for an executable with no bundle).
     */

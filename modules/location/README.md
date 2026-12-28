@@ -6,7 +6,7 @@ The device's position. The plan is in `docs/16-device-services.md`, §16.3 and �
 |---|---|---|
 | `thicket-location` | JVM, Native | the API: `Location`, `Fix`, `Accuracy`, `LocationProvider`; `Location(provider, lifecycle)`, `Location.unavailable(reason)`; `testing.FakeLocationProvider` |
 | `thicket-location-android` | Android | the framework's `LocationManager` (no Play Services, `docs/16` §16.9) |
-| `thicket-location-apple` | iOS | `CLLocationManager` (#118): `AppleLocation()`; the manager and its delegate are in `thicket-device-apple`'s Swift library, beside the location permission |
+| `thicket-location-apple` | iOS | `CLLocationManager` (#118): `AppleLocation()`; the manager and its delegate are in `thicket-services-apple`'s Swift library, beside the location permission |
 
 GTK and macOS have no location service yet (`docs/16` §16.9, decision 7): use
 `Location.unavailable(reason)`.
@@ -26,7 +26,7 @@ def screen(location: Location, permissions: Permissions)(using Owner): Element =
 
 - **Only while the app is in front.** `updates(accuracy)` is a `Signal[Option[Fix]]` scoped to
   the `Owner` it is called in. The platform is listened to while that owner lives and the app is
-  in the foreground (`thicket-device`'s `AppLifecycle`). Each return to the front starts again
+  in the foreground (`thicket-services`'s `AppLifecycle`). Each return to the front starts again
   with the platform's last known position, since the device may have moved meanwhile.
 - **Availability.** `NeedsPermission(Permission.Location)` until the user grants either
   location permission; `Unavailable(reason)` when location is off in the system settings or
@@ -36,7 +36,7 @@ def screen(location: Location, permissions: Permissions)(using Owner): Element =
   if location is not available. Dispose the result to stop waiting.
 - **Android:** `Fine` uses the GPS provider when fine permission is granted, else the network
   provider; `Coarse` prefers the network. The manifest must declare `ACCESS_FINE_LOCATION`
-  and/or `ACCESS_COARSE_LOCATION`, or `availability` throws, as `thicket-device`'s
+  and/or `ACCESS_COARSE_LOCATION`, or `availability` throws, as `thicket-services`'s
   permissions do. Positions arrive on the main thread, at most one a second.
 - **iOS:** ask with `ApplePermissions.request(Permission.Location)`, which is
   `requestWhenInUseAuthorization` (when in use only; no background location). The app's

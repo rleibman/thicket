@@ -47,7 +47,7 @@ else
   modules/renderer-android/setup.sh >/dev/null
   # One argument: CI's sbt joins separate arguments with a space, which runs two commands
   # together ("coreJVM/publishLocal rendererAndroid/publishLocal", main's CI 2026-11-16).
-  sbt --error "signalsJVM/publishLocal; rendererApiJVM/publishLocal; coreJVM/publishLocal; rendererAndroid/publishLocal; sbtThicket/publishLocal"
+  sbt --error "coreJVM/publishLocal; rendererAndroid/publishLocal; sbtThicket/publishLocal"
   vers=$(sbt --error "print coreJVM/version; print sbtThicket/version" | tr -d '\r' |
     sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g' | grep -E '^[0-9]' | tail -2 || true)
   ver=$(echo "$vers" | head -1)
@@ -71,7 +71,7 @@ echo "== libs: $(ls android/app/libs | tr '\n' ' ')=="
 if [ -n "${THICKET_VERSION:-}" ]; then
   jars=$(find "$COURSIER_CACHE" -path '*/net/leibman/*' -name "*-$ver.jar" ! -name '*-sources.jar' ! -name '*-javadoc.jar')
   echo "$jars" | sed -E 's|.*/https/([^/]+)/.*/([^/]+)$|== resolved \2 from \1|'
-  for m in sbt-thicket_sbt2_3 thicket-renderer-android_3 thicket-core_3 thicket-signals_3; do
+  for m in sbt-thicket_sbt2_3 thicket-renderer-android_3 thicket-core_3; do
     echo "$jars" | grep -q "/https/repo1.maven.org/maven2/net/leibman/$m/$ver/" ||
       { echo "FAIL: $m $ver was not downloaded from Maven Central" >&2; exit 1; }
   done

@@ -2,8 +2,8 @@
 
 Status: **approved, 2026-11-01; step 1 of §17.7, the embedding point, built on GTK and
 Android 2026-11-02** (`WidgetKind.Platform`, `Prop.View`, `GtkPlatformView`,
-`AndroidPlatformView`), and on AppKit and UIKit 2026-11-03 (`ApplePlatformView`, #145). Step 2, **the preview on Android, built 2026-11-03** (`thicket-camera-preview`,
-`-android`; `modules/camera-preview/README.md`). Step 3, **Apple, built 2026-11-03** (`-apple`, #148): no session
+`AndroidPlatformView`), and on AppKit and UIKit 2026-11-03 (`ApplePlatformView`, #145). Step 2, **the preview on Android, built 2026-11-03** (`thicket-camera`,
+`-android`; `modules/camera/PREVIEW.md`). Step 3, **Apple, built 2026-11-03** (`-apple`, #148): no session
 has run yet, since the iOS 27 simulator lists no capture device and the Mac's camera was not permitted (decision log). GTK (step 4) later. `docs/16` §16.3 puts the live camera
 preview first in tier 3 ("each its own design"), and the owner said yes to tier 3 on
 2026-11-01. This is that design. The owner answered §17.8's questions the same day, taking
@@ -49,7 +49,7 @@ the heaviest code in the project.
   a native view (an Android `View`, a `GtkWidget*`, an `NSView`/`UIView`), size it by the
   layout like any widget, and dispose it with its owner. The renderer knows nothing about
   cameras.
-- **`thicket-camera-preview`** (API, `CameraPreview`, a fake for tests) and
+- **`thicket-camera`** (API, `CameraPreview`, a fake for tests) and
   **`-android`, `-gtk`, `-apple`** (the views), one per platform as every service is (`docs/16`
   §16.6), so only an app that shows a preview links a camera stack.
 - The same point later serves maps, a web view, a video player — everything `docs/05` §5.7
@@ -74,7 +74,7 @@ the device says otherwise.
 
 ## 17.5 Lifecycle and threads
 
-- Runs only while the view is mounted **and** the app is in front (`thicket-device`'s
+- Runs only while the view is mounted **and** the app is in front (`thicket-services`'s
   `WhileInFront`, as location and motion): the camera is released in the background, as every
   platform requires, and on unmount.
 - `capture` answers on the UI thread; frames never cross into Scala in v1.
@@ -103,7 +103,7 @@ The largest piece in the plan (`docs/16` §16.3 says so). Proposed order, each i
 1. The embedding point (§17.3) on GTK and Android, with the gallery's trivial platform view;
    Apple as a Mac issue. *Done on GTK and Android, 2026-11-02, and on Apple, 2026-11-03 (#145)
    (decision log).*
-2. `thicket-camera-preview` and `-android`, measured on the emulator. *Done, 2026-11-03.*
+2. `thicket-camera` and `-android`, measured on the emulator. *Done, 2026-11-03.*
 3. `-apple`, the Mac's (iOS and macOS). *Built, 2026-11-03 (#148); the live preview not yet
    measured on either (decision log).*
 4. `-gtk`, after Android and Apple (§17.8.2).

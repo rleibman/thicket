@@ -20,9 +20,8 @@ import java.nio.file.{Files, Paths}
 import zio.test.*
 import scala.jdk.CollectionConverters.*
 
-/** [[ConsistencySpec]] for `thicket-camera-preview-apple`'s `thk_prev_*` surface ([[PreviewAbi]]): the generated
-  * header, the generated Scala externs and the hand-written Swift library all declare the same functions, with the same
-  * types.
+/** [[ConsistencySpec]] for `thicket-camera-apple`'s `thk_prev_*` surface ([[PreviewAbi]]): the generated header, the
+  * generated Scala externs and the hand-written Swift library all declare the same functions, with the same types.
   *
   * The answer callbacks are the ones to watch: a context and an `int32_t`, a context and a C string. A `CFuncPtr2`
   * whose types drift from the Swift `@convention(c)` type compiles on both sides and hands Scala a register that is not
@@ -31,7 +30,7 @@ import scala.jdk.CollectionConverters.*
 object PreviewConsistencySpec extends ZIOSpecDefault {
 
   private val root = Paths.get(sys.props.getOrElse("thicket.root", ".")).toAbsolutePath
-  private val module = root.resolve("modules/camera-preview-apple")
+  private val module = root.resolve("modules/camera-apple")
   private val prefix = "thk_prev"
 
   private def read(p: java.nio.file.Path): String = {

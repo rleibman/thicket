@@ -28,7 +28,7 @@ import thicket.signals.Disposable
   * AppleLifecycle)`: listened to while the owner lives and the app is in front. macOS uses `Location.unavailable` for
   * now (`docs/16` §16.9, decision 7).
   *
-  * The manager and its delegate are in `thicket-device-apple`'s Swift library, `libthicketdevice.a`, beside the
+  * The manager and its delegate are in `thicket-services-apple`'s Swift library, `libthicketdevice.a`, beside the
   * permission they share: ask with `ApplePermissions.request(Permission.Location)`, which is
   * `requestWhenInUseAuthorization`. The app's `Info.plist` must have `NSLocationWhenInUseUsageDescription`; without it
   * [[AppleLocationProvider.availability]] throws `IllegalStateException` naming the key, as the permission does: iOS

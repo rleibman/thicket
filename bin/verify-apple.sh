@@ -16,14 +16,14 @@
 #   toolchain      xcrun swiftc / xcodebuild versions, recorded with the result
 #   shim-macos     compile Shim+AppKit.swift (build-shim.sh macos)
 #   shim-ios       compile Shim+UIKit.swift  (build-shim.sh ios-sim)
-#   shim-device    compile thicket-device-apple's Swift library, macOS and simulator (#114)
+#   shim-device    compile thicket-services-apple's `device` library, macOS and simulator (#114)
 #   shim-motion    compile thicket-motion-ios's Swift library, simulator only (#120)
-#   shim-pickers   compile thicket-pickers-apple's Swift library, macOS and simulator (#125)
-#   shim-camera    compile thicket-camera-apple's Swift library, simulator only (#129)
-#   shim-preview   compile thicket-camera-preview-apple's Swift library, macOS and simulator (#148)
+#   shim-pickers   compile thicket-services-apple's `pickers` library, macOS and simulator (#125)
+#   shim-camera    compile thicket-camera-apple's `camera` library, simulator only (#129)
+#   shim-preview   compile thicket-camera-apple's `preview` library, macOS and simulator (#148)
 #   shim-iphoneos  compile every Swift library for an iPhone (build-shim.sh ios; http-apple too) (#161)
 #   abi            shim-gen's consistency checks: ABI, C header, Scala externs, both shims
-#   secrets        thicket-secrets-apple's tests against the real Keychain (#108): conformance, isolation
+#   services       thicket-services-apple's tests: its directories, and the real Keychain (#108)
 #   link           sbt nativeLink for the six Apple apps, after deleting their old outputs
 #   macos-gallery  THICKET_GALLERY_SELFTEST=1 gallery-macos, twice: its secret stored, then kept;
 #                  after each, pbpaste must read its last copy (the user's text is put back)
@@ -188,14 +188,14 @@ sbt shutdown >/dev/null 2>&1 || true
 run toolchain sh -c 'sw_vers; xcodebuild -version; xcrun swiftc --version'
 run shim-macos modules/renderer-apple/shim/build-shim.sh macos
 run shim-ios modules/renderer-apple/shim/build-shim.sh ios-sim
-run shim-device sh -c 'modules/device-apple/shim/build-shim.sh macos && modules/device-apple/shim/build-shim.sh ios-sim'
+run shim-device sh -c 'modules/services-apple/shim/device/build-shim.sh macos && modules/services-apple/shim/device/build-shim.sh ios-sim'
 run shim-motion modules/motion-ios/shim/build-shim.sh ios-sim
-run shim-pickers sh -c 'modules/pickers-apple/shim/build-shim.sh macos && modules/pickers-apple/shim/build-shim.sh ios-sim'
-run shim-camera modules/camera-apple/shim/build-shim.sh ios-sim
-run shim-preview sh -c 'modules/camera-preview-apple/shim/build-shim.sh macos && modules/camera-preview-apple/shim/build-shim.sh ios-sim'
-run shim-iphoneos sh -c 'set -e; for m in renderer-apple device-apple motion-ios pickers-apple camera-apple camera-preview-apple http-apple; do modules/$m/shim/build-shim.sh ios; done'
+run shim-pickers sh -c 'modules/services-apple/shim/pickers/build-shim.sh macos && modules/services-apple/shim/pickers/build-shim.sh ios-sim'
+run shim-camera modules/camera-apple/shim/camera/build-shim.sh ios-sim
+run shim-preview sh -c 'modules/camera-apple/shim/preview/build-shim.sh macos && modules/camera-apple/shim/preview/build-shim.sh ios-sim'
+run shim-iphoneos sh -c 'set -e; for b in modules/*/shim/build-shim.sh modules/*/shim/*/build-shim.sh; do "$b" ios; done'
 run abi sbt --error shimGen/testFull
-run secrets sbt --error secretsApple/testFull
+run services sbt --error servicesApple/testFull
 run link link_all
 run macos-gallery macos_gallery "$(native gallery-macos)"
 run macos-todo macos_selftest "$(native todo-macos)" THICKET_SELFTEST

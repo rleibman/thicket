@@ -7,7 +7,7 @@
 #   ./build-shim.sh ios-sim    # the same
 #   ./build-shim.sh ios        # an iPhone (arm64, iphoneos) -> build-iphoneos/, the same library
 #
-# Its own archive in its own jar, like thicket-device-apple's: an app that does not use motion
+# Its own archive in its own jar, like thicket-services-apple's: an app that does not use motion
 # links none of it, nor CoreMotion.
 set -euo pipefail
 cd "$(dirname "$0")"

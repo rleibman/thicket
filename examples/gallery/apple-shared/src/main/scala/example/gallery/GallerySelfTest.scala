@@ -427,7 +427,7 @@ object GallerySelfTest {
             store.preferences.getLong(StorageDemo.opensKey).contains(demo.opens),
           texts.filter(_.startsWith("Opened")).toString
         )
-        // What Foundation says, through the shim: thicket-storage-apple works its paths out without it.
+        // What Foundation says, through the shim: thicket-services-apple works its paths out without it.
         val (support, caches, tmp, foundationId) = AppleInspect.foundationDirectories
         def under(base: Option[String]) = base.map(b => Paths.get(b).resolve(bundleId))
         println(s"[gallery] storage: data ${dirs.data}, cache ${dirs.cache}, temp ${dirs.temp}")

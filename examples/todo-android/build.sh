@@ -15,7 +15,7 @@ echo "== sbt: building the Scala JARs =="
 # has no usable classpath export (it prints CAS placeholders). So package each module and
 # collect the jars. scala3-library is left to Gradle's own dependency.
 (cd "$root" && sbt --error \
-  "signalsJVM/package" "rendererApiJVM/package" "coreJVM/package" \
+  "coreJVM/package" \
   "rendererAndroid/package" "examplesSharedJVM/package" "todoAndroid/package" >/dev/null)
 
 # Ask for the version rather than globbing for it. The version is git-derived and contains
@@ -24,7 +24,7 @@ echo "== sbt: building the Scala JARs =="
 # returned the lot newline-separated, and `cp` failed with a path containing a newline. An
 # mtime heuristic would work until two builds landed in the same second; this is exact.
 # The Scala version too: it is in the jar path, and hard-coding it broke on every Scala bump.
-vers=$(cd "$root" && sbt --error "print signalsJVM/version; print signalsJVM/scalaVersion" 2>/dev/null | tr -d '\r' | sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g' | grep -E '^[0-9]' | tail -2)
+vers=$(cd "$root" && sbt --error "print coreJVM/version; print coreJVM/scalaVersion" 2>/dev/null | tr -d '\r' | sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g' | grep -E '^[0-9]' | tail -2)
 ver=$(sed -n 1p <<<"$vers")
 sv=$(sed -n 2p <<<"$vers")
 [ -n "$ver" ] && [ -n "$sv" ] || { echo "could not read the project version from sbt" >&2; exit 1; }
@@ -32,8 +32,7 @@ echo "   version $ver, Scala $sv"
 
 mkdir -p "$here/app/libs"
 rm -f "$here"/app/libs/*.jar
-for module in thicket-signals thicket-renderer-api thicket-core \
-              thicket-renderer-android thicket-examples-shared todo-android; do
+for module in thicket-core thicket-renderer-android thicket-examples-shared todo-android; do
   # sbt 2 publishes artifacts as symlinks into a content-addressed store, hence readlink.
   src=$(readlink -f "$root/target/out/jvm/scala-$sv/$module/${module}_3-$ver.jar")
   cp "$src" "$here/app/libs/$module.jar"

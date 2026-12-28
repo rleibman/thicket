@@ -3231,7 +3231,7 @@ public func sui_opened_url(_ index: Int32) -> UnsafePointer<CChar>? {
 }
 
 /// What Foundation says the app's directories are, so the gallery's self-test can hold
-/// thicket-storage-apple — which works them out without Foundation — to the same answer.
+/// thicket-services-apple — which works them out without Foundation — to the same answer.
 @_cdecl("sui_foundation_directory")
 public func sui_foundation_directory(_ which: Int32) -> UnsafePointer<CChar>? {
   func user(_ d: FileManager.SearchPathDirectory) -> String? {

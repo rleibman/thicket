@@ -1,2 +1,3 @@
-shim/build-ios/
-shim/build-iphoneos/
+shim/*/build/
+shim/*/build-ios/
+shim/*/build-iphoneos/

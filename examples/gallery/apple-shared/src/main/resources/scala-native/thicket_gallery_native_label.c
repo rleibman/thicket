@@ -24,7 +24,7 @@
  * it is still alive at all. Reading a freed view's text would be a use-after-free; asking a weak
  * reference is not.
  *
- * In C through the Objective-C runtime, as thicket-clipboard-apple's pasteboard is: Scala Native
+ * In C through the Objective-C runtime, as thicket-services-apple's pasteboard is: Scala Native
  * compiles this (it is under resources/scala-native), so there is no build step. Not ARC: the
  * retains are written out. Call from the main thread.
  */

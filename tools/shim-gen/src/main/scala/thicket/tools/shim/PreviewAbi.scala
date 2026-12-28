@@ -19,8 +19,8 @@ package thicket.tools.shim
 import thicket.tools.shim.Abi.{Fn, Group}
 import thicket.tools.shim.Abi.CType.*
 
-/** The `thk_prev_*` ABI: `thicket-camera-preview-apple`'s Swift library, a live camera preview over `AVCaptureSession`
-  * in a `UIView` or an `NSView`, and a still capture from it (#148, `docs/17` §17.4).
+/** The `thk_prev_*` ABI: `thicket-camera-apple`'s Swift library, a live camera preview over `AVCaptureSession` in a
+  * `UIView` or an `NSView`, and a still capture from it (#148, `docs/17` §17.4).
   *
   * Its own surface, header, externs and Swift library, like [[CameraAbi]]: only an app that shows a preview links
   * AVFoundation's capture stack. One source for iOS and macOS (`#if os(iOS)`), built for both.
@@ -29,7 +29,7 @@ import thicket.tools.shim.Abi.CType.*
   * delivered there. The session itself runs on a serial queue of the library's own, so starting and stopping it never
   * block the main thread. One session at a time in the process, as one preview at a time in the app (§17.5): a start
   * stops the session running, if any. The photo crosses as a path: the library writes the JPEG into the directory it is
-  * given. The permission is `thicket-device-apple`'s (`Permission.Camera`). `thicket_preview.h` defines the two
+  * given. The permission is `thicket-services-apple`'s (`Permission.Camera`). `thicket_preview.h` defines the two
   * callback types, `thk_prev_int_cb` and `thk_prev_text_cb`, and `sui_handle`, an `NSView *` / `UIView *`, as
   * `thicket_apple.h` does.
   *

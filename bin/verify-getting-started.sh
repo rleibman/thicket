@@ -33,7 +33,7 @@ if [ -n "${THICKET_VERSION:-}" ]; then
 else
   echo "== publishing the framework locally =="
   # One argument: CI's sbt joins separate arguments with a space (see the Android script).
-  sbt --error "signalsJVM/publishLocal; signalsNative/publishLocal; rendererApiJVM/publishLocal; rendererApiNative/publishLocal; coreJVM/publishLocal; coreNative/publishLocal; effectZioJVM/publishLocal; effectZioNative/publishLocal; rendererGtk/publishLocal; sbtThicket/publishLocal"
+  sbt --error "coreJVM/publishLocal; coreNative/publishLocal; effectZioJVM/publishLocal; effectZioNative/publishLocal; rendererGtk/publishLocal; sbtThicket/publishLocal"
 
   vers=$(sbt --error "print coreJVM/version; print sbtThicket/version" | tr -d '\r' | sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g' | grep -E '^[0-9]' | tail -2)
   ver=$(echo "$vers" | head -1)
@@ -61,7 +61,7 @@ if [ -n "${THICKET_VERSION:-}" ]; then
   # must be there, and none may come from anywhere but Central.
   jars=$(find "$COURSIER_CACHE" -path '*/net/leibman/*' -name "*-$ver.jar" ! -name '*-sources.jar' ! -name '*-javadoc.jar')
   echo "$jars" | sed -E 's|.*/https/([^/]+)/.*/([^/]+)$|== resolved \2 from \1|'
-  for m in sbt-thicket_sbt2_3 thicket-core_native0.5_3 thicket-renderer-gtk_native0.5_3 thicket-signals_native0.5_3; do
+  for m in sbt-thicket_sbt2_3 thicket-core_native0.5_3 thicket-renderer-gtk_native0.5_3; do
     echo "$jars" | grep -q "/https/repo1.maven.org/maven2/net/leibman/$m/$ver/" ||
       { echo "FAIL: $m $ver was not downloaded from Maven Central" >&2; exit 1; }
   done

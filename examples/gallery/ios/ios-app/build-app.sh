@@ -36,28 +36,28 @@ WAIT_SECONDS=600
 SCREENSHOT=1
 KEEP_UNSTRIPPED=1
 
-# The Device section (#114): thicket-device-apple's Swift library; a fresh install, so the
+# The Device section (#114): thicket-services-apple's Swift library; a fresh install, so the
 # notifications alert is shown (uninstalling forgets the answer); the microphone granted with
 # simctl privacy and its usage string, so asking answers Granted with no alert. (The camera's
 # usage string was left out until #129; the macOS gallery still checks that it throws without it.)
-DEVICE_LIB="$REPO/modules/device-apple/shim/build-ios/libthicketdevice.a"
-[ -f "$DEVICE_LIB" ] || { echo "Missing $DEVICE_LIB — run modules/device-apple/shim/build-shim.sh ios-sim" >&2; exit 1; }
+DEVICE_LIB="$REPO/modules/services-apple/shim/device/build-ios/libthicketdevice.a"
+[ -f "$DEVICE_LIB" ] || { echo "Missing $DEVICE_LIB — run modules/services-apple/shim/device/build-shim.sh ios-sim" >&2; exit 1; }
 # The Motion section (#120): thicket-motion-ios's Swift library, over CMMotionManager.
 MOTION_LIB="$REPO/modules/motion-ios/shim/build-ios/libthicketmotion.a"
 [ -f "$MOTION_LIB" ] || { echo "Missing $MOTION_LIB — run modules/motion-ios/shim/build-shim.sh ios-sim" >&2; exit 1; }
-# The Pickers section (#125): thicket-pickers-apple's Swift library.
-PICKERS_LIB="$REPO/modules/pickers-apple/shim/build-ios/libthicketpickers.a"
-[ -f "$PICKERS_LIB" ] || { echo "Missing $PICKERS_LIB — run modules/pickers-apple/shim/build-shim.sh ios-sim" >&2; exit 1; }
+# The Pickers section (#125): thicket-services-apple's Swift library.
+PICKERS_LIB="$REPO/modules/services-apple/shim/pickers/build-ios/libthicketpickers.a"
+[ -f "$PICKERS_LIB" ] || { echo "Missing $PICKERS_LIB — run modules/services-apple/shim/pickers/build-shim.sh ios-sim" >&2; exit 1; }
 # The camera in the Pickers section (#129): thicket-camera-apple's Swift library, over
 # UIImagePickerController, and the camera's usage string, without which iOS terminates the app
 # when the camera opens (AppleCamera throws, naming it, instead). Granted below: the iOS 27
 # simulator has a camera (a simulated grey frame), so the photo is taken through its screen.
-CAMERA_LIB="$REPO/modules/camera-apple/shim/build-ios/libthicketcamera.a"
-[ -f "$CAMERA_LIB" ] || { echo "Missing $CAMERA_LIB — run modules/camera-apple/shim/build-shim.sh ios-sim" >&2; exit 1; }
-# The Camera preview section (#148): thicket-camera-preview-apple's Swift library, over
+CAMERA_LIB="$REPO/modules/camera-apple/shim/camera/build-ios/libthicketcamera.a"
+[ -f "$CAMERA_LIB" ] || { echo "Missing $CAMERA_LIB — run modules/camera-apple/shim/camera/build-shim.sh ios-sim" >&2; exit 1; }
+# The Camera preview section (#148): thicket-camera-apple's Swift library, over
 # AVCaptureSession; the same camera grant and usage string.
-PREVIEW_LIB="$REPO/modules/camera-preview-apple/shim/build-ios/libthicketpreview.a"
-[ -f "$PREVIEW_LIB" ] || { echo "Missing $PREVIEW_LIB — run modules/camera-preview-apple/shim/build-shim.sh ios-sim" >&2; exit 1; }
+PREVIEW_LIB="$REPO/modules/camera-apple/shim/preview/build-ios/libthicketpreview.a"
+[ -f "$PREVIEW_LIB" ] || { echo "Missing $PREVIEW_LIB — run modules/camera-apple/shim/preview/build-shim.sh ios-sim" >&2; exit 1; }
 EXTRA_LIBS="$DEVICE_LIB $MOTION_LIB $PICKERS_LIB $CAMERA_LIB $PREVIEW_LIB"
 FRESH_INSTALL=1
 # Location (#118) granted too, with its usage string, without which iOS ignores the request.

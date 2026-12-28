@@ -129,51 +129,26 @@ object ThicketNativeFlags {
       )
     )
 
-  /** `thicket-device-apple`'s Swift library on macOS (#114): `libthicketdevice.a`. The object names AppKit,
-    * UserNotifications and AVFoundation itself (Swift's autolink), so no framework flags. Applied on top of [[apple]],
-    * which brings Swift's runtime (repeating its `-rpath` makes ld warn). Not needed on iOS, where the host's own link
-    * takes the archive.
+  /** The Swift libraries of `thicket-services-apple` and `thicket-camera-apple` on macOS: every `lib*.a` in the given
+    * directories. Their objects name their own frameworks (Swift's autolink), so no framework flags; and an archive
+    * nothing refers to contributes nothing, neither code nor frameworks, so all of them can be named whatever the app
+    * uses. Applied on top of [[apple]], which brings Swift's runtime (repeating its `-rpath` makes ld warn). Not needed
+    * on iOS, where the host's own link takes the archives.
     *
-    * @param libDir
-    *   the directory holding `libthicketdevice.a`
+    * @param libDirs
+    *   directories holding the static libraries: one per library in this repository, one per jar in an app
     */
-  def appleDevice(libDir: File)(c: NativeConfig): NativeConfig =
+  def appleLibraries(libDirs: File*)(c: NativeConfig): NativeConfig =
     c.withLinkingOptions(
-      c.linkingOptions ++ Seq(
-        "-L" + libDir.getAbsolutePath,
-        "-lthicketdevice"
-      )
+      c.linkingOptions ++ libDirs.flatMap { dir =>
+        val names = Option(dir.listFiles).toSeq.flatten.map(_.getName).collect { case archive(name) => name }.sorted
+        if (names.isEmpty)
+          sys.error(s"No Swift library in $dir. In Thicket's own build, run that shim's build-shim.sh.")
+        ("-L" + dir.getAbsolutePath) +: names.map("-l" + _)
+      }
     )
 
-  /** `thicket-pickers-apple`'s Swift library on macOS (#125): `libthicketpickers.a`. The object names AppKit and
-    * UniformTypeIdentifiers itself (Swift's autolink), so no framework flags; on top of [[apple]], as [[appleDevice]].
-    * Not needed on iOS, where the host's own link takes the archive.
-    *
-    * @param libDir
-    *   the directory holding `libthicketpickers.a`
-    */
-  def applePickers(libDir: File)(c: NativeConfig): NativeConfig =
-    c.withLinkingOptions(
-      c.linkingOptions ++ Seq(
-        "-L" + libDir.getAbsolutePath,
-        "-lthicketpickers"
-      )
-    )
-
-  /** `thicket-camera-preview-apple`'s Swift library on macOS (#148): `libthicketpreview.a`. The object names
-    * AVFoundation, CoreMedia and AppKit itself (Swift's autolink), so no framework flags; on top of [[apple]], as
-    * [[appleDevice]]. Not needed on iOS, where the host's own link takes the archive.
-    *
-    * @param libDir
-    *   the directory holding `libthicketpreview.a`
-    */
-  def appleCameraPreview(libDir: File)(c: NativeConfig): NativeConfig =
-    c.withLinkingOptions(
-      c.linkingOptions ++ Seq(
-        "-L" + libDir.getAbsolutePath,
-        "-lthicketpreview"
-      )
-    )
+  private val archive = """lib(.+)\.a""".r
 
   /** An `Info.plist` embedded in a macOS executable that runs outside an app bundle (`__TEXT,__info_plist`), which is
     * where `Bundle.main` reads one from then: how such an executable declares a usage string, such as

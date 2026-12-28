@@ -14,7 +14,7 @@ One setting, `thicketIosTarget`, chooses what `sbt nativeLink` builds for:
 `ThicketIosTarget.Simulator` (the default) or `ThicketIosTarget.Device`. The script's
 `--device` sets it for one run. The host then links the matching slice of each Swift library:
 `ios-sim/` or `ios/` under the directory `sbt 'print thicketAppleShim'` names. An app that
-adds a module with its own Swift library (`thicket-device-apple`, `-http-apple`, ...) links
+adds a module with its own Swift library (`thicket-services-apple`, `-http-apple`, ...) links
 that library's slice too.
 
 Device builds need a Thicket release newer than 0.5.0 (or a `publishLocal` of this

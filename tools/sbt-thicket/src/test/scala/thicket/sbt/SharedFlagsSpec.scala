@@ -104,25 +104,30 @@ object SharedFlagsSpec extends ZIOSpecDefault {
           assert(c.linkingOptions)(contains("-lthicketapple")) && assert(c.linkingOptions)(contains("-lthickethttp"))
         }
       ),
-      suite("appleDevice (thicket-device-apple, #114)")(
-        test("on top of the renderer's flags, the library by path and name, and Swift's -rpath once") {
-          val apple = ThicketNativeFlags.apple(new java.io.File("/l"), new java.io.File("/i"))(NativeConfig.empty)
-          val c = ThicketNativeFlags.appleDevice(new java.io.File("/device/lib"))(apple)
-          assert(c.linkingOptions)(contains("-lthicketapple")) &&
-          assert(c.linkingOptions)(contains("-L/device/lib")) &&
-          assert(c.linkingOptions)(contains("-lthicketdevice")) &&
-          assert(c.linkingOptions.count(_ == "-rpath"))(equalTo(1))
-        }
-      ),
-      suite("applePickers (thicket-pickers-apple, #125)")(
-        test("on top of the renderer's and the device's flags, the library by path and name") {
-          val apple = ThicketNativeFlags.apple(new java.io.File("/l"), new java.io.File("/i"))(NativeConfig.empty)
-          val device = ThicketNativeFlags.appleDevice(new java.io.File("/device/lib"))(apple)
-          val c = ThicketNativeFlags.applePickers(new java.io.File("/pickers/lib"))(device)
-          assert(c.linkingOptions)(contains("-lthicketdevice")) &&
-          assert(c.linkingOptions)(contains("-L/pickers/lib")) &&
-          assert(c.linkingOptions)(contains("-lthicketpickers")) &&
-          assert(c.linkingOptions.count(_ == "-rpath"))(equalTo(1))
+      suite("appleLibraries (thicket-services-apple and thicket-camera-apple, #171)")(
+        test("on top of the renderer's flags, every library in each directory, and Swift's -rpath once") {
+          _root_.sbt.io.IO.withTemporaryDirectory { tmp =>
+            val services = new java.io.File(tmp, "services")
+            val camera = new java.io.File(tmp, "camera")
+            Seq("libthicketpickers.a", "libthicketdevice.a", "device.o")
+              .foreach(f => _root_.sbt.io.IO.touch(new java.io.File(services, f)))
+            _root_.sbt.io.IO.touch(new java.io.File(camera, "libthicketpreview.a"))
+            val apple = ThicketNativeFlags.apple(new java.io.File("/l"), new java.io.File("/i"))(NativeConfig.empty)
+            val c = ThicketNativeFlags.appleLibraries(services, camera)(apple)
+            assert(c.linkingOptions.drop(apple.linkingOptions.size))(
+              equalTo(
+                Seq(s"-L$services", "-lthicketdevice", "-lthicketpickers", s"-L$camera", "-lthicketpreview")
+              )
+            ) &&
+            assert(c.linkingOptions)(contains("-lthicketapple")) &&
+            assert(c.linkingOptions.count(_ == "-rpath"))(equalTo(1))
+          }
+        },
+        test("a directory with no library in it is an error that names it, not undefined symbols at the link") {
+          _root_.sbt.io.IO.withTemporaryDirectory { tmp =>
+            val e = scala.util.Try(ThicketNativeFlags.appleLibraries(tmp)(NativeConfig.empty)).failed.get
+            assert(e.getMessage)(containsString(tmp.toString))
+          }
         }
       ),
       test("a missing package says which one and how to install it") {

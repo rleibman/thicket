@@ -15,18 +15,14 @@ export PATH="$ANDROID_HOME/platform-tools:$JAVA_HOME/bin:$PATH"
 
 echo "== sbt: building the Scala JARs =="
 (cd "$root" && sbt --error \
-  "signalsJVM/package" "rendererApiJVM/package" "coreJVM/package" "effectZioJVM/package" \
-  "storageJVM/package" "sqliteJVM/package" "storageAndroid/package" "sqliteAndroid/package" \
-  "secretsJVM/package" "secretsAndroid/package" "deviceJVM/package" "deviceAndroid/package" "locationJVM/package" "locationAndroid/package" \
-  "motionJVM/package" "motionAndroid/package" \
-  "clipboardJVM/package" "clipboardAndroid/package" "hapticsJVM/package" "hapticsAndroid/package" \
-  "pickersJVM/package" "pickersAndroid/package" "cameraJVM/package" "cameraAndroid/package" \
-  "shareJVM/package" "shareAndroid/package" "cameraPreviewJVM/package" "cameraPreviewAndroid/package" \
+  "coreJVM/package" "effectZioJVM/package" "servicesJVM/package" "servicesAndroid/package" \
+  "sqliteJVM/package" "sqliteAndroid/package" "locationJVM/package" "locationAndroid/package" \
+  "motionJVM/package" "motionAndroid/package" "cameraJVM/package" "cameraAndroid/package" \
   "httpChecksJVM/package" "httpAndroid/package" \
   "rendererAndroid/package" "gallerySharedJVM/package" "galleryAndroid/package" >/dev/null)
 
 # The version and the Scala version, asked rather than assumed: both are in the jar paths.
-vers=$(cd "$root" && sbt --error "print signalsJVM/version; print signalsJVM/scalaVersion" 2>/dev/null | tr -d '\r' | sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g' | grep -E '^[0-9]' | tail -2)
+vers=$(cd "$root" && sbt --error "print coreJVM/version; print coreJVM/scalaVersion" 2>/dev/null | tr -d '\r' | sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g' | grep -E '^[0-9]' | tail -2)
 ver=$(sed -n 1p <<<"$vers")
 sv=$(sed -n 2p <<<"$vers")
 [ -n "$ver" ] && [ -n "$sv" ] || { echo "could not read the versions from sbt" >&2; exit 1; }
@@ -34,13 +30,9 @@ echo "   version $ver, Scala $sv"
 
 mkdir -p "$here/app/libs"
 rm -f "$here"/app/libs/*.jar
-for module in thicket-signals thicket-renderer-api thicket-core thicket-effect-zio \
-              thicket-storage thicket-sqlite thicket-storage-android thicket-sqlite-android \
-              thicket-secrets thicket-secrets-android thicket-device thicket-device-android \
-              thicket-location thicket-location-android thicket-motion thicket-motion-android \
-              thicket-clipboard thicket-clipboard-android thicket-haptics thicket-haptics-android \
-              thicket-pickers thicket-pickers-android thicket-camera thicket-camera-android \
-              thicket-share thicket-share-android thicket-camera-preview thicket-camera-preview-android \
+for module in thicket-core thicket-effect-zio thicket-services thicket-services-android \
+              thicket-sqlite thicket-sqlite-android thicket-location thicket-location-android \
+              thicket-motion thicket-motion-android thicket-camera thicket-camera-android \
               http-checks thicket-http-android \
               thicket-renderer-android thicket-gallery-shared gallery-android; do
   # sbt 2 publishes artifacts as symlinks into a content-addressed store, hence readlink.
