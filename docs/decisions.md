@@ -72,6 +72,21 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-28 — **iOS device builds: an `ios/` slice of every Swift library, and `thicketIosTarget` (#161).**
+  - **Chosen:** static libraries per slice (`thicket-<module>/ios/lib*.a`, `arm64-apple-ios17.0`, `iphoneos`) beside
+    `ios-sim/`, not an XCFramework: the Scala link wants one archive per slice. One setting, `thicketIosTarget :=
+    ThicketIosTarget.Device`; the default stays the simulator. The template's `build-app.sh --device` sets it for one
+    run with `set`, then `session clear-all`, so its `build.sbt` still loads with a plugin that predates the setting.
+  - **Measured (macOS 27.0.1, Xcode 27, no signing identity):** all seven Swift libraries compile for `iphoneos`;
+    the jars carry the slice. The template, outside the repo against `publishLocal` jars, links for the device: arm64,
+    `vtool` platform IOS, minos 17.0; 4 980 376 bytes unstripped, 3 676 416 stripped (debug Scala Native, `swiftc`
+    without `-O`). Device → simulator → device in one directory gives the right platform each time. The gallery, with six
+    of the libraries (not `thicket-http-apple`) and `-lsqlite3`, links for the device too.
+    `bin/verify-apple.sh`: 21 of 22 steps passed; `getting-started` failed on removing a template copy
+    ("Directory not empty") after its checks passed, and passes by itself with the script shutting the sbt servers down.
+  - **Not done:** nothing has been signed, installed or run on an iPhone; the signing half of `build-app.sh --device`
+    has never run.
+
 - 2026-12-27 — **Tech refresh: every pin at the newest version published by 2026-12-13.**
   - **Moved:** sbt 2.0.9 → 2.1.2; Scala Native 0.5.12 → 0.5.13; sbt-git 2.1.0 → 3.0.0, sbt-buildinfo
     0.13.1 → 0.14.0, sbt-pgp 2.3.1 → 2.4.0, sbt-scoverage 2.4.4 → 2.4.5; ZIO 2.1.26 → 2.1.27;
