@@ -21,6 +21,7 @@
 #   shim-pickers   compile thicket-pickers-apple's Swift library, macOS and simulator (#125)
 #   shim-camera    compile thicket-camera-apple's Swift library, simulator only (#129)
 #   shim-preview   compile thicket-camera-preview-apple's Swift library, macOS and simulator (#148)
+#   shim-iphoneos  compile every Swift library for an iPhone (build-shim.sh ios; http-apple too) (#161)
 #   abi            shim-gen's consistency checks: ABI, C header, Scala externs, both shims
 #   secrets        thicket-secrets-apple's tests against the real Keychain (#108): conformance, isolation
 #   link           sbt nativeLink for the six Apple apps, after deleting their old outputs
@@ -192,6 +193,7 @@ run shim-motion modules/motion-ios/shim/build-shim.sh ios-sim
 run shim-pickers sh -c 'modules/pickers-apple/shim/build-shim.sh macos && modules/pickers-apple/shim/build-shim.sh ios-sim'
 run shim-camera modules/camera-apple/shim/build-shim.sh ios-sim
 run shim-preview sh -c 'modules/camera-preview-apple/shim/build-shim.sh macos && modules/camera-preview-apple/shim/build-shim.sh ios-sim'
+run shim-iphoneos sh -c 'set -e; for m in renderer-apple device-apple motion-ios pickers-apple camera-apple camera-preview-apple http-apple; do modules/$m/shim/build-shim.sh ios; done'
 run abi sbt --error shimGen/testFull
 run secrets sbt --error secretsApple/testFull
 run link link_all

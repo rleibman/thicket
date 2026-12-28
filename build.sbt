@@ -372,13 +372,14 @@ lazy val rendererApple = project
       val conv = fileConverter.value
       if !isMac then Seq.empty
       else {
-        for target <- Seq("macos", "ios-sim") do {
+        for target <- Seq("macos", "ios-sim", "ios") do {
           val code = scala.sys.process.Process(Seq("bash", (shim / "build-shim.sh").getAbsolutePath, target), shim).!
           if code != 0 then sys.error(s"build-shim.sh $target failed with exit $code")
         }
         Seq(
           shim / "build" / "libthicketapple.a"       -> "thicket-apple/macos/libthicketapple.a",
           shim / "build-ios" / "libthicketapple.a"   -> "thicket-apple/ios-sim/libthicketapple.a",
+          shim / "build-iphoneos" / "libthicketapple.a"   -> "thicket-apple/ios/libthicketapple.a",
           shim / "include" / "thicket_apple.h"       -> "thicket-apple/include/thicket_apple.h",
           shim / "include" / "thicket_apple_types.h" -> "thicket-apple/include/thicket_apple_types.h"
         ).map((f, path) => conv.toVirtualFile(f.toPath) -> path)
@@ -448,13 +449,14 @@ lazy val httpApple = project
       val conv = fileConverter.value
       if !isMac then Seq.empty
       else {
-        for target <- Seq("macos", "ios-sim") do {
+        for target <- Seq("macos", "ios-sim", "ios") do {
           val code = scala.sys.process.Process(Seq("bash", (shim / "build-shim.sh").getAbsolutePath, target), shim).!
           if code != 0 then sys.error(s"http-apple build-shim.sh $target failed with exit $code")
         }
         Seq(
           shim / "build" / "libthickethttp.a"     -> "thicket-http-apple/macos/libthickethttp.a",
           shim / "build-ios" / "libthickethttp.a" -> "thicket-http-apple/ios-sim/libthickethttp.a",
+          shim / "build-iphoneos" / "libthickethttp.a" -> "thicket-http-apple/ios/libthickethttp.a",
           shim / "include" / "thicket_http.h"     -> "thicket-http-apple/include/thicket_http.h"
         ).map((f, path) => conv.toVirtualFile(f.toPath) -> path)
       }
@@ -638,13 +640,14 @@ lazy val deviceApple = project
       val conv = fileConverter.value
       if !isMac then Seq.empty
       else {
-        for target <- Seq("macos", "ios-sim") do {
+        for target <- Seq("macos", "ios-sim", "ios") do {
           val code = scala.sys.process.Process(Seq("bash", (shim / "build-shim.sh").getAbsolutePath, target), shim).!
           if code != 0 then sys.error(s"device-apple build-shim.sh $target failed with exit $code")
         }
         Seq(
           shim / "build" / "libthicketdevice.a"     -> "thicket-device-apple/macos/libthicketdevice.a",
           shim / "build-ios" / "libthicketdevice.a" -> "thicket-device-apple/ios-sim/libthicketdevice.a",
+          shim / "build-iphoneos" / "libthicketdevice.a" -> "thicket-device-apple/ios/libthicketdevice.a",
           shim / "include" / "thicket_device.h"     -> "thicket-device-apple/include/thicket_device.h"
         ).map((f, path) => conv.toVirtualFile(f.toPath) -> path)
       }
@@ -717,10 +720,13 @@ lazy val motionIos = project
       val conv = fileConverter.value
       if !isMac then Seq.empty
       else {
-        val code = scala.sys.process.Process(Seq("bash", (shim / "build-shim.sh").getAbsolutePath, "ios-sim"), shim).!
-        if code != 0 then sys.error(s"motion-ios build-shim.sh ios-sim failed with exit $code")
+        for target <- Seq("ios-sim", "ios") do {
+          val code = scala.sys.process.Process(Seq("bash", (shim / "build-shim.sh").getAbsolutePath, target), shim).!
+          if code != 0 then sys.error(s"motion-ios build-shim.sh $target failed with exit $code")
+        }
         Seq(
           shim / "build-ios" / "libthicketmotion.a" -> "thicket-motion-ios/ios-sim/libthicketmotion.a",
+          shim / "build-iphoneos" / "libthicketmotion.a" -> "thicket-motion-ios/ios/libthicketmotion.a",
           shim / "include" / "thicket_motion.h"     -> "thicket-motion-ios/include/thicket_motion.h"
         ).map((f, path) => conv.toVirtualFile(f.toPath) -> path)
       }
@@ -812,13 +818,14 @@ lazy val pickersApple = project
       val conv = fileConverter.value
       if !isMac then Seq.empty
       else {
-        for target <- Seq("macos", "ios-sim") do {
+        for target <- Seq("macos", "ios-sim", "ios") do {
           val code = scala.sys.process.Process(Seq("bash", (shim / "build-shim.sh").getAbsolutePath, target), shim).!
           if code != 0 then sys.error(s"pickers-apple build-shim.sh $target failed with exit $code")
         }
         Seq(
           shim / "build" / "libthicketpickers.a"     -> "thicket-pickers-apple/macos/libthicketpickers.a",
           shim / "build-ios" / "libthicketpickers.a" -> "thicket-pickers-apple/ios-sim/libthicketpickers.a",
+          shim / "build-iphoneos" / "libthicketpickers.a" -> "thicket-pickers-apple/ios/libthicketpickers.a",
           shim / "include" / "thicket_pickers.h"     -> "thicket-pickers-apple/include/thicket_pickers.h"
         ).map((f, path) => conv.toVirtualFile(f.toPath) -> path)
       }
@@ -881,13 +888,14 @@ lazy val cameraPreviewApple = project
       val conv = fileConverter.value
       if !isMac then Seq.empty
       else {
-        for target <- Seq("macos", "ios-sim") do {
+        for target <- Seq("macos", "ios-sim", "ios") do {
           val code = scala.sys.process.Process(Seq("bash", (shim / "build-shim.sh").getAbsolutePath, target), shim).!
           if code != 0 then sys.error(s"camera-preview-apple build-shim.sh $target failed with exit $code")
         }
         Seq(
           shim / "build" / "libthicketpreview.a"     -> "thicket-camera-preview-apple/macos/libthicketpreview.a",
           shim / "build-ios" / "libthicketpreview.a" -> "thicket-camera-preview-apple/ios-sim/libthicketpreview.a",
+          shim / "build-iphoneos" / "libthicketpreview.a" -> "thicket-camera-preview-apple/ios/libthicketpreview.a",
           shim / "include" / "thicket_preview.h"     -> "thicket-camera-preview-apple/include/thicket_preview.h"
         ).map((f, path) => conv.toVirtualFile(f.toPath) -> path)
       }
@@ -920,10 +928,13 @@ lazy val cameraApple = project
       val conv = fileConverter.value
       if !isMac then Seq.empty
       else {
-        val code = scala.sys.process.Process(Seq("bash", (shim / "build-shim.sh").getAbsolutePath, "ios-sim"), shim).!
-        if code != 0 then sys.error(s"camera-apple build-shim.sh ios-sim failed with exit $code")
+        for target <- Seq("ios-sim", "ios") do {
+          val code = scala.sys.process.Process(Seq("bash", (shim / "build-shim.sh").getAbsolutePath, target), shim).!
+          if code != 0 then sys.error(s"camera-apple build-shim.sh $target failed with exit $code")
+        }
         Seq(
           shim / "build-ios" / "libthicketcamera.a" -> "thicket-camera-apple/ios-sim/libthicketcamera.a",
+          shim / "build-iphoneos" / "libthicketcamera.a" -> "thicket-camera-apple/ios/libthicketcamera.a",
           shim / "include" / "thicket_camera.h"     -> "thicket-camera-apple/include/thicket_camera.h"
         ).map((f, path) => conv.toVirtualFile(f.toPath) -> path)
       }

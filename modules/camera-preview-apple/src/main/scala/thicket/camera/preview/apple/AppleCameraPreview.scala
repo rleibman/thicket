@@ -42,7 +42,8 @@ import thicket.signals.{Owner, Signal, Var}
   *   - Everything runs on the main thread; the library starts and stops the session on a queue of its own, and writes
   *     the JPEG under `<cache>/thicket-preview/` before answering on the main thread.
   *
-  * Needs `libthicketpreview.a` at the app's final link (`macos/` or `ios-sim/` in this jar) and `thicket-device-apple`.
+  * Needs `libthicketpreview.a` at the app's final link (`macos/`, `ios-sim/` or `ios/` in this jar) and
+  * `thicket-device-apple`.
   *
   * @param device
   *   the lifecycle and the permission

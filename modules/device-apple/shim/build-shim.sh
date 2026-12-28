@@ -6,6 +6,7 @@
 #
 #   ./build-shim.sh            # macOS          -> build/libthicketdevice.a
 #   ./build-shim.sh ios-sim    # iOS simulator  -> build-ios/libthicketdevice.a
+#   ./build-shim.sh ios        # an iPhone (arm64, iphoneos) -> build-iphoneos/, the same library
 #
 # Separate from modules/renderer-apple/shim on purpose: an app that does not use it must
 # not link any of it, so it is its own archive in its own jar.
@@ -25,8 +26,13 @@ case "$TARGET" in
     TRIPLE=arm64-apple-ios17.0-simulator
     SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
     ;;
+  ios)
+    OUT=build-iphoneos
+    TRIPLE=arm64-apple-ios17.0
+    SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+    ;;
   *)
-    echo "unknown target: $TARGET (want macos | ios-sim)" >&2
+    echo "unknown target: $TARGET (want macos | ios-sim | ios)" >&2
     exit 1
     ;;
 esac

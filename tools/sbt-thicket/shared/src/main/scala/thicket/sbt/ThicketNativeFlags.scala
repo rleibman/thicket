@@ -20,6 +20,21 @@ import java.io.File
 import scala.scalanative.build.{BuildTarget, GC, LTO, Mode, NativeConfig}
 import scala.sys.process.{Process, ProcessLogger}
 
+/** Where an iOS app is to run: which Scala Native target triple and SDK the Scala half is built for, and which slice of
+  * the Swift libraries (`thicket-<module>/<slice>/`) the host links. A device library cannot be linked into a simulator
+  * app, or the other way round.
+  */
+enum ThicketIosTarget(
+  val triple: String,
+  val sdk:    String,
+  val slice:  String
+) {
+
+  case Simulator extends ThicketIosTarget("arm64-apple-ios17.0-simulator", "iphonesimulator", "ios-sim")
+  case Device extends ThicketIosTarget("arm64-apple-ios17.0", "iphoneos", "ios")
+
+}
+
 /** The one definition of Thicket's Scala Native link settings.
   *
   * This file is compiled **twice, from this one copy**: once into the published `sbt-thicket` plugin, and once into
@@ -172,7 +187,8 @@ object ThicketNativeFlags {
       c.linkingOptions ++ Seq("-Wl,-sectcreate,__TEXT,__info_plist," + plist.getAbsolutePath)
     )
 
-  /** The iOS simulator variant. Three differences from the macOS one, each forced:
+  /** The iOS variant, for the simulator by default and for an iPhone with [[ThicketIosTarget.Device]]'s `triple` and
+    * `sdk`. Three differences from the macOS one, each forced:
     *
     *   - `libraryStatic`, because the host owns `@main` (iOS 27 requires UIScene adoption, and a scene delegate cannot
     *     live in the archive — S3);
