@@ -67,7 +67,9 @@ if [ -n "${SELFTEST:-}" ]; then
   adb shell pm clear-permission-flags $pkg android.permission.POST_NOTIFICATIONS user-set user-fixed
   # What the pickers' checks pick: the gallery's logo as a photo in the media store, a text file in Downloads; and no
   # file left where the save check writes.
+  # Touched, because push keeps the file's own date and the check taps the newest photo: one another app left would win.
   adb push "$root/docs/assets/thicket-logo.png" /sdcard/Pictures/thicket-test.png >/dev/null
+  adb shell touch /sdcard/Pictures/thicket-test.png
   printf 'a test document\n' >"$here/app/build/thicket-test.txt"
   adb push "$here/app/build/thicket-test.txt" /sdcard/Download/thicket-test.txt >/dev/null
   adb shell rm -f /sdcard/Download/thicket-gallery.txt

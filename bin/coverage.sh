@@ -22,7 +22,7 @@ cd "$(dirname "$0")/.."
 MODULES=(coreJVM effectZioJVM shimGen)
 PACKAGES=(thicket.signals thicket.core thicket.effect.zio thicket.tools.shim)
 SV=$(sbt --error "print coreJVM/scalaVersion" 2>/dev/null | tr -d '\r' | sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g' | grep -E '^[0-9]' | tail -1)
-REPORT=target/out/jvm/scala-$SV/thicket/scoverage-report/scoverage.xml
+REPORT=target/out/jvm/scala-$SV/thicket/classes/scoverage-report/scoverage.xml
 rm -f "$REPORT"
 
 tasks="coverage"

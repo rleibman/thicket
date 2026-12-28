@@ -105,7 +105,9 @@ The largest piece in the plan (`docs/16` §16.3 says so). Proposed order, each i
    (decision log).*
 2. `thicket-camera` and `-android`, measured on the emulator. *Done, 2026-11-03.*
 3. `-apple`, the Mac's (iOS and macOS). *Built, 2026-11-03 (#148); the live preview not yet
-   measured on either (decision log).*
+   measured on either (decision log).* 2026-12-28: the iOS 27 simulator has no camera, so it answers
+   `Unavailable`, checked. The Mac has one, but nobody has answered macOS's camera prompt, so no
+   session ran: `THICKET_PREVIEW_ASK=1` with the gallery, at the Mac, asks.
 4. `-gtk`, after Android and Apple (§17.8.2).
 
 ## 17.8 Questions for the owner — answered 2026-11-01

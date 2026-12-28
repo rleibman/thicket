@@ -358,34 +358,27 @@ someone who did not write the framework, running on all three targets.
 
 | Target | Tests |
 |---|---|
-| `signalsJVM` / `signalsNative` | 30 |
-| `signalsJS` | 28 — no `ThreadGuardSpec`, JS has no threads |
-| `coreJVM` / `coreJS` / `coreNative` | 176 (`PlatformSpec`'s 2, 2026-11-02; `RadioStepperSpec`'s 4, 2026-11-03) |
-| `effectZioJVM` / `effectZioNative` | 25 — Native ran none until 2026-10-20: the specs were JVM-only |
-| `storageJVM` / `storageNative` | 14 |
-| `storageGtk` | 4 |
-| `storageApple` | 4 (2026-10-22) |
-| `sqliteJVM` / `sqliteNative` | 2 — one runs all 17 conformance checks against the driver: every one on the JVM, all but the 2 known upstream gaps on Native |
-| `secretsJVM` / `secretsNative` | 2 — `MemorySecrets` passes the 11 conformance checks, and they catch a store that loses secrets between instances |
-| `secretsGtk` | 2 — without libsecret, `open` says so; with the Secret Service, the 11 checks and app isolation (required on CI, which starts a keyring) |
-| `httpGtk` | 5 — curl's header block and error codes, and that libcurl loads; the exchanges are `examples/http`'s 12 checks, which CI runs too (2026-10-27) |
-| `httpAndroid` | 5 — on the desktop JDK: a repeated header sent twice, through a redirect too; an interrupt returns at once; errors still sttp's (2026-10-27) |
-| `deviceJVM` / `deviceNative` | 8 — the permission queue (one dialog at a time, answers in order, re-entrant), the terminate hooks, `WhileInFront`, the fakes (2026-10-30) |
-| `locationJVM` / `locationNative` | 7 — updates follow the lifecycle (stop in the background, restart in front with the last known position), stop with their owner, wait for availability; `current` once; `Location.unavailable` (2026-10-30) |
-| `clipboardJVM` / `clipboardNative` | 1 — `MemoryClipboard` (2026-10-30); the real clipboards are checked in the galleries |
-| `cameraJVM` / `cameraNative` | 2 — `FakeCamera`, `Camera.unavailable` (2026-10-30) |
-| `cameraPreviewJVM` / `cameraPreviewNative` | 2 — `CameraPreview.unavailable`, `FakeCameraPreview` (2026-11-03) |
-| `shareJVM` / `shareNative` | 5 — `SharedFiles` serves a copy under its name and type, never outside its directory or the type file, prunes old copies; names kept to one segment; the fakes (2026-11-01) |
-| `pickersJVM` / `pickersNative` | 4 — `PickedFiles` copies byte for byte into a directory of its own, closes the stream on failure, keeps names inside it; the fakes (2026-10-30) |
-| `hapticsJVM` / `hapticsNative` | 2 — `RecordingHaptics`, `Haptics.none` (2026-10-30) |
-| `motionJVM` / `motionNative` | 5 — each reading follows its sensor, attitude as roll/pitch/yaw; stop in the background and with the owner; the rate asked for; a missing sensor; `Motion.unavailable` (2026-10-30) |
-| `secretsApple` | 4 (2026-10-27, a Mac only: `bin/verify-apple.sh`'s `secrets` step) — an unsigned binary gets the login keychain; the 11 checks; services are separate; a status in Security's words |
-| `shimGen` | 51 (the `thk_dev` ABI's 7 included, 2026-10-30; the `thk_mot` ABI's 7, 2026-10-31; the `thk_pick` ABI's 7 and the `thk_cam` ABI's 7, 2026-11-02) |
-| `sbtThicket` | 9 |
+| `coreJVM` / `coreNative` | 207 — the signals' 30 among them |
+| `coreJS` | 205 — no `ThreadGuardSpec`, JS has no threads |
+| `effectZioJVM` / `effectZioNative` | 25 |
+| `servicesJVM` / `servicesNative` | 36 — storage 14, device 8, share 5, pickers 4, secrets 2, haptics 2, clipboard 1. The fakes and the shared logic; the real services are checked in the galleries |
+| `servicesGtk` | 6 — storage 4, secrets 2: without libsecret, `open` says so; with the Secret Service, the 11 conformance checks and app isolation (required on CI, which starts a keyring) |
+| `servicesApple` | 8, a Mac only (`bin/verify-apple.sh`'s `services` step) — directories 4, secrets 4: the 11 checks in the login keychain, which must be unlocked, so not over ssh |
+| `cameraJVM` / `cameraNative` | 5 — `FakeCamera`, `FakeCameraPreview`, and both `unavailable` |
+| `locationJVM` / `locationNative` | 7 |
+| `motionJVM` / `motionNative` | 5 |
+| `sqliteJVM` / `sqliteNative` | 3 — one runs all 17 conformance checks against the driver: every one on the JVM, all but the 2 known upstream gaps on Native |
+| `httpGtk` | 5 — curl's header block and error codes, and that libcurl loads; the exchanges are `examples/http`'s 12 checks, which CI runs too |
+| `httpAndroid` | 5 — on the desktop JDK: a repeated header sent twice, through a redirect too; an interrupt returns at once; errors still sttp's |
+| `shimGen` | 58 — seven or more for each Swift library's ABI |
+| `sbtThicket` | 13 |
 
-Measured 2026-10-20 with `sbt --error testFull`, which `sbt checkLinux` and CI run; the
-storage and sqlite rows 2026-10-21, the secrets rows and `storageGtk` 2026-10-26. On top of
-these, the self-tests drive the real toolkits: GTK gallery **150** and todo **69**
+Measured 2026-12-28, after the modules were merged (#171), by comparing the test names with
+those before: `AppleDirsSpec`'s 4 moved to the Mac and nothing else went. `sbt checkLinux` runs them, and
+so does CI. The self-tests that day: GTK gallery **154** and todo **69**; Android gallery **109** and
+todo **84**; macOS gallery **247** and todo **88**; iOS simulator gallery **258** and todo **83**.
+
+How those grew: GTK gallery **150** and todo **69**
 (`bin/gtk-selftests.sh`, which also fails on any `Gtk-CRITICAL`), Android gallery **100** and
 todo **84** on the `s2test` emulator (2026-10-30, the storage section's checks each included,
 secrets among them, the 14 HTTP checks, the Device section's 5 on GTK and 9 on Android, and
