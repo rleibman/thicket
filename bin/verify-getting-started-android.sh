@@ -24,7 +24,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$(pwd)
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# The build leaves an sbt server running in "$work/app", still writing under target/: removing the
+# directory first can fail with "Directory not empty", and a trap's failure is the script's exit code.
+cleanup() {
+  [ ! -d "$work/app" ] || (cd "$work/app" && sbt --error shutdown >/dev/null 2>&1) || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
 
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 export JAVA_HOME="${JAVA_HOME:-$(cs java-home --jvm temurin:25)}"
