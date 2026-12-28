@@ -75,8 +75,9 @@ val preview = AppleCameraPreview(device, storage.dirs.cache)   // needs an Owner
   `Permissions.request(Camera)` (`AVCaptureDevice.requestAccess`); granted after the preview was
   made, remount the widget to start it.
 - **`release`** (the embedding point's, #145) stops the session; the view itself is the shim's.
-- **Link:** `libthicketpreview.a` at the app's final link, from the jar
-  (`thicketCameraPreviewApple` in `sbt-thicket`), with `thicket-services-apple`'s library.
+- **Link:** `libthicketpreview.a` at the app's final link, from the `thicket-camera-apple` jar
+  (`thicketCameraApple` in `sbt-thicket`, which links `libthicketcamera.a` with it), with
+  `thicket-services-apple`'s library.
 
 ## How it is checked
 
