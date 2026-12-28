@@ -94,7 +94,7 @@ and `HttpShim.scala` are generated from it (`sbt shimGen/run`) and checked byte 
 
 | | |
 |---|---|
-| The Swift library | `shim/build-shim.sh macos` / `ios-sim` → `shim/build*/libthickethttp.a` (sbt runs it when packaging) |
+| The Swift library | `shim/build-shim.sh macos` / `ios-sim` / `ios` → `shim/build*/libthickethttp.a` (sbt runs it when packaging) |
 | macOS app in this repo | `nativeConfig ~= ThicketNativeFlags.appleHttp(<dir of libthickethttp.a>)` |
 | iOS app in this repo | the Swift host's link takes `shim/build-ios/libthickethttp.a` |
 | An app outside the repo | `ThicketMacPlugin` / `ThicketIosPlugin` unpack the library from this module's jar when it is a dependency (`print thicketHttpApple`); the macOS plugin links it |

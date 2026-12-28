@@ -34,7 +34,7 @@ import thicket.sbt.buildinfo.BuildInfo
   */
 object ThicketAppleShim {
 
-  /** `thicket-apple/` under `into`, holding `macos/`, `ios-sim/` and `include/`. */
+  /** `thicket-apple/` under `into`, holding `macos/`, `ios-sim/`, `ios/` (an iPhone) and `include/`. */
   def unpack(
     classpath: Seq[File],
     into:      File
@@ -71,8 +71,8 @@ object ThicketAppleShim {
 /** `thicket-http-apple`'s Swift library, unpacked from its jar when an app depends on it (#90).
   *
   * Optional, unlike the renderer's shim: an app that does not use HTTP does not depend on `thicket-http-apple`, and
-  * then nothing is unpacked and nothing is linked. The jar carries `thicket-http-apple/` with `macos/`, `ios-sim/` and
-  * `include/`, put there at package time like the renderer's.
+  * then nothing is unpacked and nothing is linked. The jar carries `thicket-http-apple/` with `macos/`, `ios-sim/`,
+  * `ios/` and `include/`, put there at package time like the renderer's.
   */
 object ThicketHttpApple {
 
@@ -98,7 +98,7 @@ object ThicketHttpApple {
 }
 
 /** `thicket-device-apple`'s Swift library, unpacked from its jar when an app depends on it (#114). Optional, like
-  * [[ThicketHttpApple]]: the jar carries `thicket-device-apple/` with `macos/`, `ios-sim/` and `include/`.
+  * [[ThicketHttpApple]]: the jar carries `thicket-device-apple/` with `macos/`, `ios-sim/`, `ios/` and `include/`.
   */
 object ThicketDeviceApple {
 
@@ -125,7 +125,7 @@ object ThicketDeviceApple {
 
 /** `thicket-motion-ios`'s Swift library, unpacked from its jar when an iOS app depends on it (#120). Optional, like
   * [[ThicketDeviceApple]]; iOS only, since macOS has no `CMMotionManager`: the jar carries `thicket-motion-ios/` with
-  * `ios-sim/` and `include/`.
+  * `ios-sim/`, `ios/` and `include/`.
   */
 object ThicketMotionIos {
 
@@ -152,7 +152,7 @@ object ThicketMotionIos {
 
 /** `thicket-camera-apple`'s Swift library, unpacked from its jar when an iOS app depends on it (#129). Optional, like
   * [[ThicketMotionIos]]; iOS only, since macOS has no camera screen: the jar carries `thicket-camera-apple/` with
-  * `ios-sim/` and `include/`.
+  * `ios-sim/`, `ios/` and `include/`.
   */
 object ThicketCameraApple {
 
@@ -178,7 +178,7 @@ object ThicketCameraApple {
 }
 
 /** `thicket-pickers-apple`'s Swift library, unpacked from its jar when an app depends on it (#125). Optional, like
-  * [[ThicketDeviceApple]]: the jar carries `thicket-pickers-apple/` with `macos/`, `ios-sim/` and `include/`.
+  * [[ThicketDeviceApple]]: the jar carries `thicket-pickers-apple/` with `macos/`, `ios-sim/`, `ios/` and `include/`.
   */
 object ThicketPickersApple {
 
@@ -204,7 +204,7 @@ object ThicketPickersApple {
 }
 
 /** `thicket-camera-preview-apple`'s Swift library, unpacked from its jar when an app depends on it (#148). Optional,
-  * like [[ThicketPickersApple]]: the jar carries `thicket-camera-preview-apple/` with `macos/`, `ios-sim/` and
+  * like [[ThicketPickersApple]]: the jar carries `thicket-camera-preview-apple/` with `macos/`, `ios-sim/`, `ios/` and
   * `include/`.
   */
 object ThicketCameraPreviewApple {
@@ -252,27 +252,27 @@ object ThicketMacPlugin extends AutoPlugin {
     lazy val thicketAppleShim = taskKey[File]("the Swift shim, unpacked from thicket-renderer-apple")
 
     /** `thicket-http-apple`'s Swift library, unpacked from its jar, or `None` when the app does not depend on it. On
-      * iOS the host's link takes `ios-sim/libthickethttp.a` from here.
+      * iOS the host's link takes `ios-sim/` or `ios/` `libthickethttp.a` from here.
       */
     @transient
     lazy val thicketHttpApple = taskKey[Option[File]]("thicket-http-apple's Swift library, if the app depends on it")
 
     /** `thicket-device-apple`'s Swift library, unpacked from its jar, or `None` when the app does not depend on it
-      * (#114). On iOS the host's link takes `ios-sim/libthicketdevice.a` from here.
+      * (#114). On iOS the host's link takes `ios-sim/` or `ios/` `libthicketdevice.a` from here.
       */
     @transient
     lazy val thicketDeviceApple =
       taskKey[Option[File]]("thicket-device-apple's Swift library, if the app depends on it")
 
     /** `thicket-pickers-apple`'s Swift library, unpacked from its jar, or `None` when the app does not depend on it
-      * (#125). On iOS the host's link takes `ios-sim/libthicketpickers.a` from here.
+      * (#125). On iOS the host's link takes `ios-sim/` or `ios/` `libthicketpickers.a` from here.
       */
     @transient
     lazy val thicketPickersApple =
       taskKey[Option[File]]("thicket-pickers-apple's Swift library, if the app depends on it")
 
     /** `thicket-camera-preview-apple`'s Swift library, unpacked from its jar, or `None` when the app does not depend on
-      * it (#148). On iOS the host's link takes `ios-sim/libthicketpreview.a` from here.
+      * it (#148). On iOS the host's link takes `ios-sim/` or `ios/` `libthicketpreview.a` from here.
       */
     @transient
     lazy val thicketCameraPreviewApple =
@@ -314,8 +314,11 @@ object ThicketMacPlugin extends AutoPlugin {
   *
   * iOS is not a binary: the Swift host owns `main` (a scene delegate cannot live in a static archive, S3), so this
   * links a static library with `ThicketNativeFlags.ios`, and the host's build script links that, the shim and the host
-  * together. `thicketAppleShim` unpacks the shim for it and returns the directory — `ios-sim/libthicketapple.a` and
-  * `include/` under it; `print thicketAppleShim` says where.
+  * together. `thicketAppleShim` unpacks the shim for it and returns the directory — `ios-sim/libthicketapple.a`,
+  * `ios/libthicketapple.a` and `include/` under it; `print thicketAppleShim` says where.
+  *
+  * `thicketIosTarget := ThicketIosTarget.Device` builds the static library for an iPhone instead of the simulator; the
+  * host then links the `ios/` slice of each Swift library, and signs the app.
   */
 object ThicketIosPlugin extends AutoPlugin {
 
@@ -325,14 +328,22 @@ object ThicketIosPlugin extends AutoPlugin {
 
   object autoImport {
 
+    /** The simulator (the default) or an iPhone: the plugin's one setting. */
+    type ThicketIosTarget = thicket.sbt.ThicketIosTarget
+    val ThicketIosTarget = thicket.sbt.ThicketIosTarget
+
+    lazy val thicketIosTarget = settingKey[ThicketIosTarget](
+      "where the iOS app runs: ThicketIosTarget.Simulator (default) or ThicketIosTarget.Device"
+    )
+
     /** `thicket-motion-ios`'s Swift library, unpacked from its jar, or `None` when the app does not depend on it
-      * (#120). The host's link takes `ios-sim/libthicketmotion.a` from here.
+      * (#120). The host's link takes `ios-sim/` or `ios/` `libthicketmotion.a` from here.
       */
     @transient
     lazy val thicketMotionIos = taskKey[Option[File]]("thicket-motion-ios's Swift library, if the app depends on it")
 
     /** `thicket-camera-apple`'s Swift library, unpacked from its jar, or `None` when the app does not depend on it
-      * (#129). The host's link takes `ios-sim/libthicketcamera.a` from here.
+      * (#129). The host's link takes `ios-sim/` or `ios/` `libthicketcamera.a` from here.
       */
     @transient
     lazy val thicketCameraApple =
@@ -348,7 +359,12 @@ object ThicketIosPlugin extends AutoPlugin {
       thicketCameraApple                                    := ThicketCameraApple.unpackTask.value,
       ThicketMacPlugin.autoImport.thicketPickersApple       := ThicketPickersApple.unpackTask.value,
       ThicketMacPlugin.autoImport.thicketCameraPreviewApple := ThicketCameraPreviewApple.unpackTask.value,
-      nativeConfig ~= ThicketNativeFlags.ios()
+      thicketIosTarget                                      := ThicketIosTarget.Simulator,
+      // Uncached, as on macOS: a NativeConfig has no JSON form for sbt 2's cache.
+      nativeConfig := Def.uncached {
+        val target = thicketIosTarget.value
+        ThicketNativeFlags.ios(target.triple, target.sdk)(nativeConfig.value)
+      }
     )
 
   }

@@ -10,7 +10,9 @@
 #
 # "It came up" is measured, not assumed:
 #   macOS  the app is still running after 10s, it owns a window, and no crash report appeared;
-#   iOS    the app is still running in the simulator after 10s (ios-app/build-app.sh checks).
+#   iOS    the app is still running in the simulator after 10s (ios-app/build-app.sh checks);
+#   iPhone the same app links for the device SDK and `vtool` says platform IOS. Not signed, not
+#          run: that needs a signing identity and a phone.
 #
 # Two modes, as in bin/verify-getting-started.sh:
 #   bin/verify-getting-started-apple.sh ["iPhone 17"]                  publishes this checkout
@@ -145,3 +147,18 @@ echo "== iOS: building the template outside the repo, and running it on '$device
 THICKET_VERSION="$ver" "$work/ios/ios-app/build-app.sh" "$device"
 from_central sbt-thicket_sbt2_3 thicket-core_native0.5_3 thicket-renderer-apple_native0.5_3
 echo "PASS: iOS simulator — outside the repo, it resolves, links and runs against $ver${THICKET_VERSION:+ from Maven Central}"
+
+# --- iPhone (built, not signed or run) ------------------------------------------------------
+if [ -n "${THICKET_VERSION:-}" ] &&
+  ! find "$COURSIER_CACHE" -name "thicket-renderer-apple_native0.5_3-$ver.jar" -exec unzip -l {} \; | grep -q 'thicket-apple/ios/'; then
+  echo "SKIP: iPhone — release $ver has no device slice of the Swift shim"
+  exit 0
+fi
+echo "== iPhone: building the same template for the device SDK =="
+THICKET_VERSION="$ver" THICKET_SIGN_IDENTITY= THICKET_DEVICE= "$work/ios/ios-app/build-app.sh" --device
+# Asked of the binary, not assumed from the flags: a simulator build says IOSSIMULATOR.
+built="$work/ios/ios-app/build/HelloThicket.app/HelloThicket"
+xcrun vtool -show-build "$built"
+xcrun vtool -show-build "$built" | grep -qE 'platform IOS$' ||
+  { echo "FAIL: the iPhone build is not an iOS device binary" >&2; exit 1; }
+echo "PASS: iPhone — outside the repo, it resolves and links for the device SDK against $ver (not signed, not run)"

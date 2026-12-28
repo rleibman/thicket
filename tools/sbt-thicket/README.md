@@ -40,7 +40,7 @@ stops the load. `SharedFlagsSpec` keeps the part a test is good at: what the fla
 
 An Apple app needs more than flags: the renderer's `sui_*` functions are Swift, in
 `libthicketapple.a`, which Thicket builds with a shell script. So Thicket's build puts the
-shim in the published `thicket-renderer-apple` jar — both slices (`macos`, `ios-sim`) and
+shim in the published `thicket-renderer-apple` jar — the slices (`macos`, `ios-sim`, and `ios` for an iPhone) and
 the headers, under `thicket-apple/`, built at package time — and these plugins unpack it
 from the resolved jar (#41). Nothing has to be cloned or built.
 
@@ -54,34 +54,38 @@ lazy val app = project.in(file(".")).enablePlugins(ThicketIosPlugin)   // iOS: a
 - **`ThicketIosPlugin`** links a static library with `ThicketNativeFlags.ios`. iOS needs a
   Swift host that owns `main`, which links that library, the shim and itself; the template
   in `templates/hello-thicket-ios` carries one, and `ios-app/build-app.sh` does the link.
+- **`thicketIosTarget`** (#161): `ThicketIosTarget.Simulator` (the default) or
+  `ThicketIosTarget.Device`. It chooses the static library's triple and SDK; the host links the
+  matching slice (`ios-sim/` or `ios/`) of each Swift library, and signs a device build
+  (`templates/hello-thicket-ios/README.md`). Linked for a device, never yet run on one.
 - **`thicketAppleShim`** unpacks the shim and returns where it went. In sbt 2 a project's
   `target` is below `target/out/`, so ask (`sbt 'print thicketAppleShim'`) rather than assume.
 
 - **`thicketHttpApple`** (#90): when the app depends on `thicket-http-apple`, both plugins
-  unpack its Swift library (`macos/` and `ios-sim/libthickethttp.a`, `include/`) from that
+  unpack its Swift library (`macos/`, `ios-sim/` and `ios/libthickethttp.a`, `include/`) from that
   jar and return the directory; `ThicketMacPlugin` also links it, through
   `ThicketNativeFlags.appleHttp`. An app without the dependency gets `None` and links
-  nothing. On iOS the host's link takes `ios-sim/libthickethttp.a`. Not yet run by a
+  nothing. On iOS the host's link takes `ios-sim/libthickethttp.a` or `ios/libthickethttp.a`. Not yet run by a
   template outside the repository: the in-repo self-test (`examples/http`) links the
   library by path with the same `appleHttp` flags.
 - **`thicketDeviceApple`** (#114): the same for `thicket-device-apple` (`libthicketdevice.a`,
   `include/thicket_device.h`), linked on macOS through `ThicketNativeFlags.appleDevice`. Not
   yet run by a template either: the gallery links it by path with those flags.
 - **`thicketMotionIos`** (#120): `ThicketIosPlugin` only, for `thicket-motion-ios`
-  (`ios-sim/libthicketmotion.a`, `include/thicket_motion.h`); the host's link takes the
+  (`ios-sim/libthicketmotion.a` or `ios/libthicketmotion.a`, `include/thicket_motion.h`); the host's link takes the
   library. macOS has no `CMMotionManager` and uses `Motion.unavailable`. Not yet run by a
   template: the iOS gallery links it by path.
 - **`thicketPickersApple`** (#125): both plugins, for `thicket-pickers-apple`
   (`libthicketpickers.a`, `include/thicket_pickers.h`), linked on macOS through
-  `ThicketNativeFlags.applePickers`; on iOS the host's link takes `ios-sim/libthicketpickers.a`.
+  `ThicketNativeFlags.applePickers`; on iOS the host's link takes `ios-sim/libthicketpickers.a` or `ios/libthicketpickers.a`.
   Not yet run by a template: the galleries link it by path.
 - **`thicketCameraApple`** (#129): the same, `ThicketIosPlugin` only, for `thicket-camera-apple`
-  (`ios-sim/libthicketcamera.a`, `include/thicket_camera.h`). macOS has no camera screen and
+  (`ios-sim/libthicketcamera.a` or `ios/libthicketcamera.a`, `include/thicket_camera.h`). macOS has no camera screen and
   uses `Camera.unavailable`. Not yet run by a template: the iOS gallery links it by path.
 - **`thicketCameraPreviewApple`** (#148): both plugins, for `thicket-camera-preview-apple`
   (`libthicketpreview.a`, `include/thicket_preview.h`), linked on macOS through
   `ThicketNativeFlags.appleCameraPreview`; on iOS the host's link takes
-  `ios-sim/libthicketpreview.a`. Either app needs `NSCameraUsageDescription`; a macOS executable
+  `ios-sim/libthicketpreview.a` or `ios/libthicketpreview.a`. Either app needs `NSCameraUsageDescription`; a macOS executable
   run outside an app bundle can embed an `Info.plist` with `ThicketNativeFlags.appleInfoPlist`.
   Not yet run by a template: the galleries link it by path.
 

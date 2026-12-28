@@ -5,6 +5,7 @@
 #
 #   ./build-shim.sh            # iOS simulator  -> build-ios/libthicketmotion.a
 #   ./build-shim.sh ios-sim    # the same
+#   ./build-shim.sh ios        # an iPhone (arm64, iphoneos) -> build-iphoneos/, the same library
 #
 # Its own archive in its own jar, like thicket-device-apple's: an app that does not use motion
 # links none of it, nor CoreMotion.
@@ -19,8 +20,13 @@ case "$TARGET" in
     TRIPLE=arm64-apple-ios17.0-simulator
     SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
     ;;
+  ios)
+    OUT=build-iphoneos
+    TRIPLE=arm64-apple-ios17.0
+    SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+    ;;
   *)
-    echo "unknown target: $TARGET (want ios-sim; macOS has no CMMotionManager)" >&2
+    echo "unknown target: $TARGET (want ios-sim | ios; macOS has no CMMotionManager)" >&2
     exit 1
     ;;
 esac

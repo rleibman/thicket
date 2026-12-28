@@ -27,7 +27,7 @@ $ examples/todo-apple/ios/ios-app/build-app.sh 'iPhone 17'
 [selftest] ALL CHECKS PASSED
 ```
 
-`shim/build-shim.sh <macos|ios-sim>` builds the Swift static library first; sbt links it on
+`shim/build-shim.sh <macos|ios-sim|ios>` builds the Swift static library first; sbt links it on
 macOS, and `ios-app/build-app.sh` links it on iOS. Neither project is aggregated into the
 root build, because they link Apple frameworks and can only build on a Mac — the same
 arrangement `rendererGtk` has for Linux.

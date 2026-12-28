@@ -130,8 +130,8 @@ object IosMotionProvider extends MotionProvider {
 }
 
 /** Motion for an iOS app: `IosMotion()` inside `AppleApp.run`. Stops in the background, through [[AppleLifecycle]].
-  * Needs `libthicketmotion.a` at the host's final link (`ios-sim/libthicketmotion.a` in this jar). On macOS use
-  * `Motion.unavailable`: `CMMotionManager` is iOS-only.
+  * Needs `libthicketmotion.a` at the host's final link (`ios-sim/libthicketmotion.a` or `ios/libthicketmotion.a` in
+  * this jar). On macOS use `Motion.unavailable`: `CMMotionManager` is iOS-only.
   */
 object IosMotion {
 

@@ -138,7 +138,8 @@ object ApplePermissions extends Permissions {
 }
 
 /** Both, for an app: `AppleDevice()` inside `AppleApp.run`. Needs `libthicketdevice.a` at the final link: the macOS
-  * build adds it with `ThicketNativeFlags.appleDevice`, an iOS host's link takes `ios-sim/libthicketdevice.a`.
+  * build adds it with `ThicketNativeFlags.appleDevice`, an iOS host's link takes `ios-sim/libthicketdevice.a` or
+  * `ios/libthicketdevice.a`.
   */
 object AppleDevice {
 

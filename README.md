@@ -48,8 +48,9 @@ Stepper, are built as §12.2a exceptions (#150). An app can be built from outsid
 from Maven Central alone, on GTK, Android, macOS and the iOS simulator —
 `bin/verify-getting-started.sh`, `bin/verify-getting-started-android.sh` (on the emulator)
 and `bin/verify-getting-started-apple.sh` check exactly that, by building a template outside
-the repo against the released artefacts and running it. And the Apple jars carry simulator-only Swift
-libraries, so nothing runs on a real iPhone yet (#161).
+the repo against the released artefacts and running it. On an iPhone, the template links for the device SDK
+with `thicketIosTarget := Device`, but nothing has run on a real one yet, and the released 0.5.0
+jars carry simulator-only Swift libraries (#161).
 
 ## Getting started
 
@@ -206,7 +207,7 @@ libraryDependencies ++= Seq(
 ```
 
 **On Apple** the plugin also carries the Swift shim: `thicket-renderer-apple`'s jar contains
-`libthicketapple.a` for macOS and the iOS simulator, and the plugin unpacks it from the
+`libthicketapple.a` for macOS, the iOS simulator and iPhones (after 0.5.0), and the plugin unpacks it from the
 resolved jar, so nothing has to be cloned or built (#41).
 
 - **macOS** — `enablePlugins(ThicketMacPlugin)`. A plain binary, like GTK's:
@@ -214,7 +215,7 @@ resolved jar, so nothing has to be cloned or built (#41).
 - **iOS simulator** — `enablePlugins(ThicketIosPlugin)` builds the Scala half as a static
   library; iOS needs a Swift host that owns `main`, so the template is a directory with one:
   [templates/hello-thicket-ios](templates/hello-thicket-ios), run with
-  `ios-app/build-app.sh`.
+  `ios-app/build-app.sh`. For an iPhone, see the template's README (not yet run on one).
 
 `./bin/verify-getting-started-apple.sh` checks both on a Mac.
 

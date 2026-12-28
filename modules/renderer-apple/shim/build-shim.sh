@@ -3,6 +3,7 @@
 #
 #   ./build-shim.sh            # macOS / AppKit  -> build/libthicketapple.a
 #   ./build-shim.sh ios-sim    # iOS simulator / UIKit -> build-ios/libthicketapple.a
+#   ./build-shim.sh ios        # an iPhone (arm64, iphoneos) -> build-iphoneos/, the same library
 #
 # Two Swift files, one header, one Scala renderer. S3 recommended per-*file* separation
 # rather than `#if` inside function bodies, because AppKit and UIKit diverge structurally:
@@ -39,8 +40,14 @@ case "$TARGET" in
     TRIPLE=arm64-apple-ios17.0-simulator
     SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
     ;;
+  ios)
+    SRC=Sources/Shim+UIKit.swift
+    OUT=build-iphoneos
+    TRIPLE=arm64-apple-ios17.0
+    SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+    ;;
   *)
-    echo "unknown target: $TARGET (want macos | ios-sim)" >&2
+    echo "unknown target: $TARGET (want macos | ios-sim | ios)" >&2
     exit 1
     ;;
 esac

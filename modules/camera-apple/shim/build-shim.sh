@@ -5,6 +5,7 @@
 #
 #   ./build-shim.sh            # iOS simulator  -> build-ios/libthicketcamera.a
 #   ./build-shim.sh ios-sim    # the same
+#   ./build-shim.sh ios        # an iPhone (arm64, iphoneos) -> build-iphoneos/, the same library
 #
 # Its own archive in its own jar, like thicket-motion-ios's: an app that does not take photos
 # links none of it.
@@ -19,8 +20,13 @@ case "$TARGET" in
     TRIPLE=arm64-apple-ios17.0-simulator
     SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
     ;;
+  ios)
+    OUT=build-iphoneos
+    TRIPLE=arm64-apple-ios17.0
+    SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+    ;;
   *)
-    echo "unknown target: $TARGET (want ios-sim; macOS has no camera screen, decision 7)" >&2
+    echo "unknown target: $TARGET (want ios-sim | ios; macOS has no camera screen, decision 7)" >&2
     exit 1
     ;;
 esac
