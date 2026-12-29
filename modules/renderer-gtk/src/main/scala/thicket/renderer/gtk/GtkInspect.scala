@@ -132,6 +132,32 @@ object GtkInspect {
     )
   }
 
+  def isVisible(widget: Ptr[GtkWidget]): Boolean = gtk_widget_get_visible(widget).asInstanceOf[CInt] != 0
+
+  /** A TextArea's `GtkTextView`. */
+  def isTextView(widget: Ptr[GtkWidget]): Boolean = isA(widget, gtk_text_view_get_type())
+
+  def areaText(view: Ptr[GtkWidget]): String = TextAreas.read(view.asInstanceOf[Ptr[GtkTextView]])
+
+  /** Types at the caret. */
+  def typeText(
+    view: Ptr[GtkWidget],
+    text: String
+  ): Unit =
+    Zone(
+      gtk_text_buffer_insert_at_cursor(
+        gtk_text_view_get_buffer(view.asInstanceOf[Ptr[GtkTextView]]),
+        toCString(text),
+        -1
+      )
+    )
+
+  /** How tall a TextArea is, and how much taller than that its text is. */
+  def areaHeight(view: Ptr[GtkWidget]): (Int, Double) = {
+    val v = gtk_scrollable_get_vadjustment(view.asInstanceOf[Ptr[GtkScrollable]])
+    (gtk_widget_get_height(view), gtk_adjustment_get_upper(v) - gtk_adjustment_get_page_size(v))
+  }
+
   /** An entry's hint, shown while it is empty. */
   def placeholder(widget: Ptr[GtkWidget]): String = {
     val s = gtk_entry_get_placeholder_text(widget.asInstanceOf[Ptr[GtkEntry]])
@@ -154,7 +180,8 @@ object GtkInspect {
       )
     )
 
-  def isSensitive(widget: Ptr[GtkWidget]): Boolean = gtk_widget_get_sensitive(widget).asInstanceOf[CInt] != 0
+  /** Whether the user can use it: on itself, and so is everything around it. */
+  def isSensitive(widget: Ptr[GtkWidget]): Boolean = gtk_widget_is_sensitive(widget).asInstanceOf[CInt] != 0
 
   /** Every descendant for which `p` holds, in tree order. */
   def findAll(widget: Ptr[GtkWidget])(p: Ptr[GtkWidget] => Boolean): List[Ptr[GtkWidget]] = {
@@ -420,7 +447,7 @@ object GtkInspect {
     } finally zone.close()
   }
 
-  /** A `ZStack`. */
+  /** A `ZStack`, or the overlay a `TextArea` shows its placeholder in. */
   def isOverlay(widget: Ptr[GtkWidget]): Boolean = isA(widget, gtk_overlay_get_type())
 
   /** Where a ZStack placed `widget`, as the contract's names for it, horizontal then vertical. */

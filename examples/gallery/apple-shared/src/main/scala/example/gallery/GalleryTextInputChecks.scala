@@ -16,8 +16,11 @@
 
 package example.gallery
 
-import thicket.renderer.WidgetKind
+import thicket.core.*
+import thicket.core.dsl.*
+import thicket.renderer.{Orientation, WidgetKind}
 import thicket.renderer.apple.{AppleApp, AppleInspect, Shim}
+import thicket.signals.{Owner, Var}
 
 /** The Text input section on Apple: what each field tells the platform it is for, read back from the view; Return by
   * the way the key takes; and the focus as the platform has it.
@@ -115,12 +118,201 @@ object GalleryTextInputChecks {
                 controls.forall(AppleInspect.isEnabled),
                 controls.map(AppleInspect.isEnabled).toString
               )
-              next()
+              area(check, button)(() => if uikit then phone(check, button)(next) else next())
             }
           }
         }
       }
     }
   }
+
+  /** The TextArea section: three lines tall, whatever it holds. */
+  private def area(
+    check:  Check,
+    button: String => Option[Shim.Handle]
+  )(
+    next: () => Unit
+  ): Unit = {
+    def text(prefix: String) = AppleInspect.allTexts(AppleApp.rootHandle).find(_.startsWith(prefix)).getOrElse("")
+    def press(label: String) = button(label).foreach(AppleInspect.click)
+    AppleInspect.all(AppleApp.rootHandle).find(h => AppleApp.renderer.kindOf(h).contains(WidgetKind.TextArea)) match {
+      case None =>
+        check("text area: it is on screen", false, "no TextArea")
+        next()
+      case Some(a) =>
+        def tall = AppleInspect.frame(a)._4
+        def overflow = AppleInspect.areaOverflow(a)
+        def hint = AppleInspect.areaHint(a)
+        def state =
+          s"$tall tall, text $overflow over; hint $hint; ${text("Note:")}; ${text("Focus:")}; focus ${AppleInspect.isFocused(a)}"
+        val height = tall
+        check("text area: its placeholder shows while it is empty", hint.contains("Notes") && height > 0, state)
+        press("Write a note")
+        eventually(AppleInspect.isFocused(a)) { () =>
+          AppleInspect.typeText(a, "one\ntwo\nthree")
+          AppleApp.postToUiAfter(200) { () =>
+            check(
+              "text area: three typed lines reach the app and fit a TextArea of three, the placeholder gone",
+              text("Note:") == "Note: 3 lines" && overflow <= 1 && hint.isEmpty && text("Focus:") == "Focus: note",
+              state
+            )
+            // Return by the way the key takes: a new line here, not a submit.
+            AppleInspect.typeText(a, "\n")
+            AppleInspect.typeText(a, "four")
+            AppleApp.postToUiAfter(200) { () =>
+              check(
+                "text area: a fourth line scrolls inside it, and it is no taller",
+                text("Note:") == "Note: 4 lines" && overflow > 1 && tall == height,
+                s"$state; was $height tall"
+              )
+              press("Long note")
+              val written = AppleInspect.text(a)
+              press("Clear note")
+              check(
+                "text area: the app writes it and clears it, and the placeholder is back",
+                written.contains(Gallery.longNote) && AppleInspect.text(a).forall(_.isEmpty) &&
+                  hint.contains("Notes") && text("Note:") == "Note: 0 lines",
+                s"${written.map(_.length)} characters; $state"
+              )
+              press("Let go")
+              press("Fields on or off")
+              val on = AppleInspect.isEnabled(a)
+              press("Fields on or off")
+              eventually(!AppleInspect.isFocused(a)) { () =>
+                check(
+                  "text area: a signal turns it off and on, and the app takes its focus",
+                  !on && AppleInspect.isEnabled(a) && !AppleInspect.isFocused(a) && text("Focus:") == "Focus: none",
+                  s"on while off: $on; $state"
+                )
+                next()
+              }
+            }
+          }
+        }
+    }
+  }
+
+  /** What a phone needs of a form: room for the keyboard, a box to tick, and buttons a finger can hit (#180). */
+  private def phone(
+    check:  Check,
+    button: String => Option[Shim.Handle]
+  )(
+    next: () => Unit
+  ): Unit = {
+    def all = AppleInspect.all(AppleApp.rootHandle)
+    def ofKind(k: WidgetKind) = all.filter(h => AppleApp.renderer.kindOf(h).contains(k))
+    def tall(h:   Shim.Handle) = AppleInspect.frame(h)._4
+
+    val boxes = ofKind(WidgetKind.Checkbox)
+    val classes = boxes.flatMap(AppleInspect.all).map(AppleInspect.className)
+    check(
+      "a Checkbox is a box to tick, not a switch, and high enough for a finger",
+      boxes.nonEmpty && !classes.contains("UISwitch") && boxes.forall(tall(_) >= 43.9),
+      s"$classes; ${boxes.map(tall)}"
+    )
+
+    // 43.9: a layout's sums come out a hair under.
+    val pressed = ofKind(WidgetKind.Button) ++ ofKind(WidgetKind.Picker)
+    val small = pressed.filter(h => tall(h) < 43.9 || AppleInspect.frame(h)._3 < 43.9)
+    check(
+      "every Button and Picker is at least 44 points each way",
+      pressed.length > 5 && small.isEmpty,
+      s"${pressed.length} of them; too small: ${small.map(h => AppleInspect.text(h) -> AppleInspect.frame(h))}"
+    )
+    val long = button(Gallery.longTitle)
+    val before = long.fold(0.0)(tall)
+    AppleInspect.largestText(true)
+    AppleApp.postToUiAfter(300) { () =>
+      val (large, cut) = (long.fold(0.0)(tall), long.fold(99.0)(AppleInspect.titleCut))
+      check(
+        "at the largest text size a long title takes the lines it needs, none of it cut",
+        large > 2 * before && cut <= 0.5,
+        s"$before tall, then $large; $cut cut"
+      )
+      AppleInspect.largestText(false)
+      AppleApp.postToUiAfter(300)(() => keyboard(check, button)(next))
+    }
+  }
+
+  private def keyboard(
+    check:  Check,
+    button: String => Option[Shim.Handle]
+  )(
+    next: () => Unit
+  ): Unit = {
+    def bottom(h: Shim.Handle) = AppleInspect.insets(h)._3
+    val screen =
+      AppleInspect.all(AppleApp.rootHandle).find(h => AppleApp.renderer.kindOf(h).contains(WidgetKind.Scroll))
+    val area =
+      AppleInspect.all(AppleApp.rootHandle).find(h => AppleApp.renderer.kindOf(h).contains(WidgetKind.TextArea))
+    AppleInspect.keyboard(0)
+    val room = screen.fold(0.0)(bottom)
+    button("Write a note").foreach(AppleInspect.click)
+    AppleApp.postToUiAfter(600) { () =>
+      // Taller than any iPhone's, so that the note is under it wherever the screen was.
+      AppleInspect.keyboard(500)
+      AppleApp.postToUiAfter(100) { () =>
+        val (covered, made) = (area.fold(99.0)(AppleInspect.keyboardCovers), screen.fold(0.0)(bottom))
+        check(
+          "the keyboard comes up: the screen makes room for it, and the field being typed in is above it",
+          covered == 0 && made >= 500 && area.exists(AppleInspect.isFocused),
+          s"$covered of the note covered; room at the end $room, then $made"
+        )
+        button("Let go").foreach(AppleInspect.click)
+        AppleInspect.keyboard(0)
+        AppleApp.postToUiAfter(600) { () =>
+          val after = screen.fold(0.0)(bottom)
+          check("the keyboard goes: so does the room", after == room && after < 500, s"$room, then $after")
+          sideways(check, screen)(next)
+        }
+      }
+    }
+  }
+
+  /** A field inside a sideways Scroll at the end of the screen, put there for this check: it is the screen's own Scroll
+    * that has the room and has to move, not the one next to the field.
+    */
+  private def sideways(
+    check:  Check,
+    screen: Option[Shim.Handle]
+  )(
+    next: () => Unit
+  ): Unit =
+    screen.flatMap(AppleInspect.children(_).headOption) match {
+      case None =>
+        check("the screen has a Scroll with something in it", false, "")
+        next()
+      case Some(column) =>
+        val renderer = AppleApp.renderer
+        val owner = Owner()
+        given Owner = owner
+        val focus = Var(false)
+        val row = Reconciler.mount(
+          renderer,
+          Scroll(axis = Orientation.Horizontal)(TextField(Var(""))(_ => ()).focused(focus)(focus.set))
+        )
+        renderer.insertAfter(column, row.handle, AppleInspect.children(column).lastOption)
+        val field = AppleInspect.all(row.handle).find(h => renderer.kindOf(h).contains(WidgetKind.TextField))
+        AppleApp.postToUiAfter(300) { () =>
+          focus.set(true)
+          AppleApp.postToUiAfter(600) { () =>
+            AppleInspect.keyboard(500)
+            AppleApp.postToUiAfter(100) { () =>
+              val covered = field.fold(99.0)(AppleInspect.keyboardCovers)
+              check(
+                "a field in a sideways Scroll inside the screen's is above the keyboard too",
+                covered == 0 && field.exists(AppleInspect.isFocused),
+                s"$covered of it covered; focused ${field.map(AppleInspect.isFocused)}"
+              )
+              focus.set(false)
+              AppleInspect.keyboard(0)
+              renderer.removeChild(column, row.handle)
+              row.dispose()
+              owner.dispose()
+              AppleApp.postToUiAfter(300)(next)
+            }
+          }
+        }
+    }
 
 }

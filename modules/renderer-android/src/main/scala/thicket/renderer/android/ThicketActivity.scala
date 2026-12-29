@@ -20,7 +20,7 @@ import _root_.android.app.Activity
 import _root_.android.content.Intent
 import _root_.android.os.{Build, Bundle, Handler, Looper}
 import _root_.android.transition.{Slide, TransitionManager}
-import _root_.android.view.{Menu, MenuItem, View}
+import _root_.android.view.{Menu, MenuItem, View, WindowInsets}
 import _root_.android.widget.FrameLayout
 import _root_.android.window.{OnBackInvokedCallback, OnBackInvokedDispatcher}
 import scala.annotation.nowarn
@@ -88,6 +88,7 @@ abstract class ThicketActivity extends Activity {
     // Not Fragments: `android.app.Fragment` is deprecated and the AndroidX one would be a
     // dependency. A FrameLayout and `android.transition` are platform API, and enough.
     container = FrameLayout(this)
+    makeRoomForKeyboard()
     setContentView(container)
     Signal.effect(syncPages())
 
@@ -104,6 +105,26 @@ abstract class ThicketActivity extends Activity {
     registerBackHandler()
     started()
   }
+
+  /** End the screen where the keyboard starts.
+    *
+    * Android did this itself, by making the window smaller, until targetSdk 35 drew every app to the screen's edges: a
+    * field low on a form was then typed into behind the keyboard. A `Scroll` that gets smaller brings its focused field
+    * into view, and what is pinned to the bottom goes up with it. Before Android 11, and where the window still fits
+    * inside the system's bars, the old way works and no keyboard is reported here.
+    */
+  private def makeRoomForKeyboard(): Unit =
+    if Build.VERSION.SDK_INT >= Build.VERSION_CODES.R then
+      container.setOnApplyWindowInsetsListener {
+        (
+          v:      View,
+          insets: WindowInsets
+        ) =>
+          val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
+          v.setPadding(0, 0, 0, keyboard)
+          // The navigation bar is behind the keyboard, so `SafeArea` leaves it no room of its own meanwhile.
+          if keyboard == 0 then insets else insets.inset(0, 0, 0, keyboard)
+      }
 
   /** Bring the container in line with `AppRoot.pages`; only the top page is visible. */
   private def syncPages()(using Tracking): Unit = {

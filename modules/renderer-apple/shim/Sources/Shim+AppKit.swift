@@ -125,7 +125,7 @@ private final class Proxy: NSObject, NSTextFieldDelegate {
 
 /// AppKit tells a field's delegate when the first *edit* begins, not when the field is focused, so
 /// the fields say that themselves.
-private func focusChanged(_ field: NSTextField, _ on: Bool) {
+private func focusChanged(_ field: NSView, _ on: Bool) {
   if let f = focusChanges[ObjectIdentifier(field)] { f.cb(f.ctx, on ? 1 : 0) }
 }
 
@@ -165,6 +165,101 @@ private final class MaskedField: NSSecureTextField, FocusableField {
     let took = super.becomeFirstResponder()
     if took { focusChanged(self, true) }
     return took
+  }
+}
+
+/// The text inside a TextAreaView. AppKit's text view draws no placeholder and does not say when it
+/// gets the focus.
+private final class AreaText: NSTextView {
+  var placeholder = "" { didSet { needsDisplay = true } }
+
+  override func draw(_ dirtyRect: NSRect) {
+    super.draw(dirtyRect)
+    guard string.isEmpty, !placeholder.isEmpty else { return }
+    let edge = textContainerInset.width + (textContainer?.lineFragmentPadding ?? 0)
+    let room = bounds.insetBy(dx: edge, dy: textContainerInset.height)
+    placeholder.draw(in: room, withAttributes: [.font: font as Any, .foregroundColor: NSColor.placeholderTextColor])
+  }
+
+  override func becomeFirstResponder() -> Bool {
+    let took = super.becomeFirstResponder()
+    if took, let area = enclosingScrollView { focusChanged(area, true) }
+    return took
+  }
+
+  override func resignFirstResponder() -> Bool {
+    let gave = super.resignFirstResponder()
+    if gave, let area = enclosingScrollView { focusChanged(area, false) }
+    return gave
+  }
+
+  // Tab goes to the next control, as from any other field in a form.
+  override func insertTab(_ sender: Any?) { window?.selectNextKeyView(sender) }
+  override func insertBacktab(_ sender: Any?) { window?.selectPreviousKeyView(sender) }
+}
+
+/// A TextArea: an NSTextView in the scroll view it needs, as tall as `lines` of its font.
+private final class TextAreaView: NSScrollView, NSTextViewDelegate {
+  let text = AreaText(frame: .zero)
+  var lines = 4 { didSet { invalidateIntrinsicContentSize() } }
+  var wantsFocus = false
+
+  init() {
+    super.init(frame: .zero)
+    borderType = .bezelBorder
+    hasVerticalScroller = true
+    autohidesScrollers = true
+    text.isRichText = false
+    text.importsGraphics = false
+    text.allowsUndo = true
+    text.font = .preferredFont(forTextStyle: .body)
+    text.textColor = .textColor
+    text.textContainerInset = NSSize(width: 2, height: 5)
+    text.isVerticallyResizable = true
+    text.isHorizontallyResizable = false
+    text.autoresizingMask = [.width]
+    text.minSize = .zero
+    text.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+    text.textContainer?.widthTracksTextView = true
+    text.delegate = self
+    documentView = text
+  }
+
+  required init?(coder: NSCoder) { fatalError("not from a nib") }
+
+  override var intrinsicContentSize: NSSize {
+    let line = NSLayoutManager().defaultLineHeight(for: text.font ?? .systemFont(ofSize: NSFont.systemFontSize))
+    let inside = NSSize(width: 0, height: (CGFloat(lines) * line + 2 * text.textContainerInset.height).rounded(.up))
+    let framed = NSScrollView.frameSize(
+      forContentSize: inside, horizontalScrollerClass: nil, verticalScrollerClass: nil, borderType: borderType,
+      controlSize: .regular, scrollerStyle: .overlay)
+    return NSSize(width: NSView.noIntrinsicMetric, height: framed.height)
+  }
+
+  var enabled = true {
+    didSet {
+      text.isEditable = enabled
+      text.isSelectable = enabled
+      text.textColor = enabled ? .textColor : .disabledControlTextColor
+      if !enabled, window?.firstResponder === text { window?.makeFirstResponder(nil) }
+    }
+  }
+
+  func textDidChange(_ note: Notification) {
+    text.needsDisplay = true
+    let id = ObjectIdentifier(self)
+    guard !suppressed.contains(id), let e = edits[id] else { return }
+    text.string.withCString { e.cb(e.ctx, $0) }
+  }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    guard window != nil, wantsFocus else { return }
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.wantsFocus, let w = self.window else { return }
+      self.wantsFocus = false
+      w.makeFirstResponder(self.text)
+    }
   }
 }
 
@@ -1194,6 +1289,9 @@ public func sui_create(_ kind: Int32) -> UnsafeMutableRawPointer {
     f.isBordered = true
     return retained(f)
 
+  case 29:
+    return retained(TextAreaView())
+
   default:
     let box = NSBox()
     box.boxType = .separator
@@ -1320,6 +1418,15 @@ public func sui_set_text(_ h: UnsafeMutableRawPointer, _ text: UnsafePointer<CCh
     page.title = s
   case let host as PlatformHost:
     host.showText(s)
+  case let a as TextAreaView:
+    // As for a field: writing back what was typed would move the caret.
+    if a.text.string != s {
+      let id = ObjectIdentifier(a)
+      suppressed.insert(id)
+      a.text.string = s
+      a.text.needsDisplay = true
+      suppressed.remove(id)
+    }
   case let f as NSTextField:
     // Only write when it actually differs. Writing unconditionally moves the caret to the
     // end on every keystroke, because the app writes back what the user just typed.
@@ -1338,6 +1445,7 @@ public func sui_set_text(_ h: UnsafeMutableRawPointer, _ text: UnsafePointer<CCh
 
 @_cdecl("sui_set_placeholder")
 public func sui_set_placeholder(_ h: UnsafeMutableRawPointer, _ text: UnsafePointer<CChar>) {
+  if let a = view(h) as? TextAreaView { a.text.placeholder = String(cString: text) }
   (view(h) as? NSTextField)?.placeholderString = String(cString: text)
 }
 
@@ -1348,6 +1456,16 @@ public func sui_set_text_input(
   _ h: UnsafeMutableRawPointer, _ keyboard: Int32, _ capitalizes: Int32, _ corrects: Int32, _ content: Int32,
   _ submit: Int32
 ) {
+  if let a = view(h) as? TextAreaView {
+    // The user's own settings when it may correct; nothing when it may not.
+    let may = corrects != 0
+    a.text.isAutomaticSpellingCorrectionEnabled = may && NSSpellChecker.isAutomaticSpellingCorrectionEnabled
+    a.text.isContinuousSpellCheckingEnabled = may
+    a.text.isAutomaticQuoteSubstitutionEnabled = may && NSSpellChecker.isAutomaticQuoteSubstitutionEnabled
+    a.text.isAutomaticDashSubstitutionEnabled = may && NSSpellChecker.isAutomaticDashSubstitutionEnabled
+    a.text.isAutomaticTextReplacementEnabled = may && NSSpellChecker.isAutomaticTextReplacementEnabled
+    return
+  }
   guard let f = view(h) as? NSTextField else { return }
   f.isAutomaticTextCompletionEnabled = corrects != 0
   switch content {
@@ -1366,6 +1484,16 @@ public func sui_set_text_input(
 
 @_cdecl("sui_set_focused")
 public func sui_set_focused(_ h: UnsafeMutableRawPointer, _ on: Int32) {
+  if let a = view(h) as? TextAreaView {
+    a.wantsFocus = on != 0 && a.window == nil
+    let has = a.window?.firstResponder === a.text
+    if on == 0 {
+      if has { a.window?.makeFirstResponder(nil) }
+    } else if !has {
+      a.window?.makeFirstResponder(a.text)
+    }
+    return
+  }
   guard let f = view(h) as? FocusableField else { return }
   f.wantsFocus = on != 0 && f.window == nil
   if on == 0 {
@@ -1377,7 +1505,8 @@ public func sui_set_focused(_ h: UnsafeMutableRawPointer, _ on: Int32) {
 
 @_cdecl("sui_is_focused")
 public func sui_is_focused(_ h: UnsafeMutableRawPointer) -> Int32 {
-  ((view(h) as? NSTextField).map(holdsFocus) ?? false) ? 1 : 0
+  if let a = view(h) as? TextAreaView { return a.window?.firstResponder === a.text ? 1 : 0 }
+  return ((view(h) as? NSTextField).map(holdsFocus) ?? false) ? 1 : 0
 }
 
 @_cdecl("sui_set_checked")
@@ -1404,6 +1533,7 @@ public func sui_set_enabled(_ h: UnsafeMutableRawPointer, _ on: Int32) {
     v.stepper.isEnabled = on != 0
     v.label.textColor = on != 0 ? .labelColor : .disabledControlTextColor
   case let g as RadioGroupView: g.enabled = on != 0
+  case let a as TextAreaView: a.enabled = on != 0
   case let c as NSControl: c.isEnabled = on != 0
   default: break
   }
@@ -1459,6 +1589,8 @@ public func sui_set_accessible_label(_ h: UnsafeMutableRawPointer, _ text: Unsaf
   let s = String(cString: text)
   let v = view(h)
   v.setAccessibilityLabel(s)
+  // VoiceOver stops on the text, not on the scroll view around it.
+  (v as? TextAreaView)?.text.setAccessibilityLabel(s)
   v.toolTip = s
 }
 
@@ -1594,6 +1726,11 @@ public func sui_on_value_change(_ h: UnsafeMutableRawPointer, _ cb: @escaping su
 }
 
 // MARK: - stepper (#150)
+
+@_cdecl("sui_set_lines")
+public func sui_set_lines(_ h: UnsafeMutableRawPointer, _ count: Int32) {
+  (view(h) as? TextAreaView)?.lines = Int(count)
+}
 
 @_cdecl("sui_set_step")
 public func sui_set_step(_ h: UnsafeMutableRawPointer, _ by: Double, _ digits: Int32) {
@@ -1746,6 +1883,24 @@ public func sui_set_safe_area(_ h: UnsafeMutableRawPointer, _ edges: Int32) {
 
 /// Test only: extra safe area on the root view, as a full-size content view's title bar would
 /// add, so a self-test can see the insets arrive and change on a Mac whose safe area is zero.
+@_cdecl("sui_set_keyboard")
+public func sui_set_keyboard(_ height: Double) {
+}
+
+@_cdecl("sui_keyboard_covers")
+public func sui_keyboard_covers(_ h: UnsafeMutableRawPointer) -> Double {
+  0
+}
+
+@_cdecl("sui_set_text_size")
+public func sui_set_text_size(_ largest: Int32) {
+}
+
+@_cdecl("sui_title_cut")
+public func sui_title_cut(_ h: UnsafeMutableRawPointer) -> Double {
+  0
+}
+
 @_cdecl("sui_set_extra_safe_area")
 public func sui_set_extra_safe_area(_ top: Double, _ left: Double, _ bottom: Double, _ right: Double) {
   rootView?.additionalSafeAreaInsets = NSEdgeInsets(
@@ -2163,6 +2318,7 @@ public func sui_get_text(_ h: UnsafeMutableRawPointer) -> UnsafePointer<CChar>? 
   let v = view(h)
   let s: String?
   switch v {
+  case let a as TextAreaView: s = a.text.string
   case let f as NSTextField: s = f.stringValue
   case let b as NSButton: s = b.title
   default: s = nil
@@ -2173,7 +2329,7 @@ public func sui_get_text(_ h: UnsafeMutableRawPointer) -> UnsafePointer<CChar>? 
 @_cdecl("sui_is_text_bearing")
 public func sui_is_text_bearing(_ h: UnsafeMutableRawPointer) -> Int32 {
   let v = view(h)
-  return (v is NSTextField || v is NSButton) ? 1 : 0
+  return (v is NSTextField || v is NSButton || v is TextAreaView) ? 1 : 0
 }
 
 @_cdecl("sui_class_name")
@@ -2207,9 +2363,30 @@ public func sui_perform_return(_ h: UnsafeMutableRawPointer) {
   (view(h) as? NSTextField)?.currentEditor()?.doCommand(by: #selector(NSResponder.insertNewline(_:)))
 }
 
+@_cdecl("sui_type_text")
+public func sui_type_text(_ h: UnsafeMutableRawPointer, _ text: UnsafePointer<CChar>) {
+  guard let a = view(h) as? TextAreaView else { return }
+  a.text.insertText(String(cString: text), replacementRange: a.text.selectedRange())
+}
+
+@_cdecl("sui_area_overflow")
+public func sui_area_overflow(_ h: UnsafeMutableRawPointer) -> Double {
+  guard let a = view(h) as? TextAreaView, let layout = a.text.layoutManager, let box = a.text.textContainer
+  else { return -1e9 }
+  layout.ensureLayout(for: box)
+  return Double(layout.usedRect(for: box).height + 2 * a.text.textContainerInset.height - a.contentSize.height)
+}
+
+@_cdecl("sui_area_hint")
+public func sui_area_hint(_ h: UnsafeMutableRawPointer) -> UnsafePointer<CChar>? {
+  guard let a = view(h) as? TextAreaView, a.text.string.isEmpty, !a.text.placeholder.isEmpty else { return nil }
+  return scratch(a.text.placeholder)
+}
+
 @_cdecl("sui_is_enabled")
 public func sui_is_enabled(_ h: UnsafeMutableRawPointer) -> Int32 {
-  ((view(h) as? NSControl)?.isEnabled ?? false) ? 1 : 0
+  if let a = view(h) as? TextAreaView { return a.enabled ? 1 : 0 }
+  return ((view(h) as? NSControl)?.isEnabled ?? false) ? 1 : 0
 }
 
 @_cdecl("sui_is_secure")

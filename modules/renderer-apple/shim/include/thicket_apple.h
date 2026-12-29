@@ -44,9 +44,9 @@ int32_t sui_image_decodes(const uint8_t *data, int32_t length);
       0 Column             TapView()                      StackView()
       1 Row                TapView()                      StackView()
       2 Label              LabelField(labelWithString:)   TextLabel()       an NSTextField / UILabel that keeps its Alignment
-      3 Button             NSButton(title:)               UIButton(type:)
+      3 Button             NSButton(title:)               titleButton()     UIKit: a UIButton whose title wraps, at least 44 pt high
       4 TextField          PlainField(string:)            EditField()       an NSTextField / a UITextField that takes the focus once shown
-      5 Checkbox           NSButton(checkboxWithTitle:)   CheckboxView()    UIKit has no checkbox: a UISwitch captioned by a UILabel
+      5 Checkbox           NSButton(checkboxWithTitle:)   CheckboxView()    UIKit has no checkbox: a control with a box and its words
       6 Scroll             ScrollView()                   ScrollView()      vertical
       7 Divider            NSBox()                        UIView()          the shims' default: branch
       8 Image              ImageView()                    ImageView()
@@ -59,7 +59,7 @@ int32_t sui_image_decodes(const uint8_t *data, int32_t length);
      15 ScrollHorizontal   ScrollView()                   ScrollView()      the axis is read at create
      16 Alert              AlertView()                    AlertView()       a placeholder; NSAlert / UIAlertController at present
      17 Sheet              SheetView()                    SheetView()       a container; a sheet window / a presented controller
-     18 Picker             NSPopUpButton()                UIButton()        UIKit: a menu-backed button, not UIPickerView — that is a wheel, wrong for a short list
+     18 Picker             NSPopUpButton()                titleButton()     UIKit: a menu-backed button, not UIPickerView — that is a wheel, wrong for a short list
      19 ZStack             ZStackView()                   ZStackView()      a plain view that pins each child by constraints; later subviews draw on top
      20 SegmentedControl   NSSegmentedControl()           UISegmentedControl()  the picker's options/selection functions drive it; native on both Apple platforms
      21 DatePicker         NSDatePicker()                 UIDatePicker()    compact on both: a text field with a calendar / .compact; the date is an epoch day at UTC
@@ -69,7 +69,8 @@ int32_t sui_image_decodes(const uint8_t *data, int32_t length);
      25 Tab                TabPage()                      TabPage()         one tab: holds its one child; the title and symbol go on the item
      26 RadioGroup         RadioGroupView()               RadioListView()   radio NSButtons in one stack / UIKit has none: a checkmark list; the picker's functions drive it
      27 Stepper            StepperView()                  StepperView()     an NSStepper / a UIStepper beside a label showing the value, which neither draws
-     28 Platform           PlatformHost()                 PlatformHost()    holds one view made outside the shim (sui_platform_set_view), pinned to its edges */
+     28 Platform           PlatformHost()                 PlatformHost()    holds one view made outside the shim (sui_platform_set_view), pinned to its edges
+     29 TextArea           TextAreaView()                 TextAreaView()    an NSTextView in its scroll view / a UITextView; the text field's functions drive it */
 sui_handle sui_create(int32_t kind);
 void sui_destroy(sui_handle h);
 
@@ -217,6 +218,8 @@ int32_t sui_get_selected(sui_handle h);
 void sui_on_select(sui_handle h, sui_int_cb cb, int64_t ctx);
 
 /* --- stepper ----------------------------------------------------------------- */
+/* How many lines of its own font a TextArea is tall. Longer text scrolls inside it. */
+void sui_set_lines(sui_handle h, int32_t count);
 /* How far one press moves a Stepper, and the decimals its label shows. Before sui_set_value. */
 void sui_set_step(sui_handle h, double by, int32_t digits);
 /* Presses a Stepper's + (forward 1) or - (0) through the control, as a user would: the
@@ -274,6 +277,13 @@ double sui_get_value(sui_handle h);
 const char *sui_get_text_input(sui_handle h);
 /* Return, in the text field that has the focus, by the way the key itself takes. For the self-tests. */
 void sui_perform_return(sui_handle h);
+/* Types `text` at the caret of a TextArea, as the keyboard does. For the self-tests. */
+void sui_type_text(sui_handle h, const char *text);
+/* How much taller a TextArea's text is than the room it is shown in; 0 or less when it all fits.
+   -1e9 when `h` is not a TextArea. */
+double sui_area_overflow(sui_handle h);
+/* The placeholder a TextArea is showing now; null while it holds text, or when it has none. */
+const char *sui_area_hint(sui_handle h);
 /* Whether a control can be used, from the view. */
 int32_t sui_is_enabled(sui_handle h);
 /* 1 when the field masks what is typed into it. */
@@ -349,6 +359,15 @@ void sui_get_insets(sui_handle h, double *outTop, double *outLeft,
 /* A view's `safeAreaInsets`, as the platform reports them now. */
 void sui_get_safe_area(sui_handle h, double *outTop, double *outLeft,
                        double *outBottom, double *outRight);
+/* Test only, UIKit: says a keyboard `height` high has come up at the bottom of the screen, as the
+   system says it, or with 0 that it has gone. A simulator with the Mac's keyboard shows none. */
+void sui_set_keyboard(double height);
+/* How much of a view's lower end the keyboard is over. 0 on AppKit. */
+double sui_keyboard_covers(sui_handle h);
+/* Test only, UIKit: the app's window at the largest accessibility text size (1), or at the user's own (0). */
+void sui_set_text_size(int32_t largest);
+/* How much taller a button's title is than the button; 0 or less when all of it shows. 0 on AppKit. */
+double sui_title_cut(sui_handle h);
 /* Test only: adds safe area to the root — `additionalSafeAreaInsets` on the root view
    (AppKit) or its view controller (UIKit) — so a self-test can watch the insets arrive. */
 void sui_set_extra_safe_area(double top, double left, double bottom, double right);

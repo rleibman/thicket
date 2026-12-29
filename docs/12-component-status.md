@@ -12,13 +12,13 @@ Android gallery built, Apple gaps the review found filed as #73–#79).
 | | Count |
 |---|---|
 | Widgets in the v1 catalogue (`docs/07` §7.10) | 32 |
-| Widgets implemented on at least one renderer | **26** — `RadioGroup` and `Stepper`, the §12.2a exceptions, since 2026-11-03 |
-| Widgets implemented on **every** renderer that exists | **26** — measured on all four since #45/#46, `Grid` since #62, `IconButton` since #66, `TabView` since #69, and `RadioGroup` and `Stepper` since #150 |
+| Widgets implemented on at least one renderer | **27** — `TextArea`, which the v1 catalogue does not list, since 2026-12-29; `RadioGroup` and `Stepper`, the §12.2a exceptions, since 2026-11-03 |
+| Widgets implemented on **every** renderer that exists | **27** — `TextArea` since 2026-12-29; measured on all four since #45/#46, `Grid` since #62, `IconButton` since #66, `TabView` since #69, and `RadioGroup` and `Stepper` since #150 |
 | Renderers | **4** (GTK4, Android, AppKit, UIKit) |
-| Props in the contract | **43** — `Input`, `OnSubmit`, `Focused` and `OnFocusChange` since 2026-12-29 |
-| Props implemented on every renderer | **43** |
+| Props in the contract | **44** — `Input`, `Lines`, `OnSubmit`, `Focused` and `OnFocusChange` since 2026-12-29 |
+| Props implemented on every renderer | **44** |
 
-**Twenty-six of thirty-two, every one on every renderer, and measured on every one.** `RadioGroup` and `Stepper` reached AppKit and UIKit in #150. `IconButton` reached AppKit and UIKit in #66, and `TabView` in #69. `Grid` reached AppKit and UIKit in #62: gallery **58/58** on macOS and **57/57** on the iOS simulator. `Picker` (#45), `ZStack`, `SegmentedControl` and `DatePicker` (#46) were written on Linux and first run on the Mac in #45/#46, which found one crash (below the table) and is otherwise what the gallery's new checks measure: **48/48** on macOS and **47/47** on the iOS simulator. The six phase 2 widgets landed on
+**Twenty-six of the catalogue's thirty-two, and `TextArea` beside them, every one on every renderer, and measured on every one.** `RadioGroup` and `Stepper` reached AppKit and UIKit in #150. `IconButton` reached AppKit and UIKit in #66, and `TabView` in #69. `Grid` reached AppKit and UIKit in #62: gallery **58/58** on macOS and **57/57** on the iOS simulator. `Picker` (#45), `ZStack`, `SegmentedControl` and `DatePicker` (#46) were written on Linux and first run on the Mac in #45/#46, which found one crash (below the table) and is otherwise what the gallery's new checks measure: **48/48** on macOS and **47/47** on the iOS simulator. The six phase 2 widgets landed on
 AppKit and UIKit in #4 and the two presented ones, `Alert` and `Sheet`, in #18; context
 menus followed in #19, and the Apple hosts render `AppRoot.pages` since #25. The Apple
 self-test is **87/87** on macOS and **82/82** on the iOS simulator; the five iOS does not
@@ -54,10 +54,11 @@ Legend: **done** · **partial** (works, with a stated gap) · *blank* = not star
 | `Column` | `WidgetKind.Column` | done | done | done | done | `GtkBox` / `LinearLayout` / `NSStackView` / `UIStackView`. Children span its width on all four (#87); on AppKit the controls drawn at their own size — buttons of every kind, checkboxes, switches, pop-ups, segmented controls, date fields, spinners — and `Image` and `Grid` keep their own width at the leading edge |
 | `Row` | `WidgetKind.Row` | done | done | done | done | Clips on overflow; the answer is a horizontal `Scroll`, not a wrapping row. A nested `Column` or `Row` is as tall as the Row; other children are centred (#87). Room left over goes to a grown child; with none, after the children, on all four (UIKit since #96: every stack ends in a zero-size slack view that hugs at 249) |
 | `Label` | `WidgetKind.Label` | done | done | done | done | `Text` in §7.10's naming |
-| `Button` | `WidgetKind.Button` | done | done | done | done | |
+| `Button` | `WidgetKind.Button` | done | done | done | done | UIKit: at least 44 points each way, in the user's text size, a long title on as many lines as it needs (#180) |
 | `TextField` | `WidgetKind.TextField` | done | done | done | done | Two-way bound; renderers must not disturb a widget showing the value already written. `input` says what it is for (keyboard, capitals, correction, autofill, action key), `.onSubmit` hears Return, `.focused` moves and hears the focus (2026-12-29). A desktop has no keyboard to choose: GTK passes the purpose to its input method, AppKit uses the content type only |
-| `Checkbox` | `WidgetKind.Checkbox` | done | done | done | done | UIKit has no checkbox: a `UILabel` caption beside a `UISwitch`, which a tap on the caption flips (#75) |
-| `Scroll` | `WidgetKind.Scroll` | done | done | done | done | Vertical and horizontal (`Prop.Axis`) on all four. The axis is read at `create`; Apple folds it into the kind code |
+| `TextArea` | `WidgetKind.TextArea` | done | done | done | done | Several lines, `lines` tall in the platform's own font, scrolling past that (2026-12-29). A `GtkTextView`, an `EditText`, an `NSTextView`, a `UITextView`; GTK, AppKit and UIKit give theirs no placeholder, so the renderer draws one. Return is a new line, never `.onSubmit`. On Android a drag inside it scrolls its text before the screen |
+| `Checkbox` | `WidgetKind.Checkbox` | done | done | done | done | UIKit has no checkbox: a control of the shim's own, a box in front of its words, pressed anywhere (2026-12-29; it was a `UISwitch` before, which is what a `Toggle` is) |
+| `Scroll` | `WidgetKind.Scroll` | done | done | done | done | Vertical and horizontal (`Prop.Axis`) on all four. The axis is read at `create`; Apple folds it into the kind code. Makes room for a phone's keyboard and brings the focused field into view: UIKit in the shim, Android in `ThicketActivity` (2026-12-29) |
 | `Divider` | `WidgetKind.Divider` | done | done | done | done | Platform's own weight and colour, never a drawn line |
 | `Image` | `WidgetKind.Image` | done | done | done | done | Decoding is on the UI thread everywhere. GTK decodes SVG too (gdk-pixbuf, `librsvg2-common`), so the GTK apps show `docs/assets/thicket-logo.svg`; so does the macOS gallery where `NSImage` decodes SVG (macOS 14+, measured on 27; the host asks `AppleApp.decodesImage` and falls back to the PNG, #85). Android and iOS are given the PNG made from it (`bin/logo-assets.sh`). All three `ContentFit` modes measured on both Apple toolkits — `docs/screenshots/content-fit-appkit.png`. On UIKit the pictures in a Row shrink together, in proportion, and a squeezed Image is no taller than its width allows (#104; before it, the Cover and Fill pictures were laid out 0 points wide) |
 | `ZStack` | `WidgetKind.ZStack` | done | done | done | done | `GtkOverlay` with every child an overlay that `measure`s / `FrameLayout` / a plain view and constraints. Last child on top; each child at its **natural size**, placed by one `Prop.StackAlignment` on the stack. Not called `Stack`: that is what `NSStackView`, `UIStackView` and `GtkStack` already mean, and none of them overlaps anything |
@@ -268,7 +269,7 @@ every remaining entry before it is built, not after.
 
 ## 12.4 Props
 
-All four renderers handle all **43** props, because `Prop` is an `enum` and the match is
+All four renderers handle all **44** props, because `Prop` is an `enum` and the match is
 exhaustive under `-Werror` — a new prop breaks every renderer until it is handled, which is
 the point of doing this in Scala. (This section said 22, and then thirty, after more had
 been added; the enum is the count.)

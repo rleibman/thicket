@@ -235,7 +235,13 @@ object Abi {
       "TextLabel(",
       "an NSTextField / UILabel that keeps its Alignment"
     ),
-    built(3, "Button", "NSButton(title:", "UIButton(type:"),
+    built(
+      3,
+      "Button",
+      "NSButton(title:",
+      "titleButton(",
+      "UIKit: a UIButton whose title wraps, at least 44 pt high"
+    ),
     built(
       4,
       "TextField",
@@ -248,7 +254,7 @@ object Abi {
       "Checkbox",
       "NSButton(checkboxWithTitle:",
       "CheckboxView(",
-      "UIKit has no checkbox: a UISwitch captioned by a UILabel"
+      "UIKit has no checkbox: a control with a box and its words"
     ),
     built(6, "Scroll", "ScrollView(", "ScrollView(", "vertical"),
     built(7, "Divider", "NSBox(", "UIView(", "the shims' default: branch"),
@@ -266,7 +272,7 @@ object Abi {
       18,
       "Picker",
       "NSPopUpButton(",
-      "UIButton(",
+      "titleButton(",
       "UIKit: a menu-backed button, not UIPickerView — that is a wheel, wrong for a short list"
     ),
     built(
@@ -339,6 +345,13 @@ object Abi {
       "PlatformHost(",
       "PlatformHost(",
       "holds one view made outside the shim (sui_platform_set_view), pinned to its edges"
+    ),
+    built(
+      29,
+      "TextArea",
+      "TextAreaView(",
+      "TextAreaView(",
+      "an NSTextView in its scroll view / a UITextView; the text field's functions drive it"
     )
   )
 
@@ -591,6 +604,8 @@ object Abi {
     * value to the precision every renderer uses, rather than a Swift copy of the rule.
     */
   val stepper: List[Fn] = List(
+    setter("sui_set_lines", "count" -> I32)
+      .copy(doc = "How many lines of its own font a TextArea is tall. Longer text scrolls inside it."),
     setter("sui_set_step", "by" -> F64, "digits" -> I32)
       .copy(doc = "How far one press moves a Stepper, and the decimals its label shows. Before sui_set_value."),
     Fn(
@@ -727,6 +742,25 @@ object Abi {
       Void,
       List(p("h", Handle)),
       doc = "Return, in the text field that has the focus, by the way the key itself takes. For the self-tests."
+    ),
+    Fn(
+      "sui_type_text",
+      Void,
+      List(p("h", Handle), p("text", Str)),
+      doc = "Types `text` at the caret of a TextArea, as the keyboard does. For the self-tests."
+    ),
+    Fn(
+      "sui_area_overflow",
+      F64,
+      List(p("h", Handle)),
+      doc = "How much taller a TextArea's text is than the room it is shown in; 0 or less when it all fits.\n" +
+        "   -1e9 when `h` is not a TextArea."
+    ),
+    Fn(
+      "sui_area_hint",
+      Str,
+      List(p("h", Handle)),
+      doc = "The placeholder a TextArea is showing now; null while it holds text, or when it has none."
     ),
     Fn("sui_is_enabled", I32, List(p("h", Handle)), doc = "Whether a control can be used, from the view."),
     Fn("sui_is_secure", I32, List(p("h", Handle)), doc = "1 when the field masks what is typed into it."),
@@ -883,6 +917,31 @@ object Abi {
       Void,
       List(p("h", Handle), p("outTop", OutF64), p("outLeft", OutF64), p("outBottom", OutF64), p("outRight", OutF64)),
       doc = "A view's `safeAreaInsets`, as the platform reports them now."
+    ),
+    Fn(
+      "sui_set_keyboard",
+      Void,
+      List(p("height", F64)),
+      doc = "Test only, UIKit: says a keyboard `height` high has come up at the bottom of the screen, as the\n" +
+        "   system says it, or with 0 that it has gone. A simulator with the Mac's keyboard shows none."
+    ),
+    Fn(
+      "sui_keyboard_covers",
+      F64,
+      List(p("h", Handle)),
+      doc = "How much of a view's lower end the keyboard is over. 0 on AppKit."
+    ),
+    Fn(
+      "sui_set_text_size",
+      Void,
+      List(p("largest", I32)),
+      doc = "Test only, UIKit: the app's window at the largest accessibility text size (1), or at the user's own (0)."
+    ),
+    Fn(
+      "sui_title_cut",
+      F64,
+      List(p("h", Handle)),
+      doc = "How much taller a button's title is than the button; 0 or less when all of it shows. 0 on AppKit."
     ),
     Fn(
       "sui_set_extra_safe_area",

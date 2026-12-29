@@ -178,7 +178,7 @@ A component counts as present in the gallery when:
 
 Labels in every `TextRole` and alignment, buttons by role and disabled, `TextField`,
 `SecureField`, three fields that say what they are for (a name, an email address, a code) with
-Return moving the focus from one to the next and a signal that turns them all off, `Checkbox`,
+Return moving the focus from one to the next and a signal that turns them all off, a three-line `TextArea`, `Checkbox`,
 `Toggle`, a `Picker` whose options can be swapped and its
 selection cleared, every curated `Icon` as an `IconButton`, `SegmentedControl`, a
 `DatePicker` on a leap day, `RadioGroup` and two `Stepper`s (one of step 0.25) built as §12.2a

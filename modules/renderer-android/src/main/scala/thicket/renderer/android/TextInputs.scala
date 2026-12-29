@@ -18,7 +18,7 @@ package thicket.renderer.android
 
 import android.content.Context
 import android.text.InputType
-import android.view.{KeyEvent, View, ViewTreeObserver}
+import android.view.{Gravity, KeyEvent, MotionEvent, View, ViewTreeObserver}
 import android.view.inputmethod.{EditorInfo, InputMethodManager}
 import android.widget.{EditText, TextView}
 import thicket.renderer.*
@@ -27,13 +27,13 @@ import thicket.renderer.*
 private[android] object TextInputs {
 
   def apply(
-    e:      EditText,
-    input:  TextInput,
-    secure: Boolean
+    e:     EditText,
+    input: TextInput,
+    kind:  WidgetKind
   ): Unit = {
     // Without TYPE_TEXT_FLAG_MULTI_LINE an EditText is a single line, which is what a TextField is; an EditText made in
     // code, with no input type set, is not.
-    val wanted = inputType(input, secure)
+    val wanted = inputType(input, kind)
     if e.getInputType != wanted then e.setInputType(wanted)
     e.setImeOptions(input.submit match {
       case SubmitLabel.Automatic => EditorInfo.IME_ACTION_UNSPECIFIED
@@ -47,10 +47,11 @@ private[android] object TextInputs {
   }
 
   private[android] def inputType(
-    input:  TextInput,
-    secure: Boolean
+    input: TextInput,
+    kind:  WidgetKind
   ): Int = {
     import InputType.*
+    val secure = kind == WidgetKind.SecureField
     def text(variation: Int): Int = {
       val capitals = input.capitalizes match {
         case Capitalization.Automatic | Capitalization.Off => 0
@@ -61,6 +62,8 @@ private[android] object TextInputs {
       TYPE_CLASS_TEXT | variation | capitals | (if input.correctsText then 0 else TYPE_TEXT_FLAG_NO_SUGGESTIONS)
     }
     input.keyboard match {
+      // Only the text class has several lines.
+      case _ if kind == WidgetKind.TextArea => text(TYPE_TEXT_VARIATION_NORMAL) | TYPE_TEXT_FLAG_MULTI_LINE
       case Keyboard.Number  => TYPE_CLASS_NUMBER | (if secure then TYPE_NUMBER_VARIATION_PASSWORD else 0)
       case _ if secure      => TYPE_CLASS_TEXT | TYPE_TEXT_VARIATION_PASSWORD
       case Keyboard.Decimal => TYPE_CLASS_NUMBER | TYPE_NUMBER_FLAG_DECIMAL
@@ -69,6 +72,31 @@ private[android] object TextInputs {
       case Keyboard.Url     => text(TYPE_TEXT_VARIATION_URI)
       case Keyboard.Text    => text(TYPE_TEXT_VARIATION_NORMAL)
     }
+  }
+
+  /** A TextArea: an EditText whose text starts at the top. A drag inside it scrolls its text while there is text to
+    * scroll to that way, and the screen after that; without this the screen's own ScrollView takes every drag.
+    */
+  def area(context: Context): EditText = {
+    val e = new EditText(context) {
+      private var downY = 0f
+      override def onTouchEvent(event: MotionEvent): Boolean = {
+        event.getActionMasked match {
+          case MotionEvent.ACTION_DOWN =>
+            downY = event.getY
+            hold(canScrollVertically(1) || canScrollVertically(-1))
+          case MotionEvent.ACTION_MOVE if event.getY != downY =>
+            hold(canScrollVertically(if event.getY < downY then 1 else -1))
+          case _ => ()
+        }
+        super.onTouchEvent(event)
+      }
+      private def hold(mine: Boolean): Unit =
+        if getParent != null then getParent.requestDisallowInterceptTouchEvent(mine)
+    }
+    e.setInputType(inputType(TextInput.default, WidgetKind.TextArea))
+    e.setGravity(Gravity.TOP | Gravity.START)
+    e
   }
 
   /** The hints autofill services know. The platform's constants cover the first ones; the rest are the strings

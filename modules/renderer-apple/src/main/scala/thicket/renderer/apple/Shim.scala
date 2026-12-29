@@ -98,6 +98,7 @@ object Shim {
   def sui_set_selected(h: Handle, index: CInt): Unit = extern
   def sui_get_selected(h: Handle): CInt = extern
   def sui_on_select(h: Handle, cb: IntCb, ctx: Long): Unit = extern
+  def sui_set_lines(h: Handle, count: CInt): Unit = extern
   def sui_set_step(h: Handle, by: CDouble, digits: CInt): Unit = extern
   def sui_step(h: Handle, forward: CInt): CInt = extern
   def sui_set_stack_alignment(h: Handle, horizontal: CInt, vertical: CInt): Unit = extern
@@ -119,6 +120,9 @@ object Shim {
   def sui_get_value(h: Handle): CDouble = extern
   def sui_get_text_input(h: Handle): CString = extern
   def sui_perform_return(h: Handle): Unit = extern
+  def sui_type_text(h: Handle, text: CString): Unit = extern
+  def sui_area_overflow(h: Handle): CDouble = extern
+  def sui_area_hint(h: Handle): CString = extern
   def sui_is_enabled(h: Handle): CInt = extern
   def sui_is_secure(h: Handle): CInt = extern
   def sui_has_image(h: Handle): CInt = extern
@@ -148,6 +152,10 @@ object Shim {
   def sui_height_constraint_count(h: Handle): CInt = extern
   def sui_get_insets(h: Handle, outTop: Ptr[CDouble], outLeft: Ptr[CDouble], outBottom: Ptr[CDouble], outRight: Ptr[CDouble]): Unit = extern
   def sui_get_safe_area(h: Handle, outTop: Ptr[CDouble], outLeft: Ptr[CDouble], outBottom: Ptr[CDouble], outRight: Ptr[CDouble]): Unit = extern
+  def sui_set_keyboard(height: CDouble): Unit = extern
+  def sui_keyboard_covers(h: Handle): CDouble = extern
+  def sui_set_text_size(largest: CInt): Unit = extern
+  def sui_title_cut(h: Handle): CDouble = extern
   def sui_set_extra_safe_area(top: CDouble, left: CDouble, bottom: CDouble, right: CDouble): Unit = extern
   def sui_send_mouse(h: Handle, kind: CInt, x: CDouble, y: CDouble): CInt = extern
   def sui_record_opened_urls(on: CInt): Unit = extern
@@ -205,6 +213,7 @@ object ShimKind {
   inline val RadioGroup = 26
   inline val Stepper = 27
   inline val Platform = 28
+  inline val TextArea = 29
 
   /** Codes reserved and not built by the AppKit shim, and by the UIKit one (D9). `AppleRenderer` asks `sui_platform`
     * which it runs on (#79), shows a labelled placeholder for a code in that toolkit's set, and throws under a self-test.

@@ -10,7 +10,7 @@ import UIKit
 //   - UIView's origin is top-left; NSView's is bottom-left unless flipped.
 //   - UIControl has addTarget(_:action:for:) with UIControl.Event; NSControl has a single
 //     target/action pair and no event mask.
-//   - UIKit has no checkbox, so Checkbox is a UISwitch beside a UILabel (`CheckboxView`);
+//   - UIKit has no checkbox, so Checkbox is a control of the shim's own, a box and its words (`CheckboxView`);
 //     AppKit has NSButton(checkboxWithTitle:).
 //   - UILabel and UITextField are separate types; AppKit uses NSTextField for both.
 //   - iOS 27 refuses to launch an app that does not adopt the UIScene lifecycle (S3), so
@@ -85,6 +85,7 @@ private final class Proxy: NSObject, UIGestureRecognizerDelegate {
   }
 
   @objc func focusGained(_ sender: UITextField) {
+    KeyboardRoom.shared.gotFocus(sender)
     if let f = focusChanges[ObjectIdentifier(sender)] { f.cb(f.ctx, 1) }
   }
 
@@ -139,12 +140,11 @@ private final class Proxy: NSObject, UIGestureRecognizerDelegate {
     return taps[id] != nil || links[id] != nil
   }
 
-  /// A tap on a Checkbox's caption flips its switch, as a click on the label of GTK's check
-  /// button or Android's CheckBox does: through the switch's own value-changed event.
-  @objc func captionTapped(_ gesture: UITapGestureRecognizer) {
-    guard let box = gesture.view?.superview as? CheckboxView, box.toggle.isEnabled else { return }
-    box.toggle.setOn(!box.toggle.isOn, animated: true)
-    box.toggle.sendActions(for: .valueChanged)
+  /// A tap anywhere on a Checkbox, its words included.
+  @objc func ticked(_ sender: CheckboxView) {
+    sender.isOn.toggle()
+    guard let t = toggles[ObjectIdentifier(sender)] else { return }
+    t.cb(t.ctx, sender.isOn ? 1 : 0)
   }
 }
 
@@ -168,29 +168,115 @@ private func makeTappable(_ v: UIView) {
   v.isUserInteractionEnabled = true
 }
 
-/// A Checkbox: UIKit has no such control, so it is the platform's boolean control, a
-/// `UISwitch`, beside a `UILabel` carrying the caption — the iOS settings-row idiom, caption
-/// leading and switch trailing. The switch stays the event source; tapping the caption flips
-/// it. Before this a Checkbox was a bare switch and its label went nowhere (#75).
-private final class CheckboxView: UIStackView {
+/// The least a finger is asked to hit, in points: Apple's own minimum.
+private let touchTarget: CGFloat = 44
+
+/// A Checkbox: UIKit has no such control. Not a `UISwitch`, which reads as a setting that takes
+/// effect at once, and which is what a Toggle is: a box to tick in front of its words, as Reminders
+/// draws one. The whole of it is pressed, and VoiceOver reads the words, and "selected" when ticked.
+private final class CheckboxView: UIControl {
   let label = UILabel()
-  let toggle = UISwitch()
+  let mark = UIImageView()
+  var isOn = false { didSet { show() } }
 
   override init(frame: CGRect) {
     super.init(frame: frame)
-    axis = .horizontal
-    alignment = .center
-    spacing = 8
+    mark.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .body, scale: .large)
+    mark.adjustsImageSizeForAccessibilityContentSizeCategory = true
+    mark.setContentHuggingPriority(.required, for: .horizontal)
+    mark.setContentCompressionResistancePriority(.required, for: .horizontal)
     label.numberOfLines = 0
     label.font = .preferredFont(forTextStyle: .body)
+    label.adjustsFontForContentSizeCategory = true
     label.setContentHuggingPriority(.defaultLow, for: .horizontal)
-    label.isUserInteractionEnabled = true
-    label.addGestureRecognizer(UITapGestureRecognizer(target: proxy, action: #selector(Proxy.captionTapped(_:))))
-    addArrangedSubview(label)
-    addArrangedSubview(toggle)
+    let row = UIStackView(arrangedSubviews: [mark, label])
+    row.alignment = .center
+    row.spacing = 10
+    // The control takes the touches, for all of it.
+    row.isUserInteractionEnabled = false
+    row.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(row)
+    // Give way to a size the app sets.
+    let least = [
+      heightAnchor.constraint(greaterThanOrEqualToConstant: touchTarget),
+      widthAnchor.constraint(greaterThanOrEqualToConstant: touchTarget)
+    ]
+    for c in least { c.priority = .defaultHigh }
+    NSLayoutConstraint.activate(
+      least + [
+        row.leadingAnchor.constraint(equalTo: leadingAnchor),
+        row.trailingAnchor.constraint(equalTo: trailingAnchor),
+        row.centerYAnchor.constraint(equalTo: centerYAnchor),
+        row.topAnchor.constraint(greaterThanOrEqualTo: topAnchor),
+        row.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor)
+      ])
+    isAccessibilityElement = true
+    addTarget(proxy, action: #selector(Proxy.ticked(_:)), for: .touchUpInside)
+    show()
   }
 
-  required init(coder: NSCoder) { fatalError("not from a nib") }
+  required init?(coder: NSCoder) { fatalError("not from a nib") }
+
+  private func show() {
+    mark.image = UIImage(systemName: isOn ? "checkmark.square.fill" : "square")
+    mark.tintColor = !isEnabled ? .tertiaryLabel : isOn ? nil : .secondaryLabel
+    label.textColor = isEnabled ? .label : .tertiaryLabel
+    var traits: UIAccessibilityTraits = .button
+    if isOn { traits.insert(.selected) }
+    if !isEnabled { traits.insert(.notEnabled) }
+    accessibilityTraits = traits
+  }
+
+  override var isEnabled: Bool { didSet { show() } }
+  override var isHighlighted: Bool { didSet { alpha = isHighlighted ? 0.5 : 1 } }
+}
+
+/// A Button, and the button a Picker is: the platform's own, with a title that follows the text size
+/// the user chose and takes the lines it needs, and at least `touchTarget` high and wide. A system
+/// button counts one line whatever its title takes (#180).
+private final class TitleButton: UIButton {
+  /// Called after creation: `UIButton(type:)` makes the view without a designated initialiser.
+  func prepare() {
+    titleLabel?.font = .preferredFont(forTextStyle: .body)
+    titleLabel?.adjustsFontForContentSizeCategory = true
+    titleLabel?.numberOfLines = 0
+    titleLabel?.lineBreakMode = .byWordWrapping
+    titleLabel?.textAlignment = .center
+  }
+
+  private var measuredWidth: CGFloat = 0
+
+  private func titleSize(_ width: CGFloat) -> CGSize {
+    titleLabel?.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)) ?? .zero
+  }
+
+  override var intrinsicContentSize: CGSize {
+    let base = super.intrinsicContentSize
+    guard titleLabel?.text?.isEmpty == false else {
+      return CGSize(width: max(touchTarget, base.width), height: max(touchTarget, base.height))
+    }
+    let line = titleSize(.greatestFiniteMagnitude)
+    let wrapped = measuredWidth > 0 ? titleSize(measuredWidth) : line
+    // What UIKit adds around one line of title: a few points.
+    let around = max(0, base.height - line.height)
+    return CGSize(
+      width: max(touchTarget, base.width, line.width.rounded(.up)),
+      height: max(touchTarget, (wrapped.height + min(around, 12)).rounded(.up)))
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    if abs(bounds.width - measuredWidth) > 0.5 {
+      measuredWidth = bounds.width
+      invalidateIntrinsicContentSize()
+    }
+  }
+}
+
+private func titleButton() -> TitleButton {
+  let b = TitleButton(type: .system)
+  b.prepare()
+  return b
 }
 
 /// One row of a RadioGroup's checkmark list (#150): the option's title leading and, on the
@@ -297,10 +383,110 @@ private final class EditField: UITextField {
   }
 }
 
-/// The switch a Checkbox or a Toggle flips.
-private func switchOf(_ v: UIView) -> UISwitch? {
-  (v as? UISwitch) ?? (v as? CheckboxView)?.toggle
+/// A TextArea: a UITextView with the look of a rounded text field and a placeholder, neither of which
+/// UIKit gives it, as tall as `lines` of its font.
+private final class TextAreaView: UITextView, UITextViewDelegate {
+  var wantsFocus = false
+  let hint = UILabel()
+  var lines = 4 { didSet { invalidateIntrinsicContentSize() } }
+
+  init() {
+    super.init(frame: .zero, textContainer: nil)
+    font = .preferredFont(forTextStyle: .body)
+    adjustsFontForContentSizeCategory = true
+    textContainerInset = UIEdgeInsets(top: 7, left: 3, bottom: 7, right: 3)
+    layer.borderWidth = 1
+    layer.cornerRadius = 5
+    layer.borderColor = UIColor.separator.cgColor
+    hint.font = font
+    hint.adjustsFontForContentSizeCategory = true
+    hint.textColor = .placeholderText
+    hint.numberOfLines = 0
+    hint.isAccessibilityElement = false
+    addSubview(hint)
+    delegate = self
+    // A CGColor does not follow light and dark by itself.
+    registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (area: Self, _: UITraitCollection) in
+      area.layer.borderColor = UIColor.separator.resolvedColor(with: area.traitCollection).cgColor
+    }
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(textSizeChanged), name: UIContentSizeCategory.didChangeNotification, object: nil)
+  }
+
+  required init?(coder: NSCoder) { fatalError("not from a nib") }
+
+  @objc private func textSizeChanged() { invalidateIntrinsicContentSize() }
+
+  override var intrinsicContentSize: CGSize {
+    // Measured, not `lineHeight` times `lines`: the text view adds the font's leading to each line.
+    let sample = Array(repeating: "X", count: max(1, lines)).joined(separator: "\n") as NSString
+    let text = sample.boundingRect(
+      with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude),
+      options: [.usesLineFragmentOrigin, .usesFontLeading],
+      attributes: [.font: font ?? .preferredFont(forTextStyle: .body)], context: nil)
+    let height = text.height + textContainerInset.top + textContainerInset.bottom
+    return CGSize(width: UIView.noIntrinsicMetric, height: height.rounded(.up))
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    let x = textContainerInset.left + textContainer.lineFragmentPadding
+    let width = max(0, bounds.width - 2 * x)
+    let height = hint.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+    hint.frame = CGRect(x: x, y: textContainerInset.top, width: width, height: height)
+  }
+
+  func showHint() { hint.isHidden = !text.isEmpty }
+
+  var enabled = true {
+    didSet {
+      isEditable = enabled
+      isSelectable = enabled
+      if !enabled { resignFirstResponder() }
+      textColor = enabled ? .label : .tertiaryLabel
+    }
+  }
+
+  func textViewDidChange(_ textView: UITextView) {
+    showHint()
+    let id = ObjectIdentifier(self)
+    guard !suppressed.contains(id), let e = edits[id] else { return }
+    text.withCString { e.cb(e.ctx, $0) }
+  }
+
+  func textViewDidBeginEditing(_ textView: UITextView) {
+    KeyboardRoom.shared.gotFocus(self)
+    if let f = focusChanges[ObjectIdentifier(self)] { f.cb(f.ctx, 1) }
+  }
+
+  func textViewDidEndEditing(_ textView: UITextView) {
+    if let f = focusChanges[ObjectIdentifier(self)] { f.cb(f.ctx, 0) }
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    KeyboardRoom.shared.watch(self)
+    guard window != nil, wantsFocus else { return }
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.wantsFocus, self.window != nil else { return }
+      self.wantsFocus = false
+      self.becomeFirstResponder()
+    }
+  }
 }
+
+/// What a text field and a text area both let the keyboard be told.
+private protocol KeyboardInput: UIView {
+  var keyboardType: UIKeyboardType { get set }
+  var autocapitalizationType: UITextAutocapitalizationType { get set }
+  var autocorrectionType: UITextAutocorrectionType { get set }
+  var spellCheckingType: UITextSpellCheckingType { get set }
+  var returnKeyType: UIReturnKeyType { get set }
+  var textContentType: UITextContentType! { get set }
+}
+
+extension UITextField: KeyboardInput {}
+extension UITextView: KeyboardInput {}
 
 /// `Alignment` as UIKit draws it. Start is `.natural`, which UIKit resolves against the view's
 /// effective layout direction whenever it draws. End has no such value, so a `TextLabel`
@@ -576,7 +762,13 @@ private final class ScrollView: UIScrollView {
     let atStart = abs(contentOffset.x + old.left) < 0.5 && abs(contentOffset.y + old.top) < 0.5
     contentInset = e
     retie()
-    if atStart { contentOffset = CGPoint(x: -e.left, y: -e.top) }
+    if atStart {
+      contentOffset = CGPoint(x: -e.left, y: -e.top)
+    } else if e.bottom < old.bottom {
+      // The keyboard went away: UIKit leaves a scroller past its new end until it is touched.
+      contentOffset.y = min(contentOffset.y, max(-e.top, contentSize.height + e.bottom - bounds.height))
+    }
+    verticalScrollIndicatorInsets.bottom = KeyboardRoom.shared.room(self)
   }
 
   func retie() {
@@ -586,12 +778,119 @@ private final class ScrollView: UIScrollView {
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
+    // A drag down onto the keyboard takes it away with the finger, as in Messages.
+    if !isHorizontalScroller(self) { keyboardDismissMode = .interactive }
     refreshInsets(self)
+    KeyboardRoom.shared.watch(self)
   }
 
   override func safeAreaInsetsDidChange() {
     super.safeAreaInsetsDidChange()
     refreshInsets(self)
+  }
+}
+
+// MARK: - room for the keyboard
+
+/// Keeps what is being typed into in sight. Android makes the window smaller when the keyboard comes
+/// up; iOS lays the keyboard over it, and a field low on a form is typed into unseen. So everything
+/// that scrolls gets the covered part of itself as room at its end, and the field with the focus is
+/// scrolled into what is left.
+private final class KeyboardRoom {
+  static let shared = KeyboardRoom()
+
+  /// Where the keyboard will be, in the screen's coordinates; null when there is none.
+  private var keyboard = CGRect.null
+  private let scrollers = NSHashTable<UIScrollView>.weakObjects()
+  private weak var focused: UIView?
+
+  private init() {
+    let center = NotificationCenter.default
+    center.addObserver(
+      self, selector: #selector(moved(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+    center.addObserver(
+      self, selector: #selector(hidden(_:)), name: UIResponder.keyboardWillHideNotification, object: nil)
+  }
+
+  @objc private func moved(_ note: Notification) {
+    guard let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+    set(end)
+  }
+
+  @objc private func hidden(_ note: Notification) { set(.null) }
+
+  private func set(_ frame: CGRect) {
+    keyboard = frame
+    for s in scrollers.allObjects { makeRoom(s) }
+    reveal()
+  }
+
+  func watch(_ s: UIScrollView) {
+    guard s.window != nil else { return }
+    scrollers.add(s)
+    makeRoom(s)
+  }
+
+  func gotFocus(_ v: UIView) {
+    focused = v
+    // The turn after: moving from one field to the next brings no keyboard notification.
+    DispatchQueue.main.async { [weak self] in self?.reveal() }
+  }
+
+  /// How much of `v`'s lower end the keyboard covers.
+  func covered(_ v: UIView) -> CGFloat {
+    guard !keyboard.isNull, let w = v.window, let up = v.superview else { return 0 }
+    let k = w.convert(keyboard, from: w.screen.coordinateSpace)
+    // A keyboard that does not reach the bottom floats, on an iPad, and is moved by hand.
+    guard k.maxY >= w.bounds.maxY - 1 else { return 0 }
+    let f = w.convert(v.frame, from: up)
+    return min(max(0, f.maxY - k.minY), f.height)
+  }
+
+  /// The outermost scroller around `v` that goes up and down: the one that has the room, so the one to move.
+  private func enclosing(_ v: UIView) -> UIScrollView? {
+    var found: UIScrollView?
+    var at = v.superview
+    while let u = at {
+      if let s = u as? UIScrollView, scrollers.contains(s), !isHorizontalScroller(s) { found = s }
+      at = u.superview
+    }
+    return found
+  }
+
+  private func makeRoom(_ s: UIScrollView) {
+    if s is ScrollView {
+      refreshInsets(s)
+    } else if enclosing(s) == nil {
+      // A list, or a text area with no scroller around it.
+      let room = covered(s)
+      s.contentInset.bottom = room
+      s.verticalScrollIndicatorInsets.bottom = room
+    }
+  }
+
+  /// The room a ScrollView needs: only the outermost of several, which moves the ones inside it.
+  func room(_ s: ScrollView) -> CGFloat {
+    isHorizontalScroller(s) || enclosing(s) != nil ? 0 : covered(s)
+  }
+
+  private func reveal() {
+    guard !keyboard.isNull, let field = focused, field.isFirstResponder, field.window != nil else { return }
+    if let area = field as? UITextView, let caret = area.selectedTextRange?.end {
+      area.layoutIfNeeded()
+      if area.contentInset.bottom > 0 { area.scrollRectToVisible(area.caretRect(for: caret), animated: false) }
+    }
+    guard let s = enclosing(field), covered(s) > 0 else { return }
+    s.layoutIfNeeded()
+    // And some of what comes under it: usually the next field, or the button that sends the form.
+    var want = field.convert(field.bounds, to: s)
+    let space = s.bounds.height - s.adjustedContentInset.top - s.adjustedContentInset.bottom
+    want.size.height += min(64, max(0, space - want.height))
+    if want.height > space, let area = field as? UITextView, let caret = area.selectedTextRange?.end {
+      want = area.convert(area.caretRect(for: caret), to: s)
+    }
+    want.size.height = min(want.height, max(0, s.contentSize.height - want.minY))
+    s.scrollRectToVisible(want, animated: false)
   }
 }
 
@@ -626,10 +925,13 @@ private func safeInsets(_ v: UIView, _ edges: Int32) -> UIEdgeInsets {
 /// view enters a window, and when UIKit says its safe area changed.
 private func refreshInsets(_ v: UIView) {
   let id = ObjectIdentifier(v)
-  guard var st = insetStates[id] else { return }
+  let scroller = v as? ScrollView
+  let room = scroller.map(KeyboardRoom.shared.room) ?? 0
+  // A scroller with neither padding nor safe area still needs room for the keyboard, and to lose it again.
+  guard var st = insetStates[id] ?? (scroller != nil ? InsetState() : nil) else { return }
   let s = safeInsets(v, st.edges)
   let p = st.padding
-  let e = UIEdgeInsets(top: p + s.top, left: p + s.left, bottom: p + s.bottom, right: p + s.right)
+  let e = UIEdgeInsets(top: p + s.top, left: p + s.left, bottom: p + max(s.bottom, room), right: p + s.right)
   if st.applied == e { return }
   st.applied = e
   insetStates[id] = st
@@ -1333,7 +1635,7 @@ public func sui_create(_ kind: Int32) -> UnsafeMutableRawPointer {
     return retained(l)
 
   case 3:
-    let b = UIButton(type: .system)
+    let b = titleButton()
     b.addTarget(proxy, action: #selector(Proxy.tapped(_:)), for: .touchUpInside)
     return retained(b)
 
@@ -1341,10 +1643,7 @@ public func sui_create(_ kind: Int32) -> UnsafeMutableRawPointer {
     return retained(EditField())
 
   case 5:
-    // UIKit has no checkbox; the platform's boolean control is a switch, captioned.
-    let c = CheckboxView()
-    c.toggle.addTarget(proxy, action: #selector(Proxy.switched(_:)), for: .valueChanged)
-    return retained(c)
+    return retained(CheckboxView())
 
   case 6:
     let s = ScrollView()
@@ -1413,7 +1712,7 @@ public func sui_create(_ kind: Int32) -> UnsafeMutableRawPointer {
     // NSInternalInconsistencyException ("Menu does not have a valid element for default
     // selection") when it is on and the menu is empty, and the options arrive afterwards,
     // clear-then-add. `rebuildPickerMenu` turns it on once there is something to select.
-    let b = UIButton(type: .system)
+    let b = titleButton()
     b.showsMenuAsPrimaryAction = true
     return retained(b)
 
@@ -1484,6 +1783,9 @@ public func sui_create(_ kind: Int32) -> UnsafeMutableRawPointer {
     f.isSecureTextEntry = true
     return retained(f)
 
+  case 29:
+    return retained(TextAreaView())
+
   default:
     // No UIKit separator type: a hairline view at the platform's own separator colour.
     let v = UIView()
@@ -1499,10 +1801,6 @@ public func sui_create(_ kind: Int32) -> UnsafeMutableRawPointer {
 public func sui_destroy(_ h: UnsafeMutableRawPointer) {
   let v = view(h)
   let id = ObjectIdentifier(v)
-  if let box = v as? CheckboxView {
-    toggles.removeValue(forKey: ObjectIdentifier(box.toggle))
-    suppressed.remove(ObjectIdentifier(box.toggle))
-  }
   taps.removeValue(forKey: id)
   dateChanges.removeValue(forKey: id)
   links.removeValue(forKey: id)
@@ -1548,10 +1846,15 @@ public func sui_set_text(_ h: UnsafeMutableRawPointer, _ text: UnsafePointer<CCh
   case let sheet as SheetView:
     sheet.title = s
     sheet.host?.topViewController?.title = s
+  case let a as TextAreaView:
+    // As for a field: writing back what was typed would move the caret.
+    if a.text != s {
+      a.text = s
+      a.showHint()
+    }
   case let c as CheckboxView:
     c.label.text = s
-    // VoiceOver reads the switch as "<caption>, switch button, on", as it would a labelled one.
-    c.toggle.accessibilityLabel = s
+    c.accessibilityLabel = s
   case let page as TabPage:
     page.title = s
   case let host as PlatformHost:
@@ -1569,6 +1872,7 @@ public func sui_set_text(_ h: UnsafeMutableRawPointer, _ text: UnsafePointer<CCh
     }
   case let b as UIButton:
     b.setTitle(s, for: .normal)
+    b.invalidateIntrinsicContentSize()
   default:
     break
   }
@@ -1576,6 +1880,11 @@ public func sui_set_text(_ h: UnsafeMutableRawPointer, _ text: UnsafePointer<CCh
 
 @_cdecl("sui_set_placeholder")
 public func sui_set_placeholder(_ h: UnsafeMutableRawPointer, _ text: UnsafePointer<CChar>) {
+  if let a = view(h) as? TextAreaView {
+    a.hint.text = String(cString: text)
+    a.accessibilityHint = a.hint.text
+    a.setNeedsLayout()
+  }
   (view(h) as? UITextField)?.placeholder = String(cString: text)
 }
 
@@ -1584,7 +1893,7 @@ public func sui_set_text_input(
   _ h: UnsafeMutableRawPointer, _ keyboard: Int32, _ capitalizes: Int32, _ corrects: Int32, _ content: Int32,
   _ submit: Int32
 ) {
-  guard let f = view(h) as? UITextField else { return }
+  guard let f = view(h) as? KeyboardInput else { return }
   let keyboards: [UIKeyboardType] = [.default, .numberPad, .decimalPad, .phonePad, .emailAddress, .URL]
   let capitals: [UITextAutocapitalizationType] = [.sentences, .none, .words, .sentences, .allCharacters]
   let contents: [UITextContentType?] = [
@@ -1597,14 +1906,21 @@ public func sui_set_text_input(
   f.autocorrectionType = corrects != 0 ? .default : .no
   f.spellCheckingType = corrects != 0 ? .default : .no
   f.textContentType = contents[Int(content)]
-  f.returnKeyType = submits[Int(submit)]
+  // In a text area the key makes a new line, and has to say so.
+  f.returnKeyType = f is UITextView ? .default : submits[Int(submit)]
   if f.isFirstResponder { f.reloadInputViews() }
 }
 
 @_cdecl("sui_set_focused")
 public func sui_set_focused(_ h: UnsafeMutableRawPointer, _ on: Int32) {
-  guard let f = view(h) as? EditField else { return }
-  f.wantsFocus = on != 0 && f.window == nil
+  let f = view(h)
+  if let field = f as? EditField {
+    field.wantsFocus = on != 0 && f.window == nil
+  } else if let area = f as? TextAreaView {
+    area.wantsFocus = on != 0 && f.window == nil
+  } else {
+    return
+  }
   if on == 0 {
     if f.isFirstResponder { f.resignFirstResponder() }
   } else if f.window != nil {
@@ -1619,7 +1935,8 @@ public func sui_is_focused(_ h: UnsafeMutableRawPointer) -> Int32 {
 
 @_cdecl("sui_set_checked")
 public func sui_set_checked(_ h: UnsafeMutableRawPointer, _ on: Int32) {
-  guard let sw = switchOf(view(h)) else { return }
+  if let c = view(h) as? CheckboxView { c.isOn = on != 0 }
+  guard let sw = view(h) as? UISwitch else { return }
   let want = on != 0
   if sw.isOn != want {
     let id = ObjectIdentifier(sw)
@@ -1633,19 +1950,19 @@ public func sui_set_checked(_ h: UnsafeMutableRawPointer, _ on: Int32) {
 public func sui_get_checked(_ h: UnsafeMutableRawPointer) -> Int32 {
   // A RadioGroup's row is "checked" when it draws its checkmark (#150).
   if let r = view(h) as? RadioRow { return r.check.isHidden ? 0 : 1 }
-  return (switchOf(view(h))?.isOn ?? false) ? 1 : 0
+  if let c = view(h) as? CheckboxView { return c.isOn ? 1 : 0 }
+  return ((view(h) as? UISwitch)?.isOn ?? false) ? 1 : 0
 }
 
 @_cdecl("sui_set_enabled")
 public func sui_set_enabled(_ h: UnsafeMutableRawPointer, _ on: Int32) {
-  if let c = view(h) as? CheckboxView {
-    c.toggle.isEnabled = on != 0
-    c.label.isEnabled = on != 0
-  } else if let v = view(h) as? StepperView {
+  if let v = view(h) as? StepperView {
     v.stepper.isEnabled = on != 0
     v.label.isEnabled = on != 0
   } else if let g = view(h) as? RadioListView {
     g.enabled = on != 0
+  } else if let a = view(h) as? TextAreaView {
+    a.enabled = on != 0
   } else {
     (view(h) as? UIControl)?.isEnabled = on != 0
   }
@@ -1895,7 +2212,7 @@ public func sui_on_focus_change(_ h: UnsafeMutableRawPointer, _ cb: @escaping su
 public func sui_on_checked_change(_ h: UnsafeMutableRawPointer, _ cb: @escaping sui_bool_cb, _ ctx: Int64) {
   // Keyed by the switch, which is what sends the event, even when the handle is a Checkbox.
   let v = view(h)
-  toggles[ObjectIdentifier(switchOf(v) ?? v)] = Toggle(cb: cb, ctx: ctx)
+  toggles[ObjectIdentifier(v)] = Toggle(cb: cb, ctx: ctx)
 }
 
 @_cdecl("sui_on_value_change")
@@ -1904,6 +2221,11 @@ public func sui_on_value_change(_ h: UnsafeMutableRawPointer, _ cb: @escaping su
 }
 
 // MARK: - stepper (#150)
+
+@_cdecl("sui_set_lines")
+public func sui_set_lines(_ h: UnsafeMutableRawPointer, _ count: Int32) {
+  (view(h) as? TextAreaView)?.lines = Int(count)
+}
 
 @_cdecl("sui_set_step")
 public func sui_set_step(_ h: UnsafeMutableRawPointer, _ by: Double, _ digits: Int32) {
@@ -2082,6 +2404,44 @@ public func sui_set_safe_area(_ h: UnsafeMutableRawPointer, _ edges: Int32) {
 
 /// Test only: extra safe area on the host view controller, as a toolbar would add, so a
 /// self-test can watch the insets reach a view and change.
+@_cdecl("sui_set_keyboard")
+public func sui_set_keyboard(_ height: Double) {
+  guard let screen = rootView?.window?.screen else { return }
+  let size = screen.bounds.size
+  let center = NotificationCenter.default
+  guard height > 0 else {
+    center.post(name: UIResponder.keyboardWillHideNotification, object: nil)
+    return
+  }
+  let frame = CGRect(x: 0, y: size.height - CGFloat(height), width: size.width, height: CGFloat(height))
+  center.post(
+    name: UIResponder.keyboardWillChangeFrameNotification, object: nil,
+    userInfo: [UIResponder.keyboardFrameEndUserInfoKey: frame])
+}
+
+@_cdecl("sui_keyboard_covers")
+public func sui_keyboard_covers(_ h: UnsafeMutableRawPointer) -> Double {
+  Double(KeyboardRoom.shared.covered(view(h)))
+}
+
+@_cdecl("sui_set_text_size")
+public func sui_set_text_size(_ largest: Int32) {
+  guard let w = rootView?.window else { return }
+  if largest != 0 {
+    w.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+  } else {
+    w.traitOverrides.remove(UITraitPreferredContentSizeCategory.self)
+  }
+  w.layoutIfNeeded()
+}
+
+@_cdecl("sui_title_cut")
+public func sui_title_cut(_ h: UnsafeMutableRawPointer) -> Double {
+  guard let b = view(h) as? UIButton, let l = b.titleLabel else { return 0 }
+  b.layoutIfNeeded()
+  return Double(l.sizeThatFits(CGSize(width: b.bounds.width, height: .greatestFiniteMagnitude)).height - b.bounds.height)
+}
+
 @_cdecl("sui_set_extra_safe_area")
 public func sui_set_extra_safe_area(_ top: Double, _ left: Double, _ bottom: Double, _ right: Double) {
   hostController()?.additionalSafeAreaInsets = UIEdgeInsets(
@@ -2296,6 +2656,15 @@ private final class TableSource: NSObject, UITableViewDataSource, UITableViewDel
   }
 }
 
+/// A LazyColumn's table, which makes room for the keyboard as a Scroll does.
+private final class ListTable: UITableView {
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    keyboardDismissMode = .interactive
+    KeyboardRoom.shared.watch(self)
+  }
+}
+
 /// A table cell that says when the table has freed it. `UITableView` frees cells on its own
 /// schedule — its reuse queue is purged on a memory warning, for one — and the row view the
 /// cell hosted is then shown by nothing, but still held by Scala until it is discarded.
@@ -2320,7 +2689,7 @@ private var tableSources: [ObjectIdentifier: TableSource] = [:]
 
 @_cdecl("sui_create_table")
 public func sui_create_table(_ cb: @escaping sui_row_cb, _ ctx: Int64) -> UnsafeMutableRawPointer {
-  let table = UITableView(frame: .zero, style: .plain)
+  let table = ListTable(frame: .zero, style: .plain)
   table.rowHeight = UITableView.automaticDimension
   table.estimatedRowHeight = 44
   let source = TableSource(cb: cb, ctx: ctx)
@@ -2478,6 +2847,7 @@ public func sui_get_text(_ h: UnsafeMutableRawPointer) -> UnsafePointer<CChar>? 
   case let c as CheckboxView: s = c.label.text
   case let l as UILabel: s = l.text
   case let f as UITextField: s = f.text
+  case let a as TextAreaView: s = a.text
   case let b as UIButton: s = b.title(for: .normal)
   default: s = nil
   }
@@ -2487,7 +2857,7 @@ public func sui_get_text(_ h: UnsafeMutableRawPointer) -> UnsafePointer<CChar>? 
 @_cdecl("sui_is_text_bearing")
 public func sui_is_text_bearing(_ h: UnsafeMutableRawPointer) -> Int32 {
   let v = view(h)
-  return (v is UILabel || v is UITextField || v is UIButton || v is CheckboxView) ? 1 : 0
+  return (v is UILabel || v is UITextField || v is UIButton || v is CheckboxView || v is TextAreaView) ? 1 : 0
 }
 
 @_cdecl("sui_class_name")
@@ -2512,7 +2882,7 @@ public func sui_get_value(_ h: UnsafeMutableRawPointer) -> Double {
 
 @_cdecl("sui_get_text_input")
 public func sui_get_text_input(_ h: UnsafeMutableRawPointer) -> UnsafePointer<CChar>? {
-  guard let f = view(h) as? UITextField else { return nil }
+  guard let f = view(h) as? KeyboardInput else { return nil }
   let numbers = [
     f.keyboardType.rawValue, f.autocapitalizationType.rawValue, f.autocorrectionType.rawValue, f.returnKeyType.rawValue
   ]
@@ -2526,9 +2896,28 @@ public func sui_perform_return(_ h: UnsafeMutableRawPointer) {
   (view(h) as? UITextField)?.insertText("\n")
 }
 
+@_cdecl("sui_type_text")
+public func sui_type_text(_ h: UnsafeMutableRawPointer, _ text: UnsafePointer<CChar>) {
+  (view(h) as? TextAreaView)?.insertText(String(cString: text))
+}
+
+@_cdecl("sui_area_overflow")
+public func sui_area_overflow(_ h: UnsafeMutableRawPointer) -> Double {
+  guard let a = view(h) as? TextAreaView else { return -1e9 }
+  let fits = CGSize(width: a.bounds.width, height: .greatestFiniteMagnitude)
+  return Double(a.sizeThatFits(fits).height - a.bounds.height)
+}
+
+@_cdecl("sui_area_hint")
+public func sui_area_hint(_ h: UnsafeMutableRawPointer) -> UnsafePointer<CChar>? {
+  guard let a = view(h) as? TextAreaView, !a.hint.isHidden, let s = a.hint.text, !s.isEmpty else { return nil }
+  return scratch(s)
+}
+
 @_cdecl("sui_is_enabled")
 public func sui_is_enabled(_ h: UnsafeMutableRawPointer) -> Int32 {
-  ((view(h) as? UIControl)?.isEnabled ?? false) ? 1 : 0
+  if let a = view(h) as? TextAreaView { return a.enabled ? 1 : 0 }
+  return ((view(h) as? UIControl)?.isEnabled ?? false) ? 1 : 0
 }
 
 @_cdecl("sui_is_secure")
@@ -2721,10 +3110,8 @@ public func sui_alert_action_label(_ h: UnsafeMutableRawPointer, _ index: Int32)
 @_cdecl("sui_perform_click")
 public func sui_perform_click(_ h: UnsafeMutableRawPointer) -> Int32 {
   if let box = view(h) as? CheckboxView {
-    // What the switch sends when a finger flips it.
-    guard box.toggle.isEnabled else { return 0 }
-    box.toggle.setOn(!box.toggle.isOn, animated: false)
-    box.toggle.sendActions(for: .valueChanged)
+    guard box.isEnabled else { return 0 }
+    box.sendActions(for: .touchUpInside)
     return 1
   }
   guard let b = view(h) as? UIButton else { return 0 }
