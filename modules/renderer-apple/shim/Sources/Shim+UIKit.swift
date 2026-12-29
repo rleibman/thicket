@@ -1805,6 +1805,7 @@ public func sui_destroy(_ h: UnsafeMutableRawPointer) {
   insetStates.removeValue(forKey: id)
   edits.removeValue(forKey: id)
   submits.removeValue(forKey: id)
+  pictureTurns.removeValue(forKey: id)
   focusChanges.removeValue(forKey: id)
   toggles.removeValue(forKey: id)
   valueChanges.removeValue(forKey: id)
@@ -2097,22 +2098,29 @@ public func sui_set_fill(_ h: UnsafeMutableRawPointer, _ has: Int32, _ r: Int32,
   view(h).backgroundColor = c
 }
 
+/// A UIImage decodes when it is first drawn, on the main thread; this makes it do so here.
+private func decoded(_ image: UIImage?) -> UIImage? { image?.preparingForDisplay() ?? image }
+
 @_cdecl("sui_set_image_file")
 public func sui_set_image_file(_ h: UnsafeMutableRawPointer, _ path: UnsafePointer<CChar>) {
-  (view(h) as? UIImageView)?.image = UIImage(contentsOfFile: resolveImagePath(String(cString: path)))
+  guard let v = view(h) as? UIImageView else { return }
+  let file = resolveImagePath(String(cString: path))
+  let length = fileLength(file)
+  decodePicture(for: v, length: length, { decoded(UIImage(contentsOfFile: file)) }) { [weak v] in v?.image = $0 }
 }
 
 @_cdecl("sui_set_image_bytes")
 public func sui_set_image_bytes(_ h: UnsafeMutableRawPointer, _ data: UnsafePointer<UInt8>, _ length: Int32) {
-  // Decoding happens here, on the main thread. For anything large an app should decode off
-  // the UI thread and hand over a file instead.
+  guard let v = view(h) as? UIImageView else { return }
   let d = Data(bytes: data, count: Int(length))
-  (view(h) as? UIImageView)?.image = UIImage(data: d)
+  decodePicture(for: v, length: d.count, { decoded(UIImage(data: d)) }) { [weak v] in v?.image = $0 }
 }
 
 @_cdecl("sui_clear_image")
 public func sui_clear_image(_ h: UnsafeMutableRawPointer) {
-  (view(h) as? UIImageView)?.image = nil
+  guard let v = view(h) as? UIImageView else { return }
+  // A picture still being decoded must not come up afterwards.
+  decodePicture(for: v, length: 0, { nil as UIImage? }) { v.image = $0 }
 }
 
 @_cdecl("sui_set_content_fit")

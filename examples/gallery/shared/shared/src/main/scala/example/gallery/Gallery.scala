@@ -69,6 +69,7 @@ object Gallery {
     val code:     Var[String] = Var("")
     val sent:     Var[Int] = Var(0)
     val note:     Var[String] = Var("")
+    val large:    Var[Option[Array[Byte]]] = Var(None)
     val inputsOn: Var[Boolean] = Var(true)
 
     /** A field got the focus or lost it. One that lost it clears [[focus]] only if it is still the one named. */
@@ -134,6 +135,35 @@ object Gallery {
 
   /** On the object so the self-tests can name it. */
   val inputSection: String = "Text input — what a field is for, Return, and the focus"
+
+  /** The large picture's size. */
+  val largePicture: (Int, Int) = (2000, 1500)
+
+  /** A picture that takes a while to decode, made here rather than shipped: a 24-bit BMP, the simplest format every
+    * platform reads, 9 MB of it.
+    */
+  def largeBmp(): Array[Byte] = {
+    val (w, h) = largePicture
+    val stride = (w * 3 + 3) / 4 * 4
+    val out = java.nio.ByteBuffer.allocate(54 + stride * h).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+    out.put('B'.toByte).put('M'.toByte).putInt(out.capacity).putInt(0).putInt(54)
+    out.putInt(40).putInt(w).putInt(h).putShort(1).putShort(24).putInt(0).putInt(stride * h)
+    out.putInt(2835).putInt(2835).putInt(0).putInt(0)
+    val data = out.array
+    var y = 0
+    while y < h do {
+      var x = 0
+      while x < w do {
+        val at = 54 + y * stride + x * 3
+        data(at) = (x * 255 / w).toByte
+        data(at + 1) = (y * 255 / h).toByte
+        data(at + 2) = ((x ^ y) & 0xff).toByte
+        x += 1
+      }
+      y += 1
+    }
+    data
+  }
 
   /** One line on a desktop; more on a phone when the user has chosen large text. */
   val longTitle: String = "A button whose title is long enough to need a second line"
@@ -481,7 +511,14 @@ object Gallery {
               // The third fit, and the other source: bytes the app already holds, decoded by the
               // platform (review 2026-10-20, P2-23).
               Image(ImageSource.FromBytes(logo), fit = ContentFit.Fill)
-            )
+            ),
+            // 9 MB, decoded on another thread: the button lets go at once and the picture comes when it is ready.
+            Button("Large picture")(model.large.set(Some(Gallery.largeBmp()))),
+            Button("No large picture")(model.large.set(None)),
+            Switch(model.large) {
+              case None       => Label("(no large picture)")
+              case Some(data) => Image(ImageSource.FromBytes(data), fit = ContentFit.Contain)
+            }
           ),
           section("Scroll — horizontal, inside a vertical one")(
             // Padded: on every platform the padding insets the content and scrolls with it.

@@ -115,7 +115,9 @@ object GalleryTextInputChecks {
                 controls.forall(AppleInspect.isEnabled),
                 controls.map(AppleInspect.isEnabled).toString
               )
-              area(check, button)(() => if uikit then phone(check, button)(next) else next())
+              area(check, button)(() =>
+                largePicture(check, button)(() => if uikit then phone(check, button)(next) else next())
+              )
             }
           }
         }
@@ -262,6 +264,38 @@ object GalleryTextInputChecks {
           check("the keyboard goes: so does the room", after == room && after < 500, s"$room, then $after")
           next()
         }
+      }
+    }
+  }
+
+  /** A 9 MB picture: not there when the button returns, which is what decoding it elsewhere means, and there soon. */
+  private def largePicture(
+    check:  Check,
+    button: String => Option[Shim.Handle]
+  )(
+    next: () => Unit
+  ): Unit = {
+    def press(label: String) = button(label).foreach(AppleInspect.click)
+    def images =
+      AppleInspect
+        .all(AppleApp.rootHandle).filter(h => AppleApp.renderer.kindOf(h).contains(WidgetKind.Image))
+        .map(h => AppleInspect.hasImage(h).contains(true))
+    val before = images
+    press("Large picture")
+    val early = images
+    eventually(images.count(identity) == before.length + 1) { () =>
+      check(
+        "a large picture is decoded off the UI thread, and shown when it is ready",
+        early.length == before.length + 1 && early.count(identity) == before.length &&
+          images.count(identity) == before.length + 1,
+        s"$before, then $early, then $images"
+      )
+      press("No large picture")
+      press("Large picture")
+      press("No large picture")
+      AppleApp.postToUiAfter(1500) { () =>
+        check("one that is removed while it is decoded is dropped", images == before, images.toString)
+        next()
       }
     }
   }

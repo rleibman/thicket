@@ -1329,22 +1329,34 @@ public func sui_set_fill(_ h: UnsafeMutableRawPointer, _ has: Int32, _ r: Int32,
   v.layer?.backgroundColor = c.cgColor
 }
 
+/// An NSImage decodes when it is first drawn, on the main thread; this makes it do so here.
+private func decoded(_ image: NSImage?) -> NSImage? {
+  if let image, image.representations.contains(where: { $0 is NSBitmapImageRep }) {
+    _ = image.cgImage(forProposedRect: nil, context: nil, hints: nil)?.dataProvider?.data
+  }
+  return image
+}
+
 @_cdecl("sui_set_image_file")
 public func sui_set_image_file(_ h: UnsafeMutableRawPointer, _ path: UnsafePointer<CChar>) {
-  (view(h) as? NSImageView)?.image = NSImage(contentsOfFile: resolveImagePath(String(cString: path)))
+  guard let v = view(h) as? NSImageView else { return }
+  let file = resolveImagePath(String(cString: path))
+  let length = fileLength(file)
+  decodePicture(for: v, length: length, { decoded(NSImage(contentsOfFile: file)) }) { [weak v] in v?.image = $0 }
 }
 
 @_cdecl("sui_set_image_bytes")
 public func sui_set_image_bytes(_ h: UnsafeMutableRawPointer, _ data: UnsafePointer<UInt8>, _ length: Int32) {
-  // Decoding happens here, on the main thread. For anything large an app should decode off
-  // the UI thread and hand over a file instead.
+  guard let v = view(h) as? NSImageView else { return }
   let d = Data(bytes: data, count: Int(length))
-  (view(h) as? NSImageView)?.image = NSImage(data: d)
+  decodePicture(for: v, length: d.count, { decoded(NSImage(data: d)) }) { [weak v] in v?.image = $0 }
 }
 
 @_cdecl("sui_clear_image")
 public func sui_clear_image(_ h: UnsafeMutableRawPointer) {
-  (view(h) as? NSImageView)?.image = nil
+  guard let v = view(h) as? NSImageView else { return }
+  // A picture still being decoded must not come up afterwards.
+  decodePicture(for: v, length: 0, { nil as NSImage? }) { v.image = $0 }
 }
 
 @_cdecl("sui_set_content_fit")
@@ -1372,6 +1384,7 @@ public func sui_destroy(_ h: UnsafeMutableRawPointer) {
   insetStates.removeValue(forKey: id)
   edits.removeValue(forKey: id)
   submits.removeValue(forKey: id)
+  pictureTurns.removeValue(forKey: id)
   focusChanges.removeValue(forKey: id)
   toggles.removeValue(forKey: id)
   valueChanges.removeValue(forKey: id)

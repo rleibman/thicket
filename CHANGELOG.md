@@ -38,6 +38,14 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 - **Changed on iPhone:** a `Button` and a `Picker` are at least 44 points each way, follow the text size
   the user chose, and take the lines a long title needs (#180).
 
+### Images
+
+- **A large picture no longer holds up the screen.** Over 64 KB of encoded data it is decoded on another
+  thread and shown when it is ready; a smaller one is there at once, as before. An array given to
+  `ImageSource.FromBytes` must not be changed afterwards.
+- **On Android, a picture far larger than the screen** is decoded at a half or a quarter of its size, which
+  Android would otherwise refuse to draw.
+
 ### If you wrote your own renderer
 
 `Prop` has five new cases: `Input`, `Lines`, `OnSubmit`, `Focused` and `OnFocusChange`. `WidgetKind` has

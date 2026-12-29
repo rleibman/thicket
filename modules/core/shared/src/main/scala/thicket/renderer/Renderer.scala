@@ -320,7 +320,19 @@ enum WidgetKind {
 enum ImageSource {
 
   case FromFile(path: String)
+
+  /** The encoded picture. Not to be changed afterwards: a large one is read on another thread. */
   case FromBytes(data: Array[Byte])
+
+}
+
+object ImageSource {
+
+  /** The largest encoded picture a renderer decodes at once, on the UI thread: an icon or a logo, which is then there
+    * from the first frame. A larger one is decoded on another thread and shown when it is ready; until then the widget
+    * keeps the picture it had. Only the last picture set is ever shown.
+    */
+  val decodedAtOnce: Int = 64 * 1024
 
 }
 
