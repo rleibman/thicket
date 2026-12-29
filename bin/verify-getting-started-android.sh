@@ -28,7 +28,13 @@ work=$(mktemp -d)
 # directory first can fail with "Directory not empty", and a trap's failure is the script's exit code.
 cleanup() {
   [ ! -d "$work/app" ] || (cd "$work/app" && sbt --error shutdown >/dev/null 2>&1) || true
-  rm -rf "$work"
+  # The server can still be writing after its shutdown has returned (#186): try again for 15 s. A folder left
+  # behind is not a failed check.
+  for _ in $(seq 30); do
+    rm -rf "$work" 2>/dev/null && return
+    sleep 0.5
+  done
+  echo "left behind: $work" >&2
 }
 trap cleanup EXIT
 
