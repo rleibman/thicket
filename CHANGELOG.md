@@ -16,6 +16,9 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 - **Return:** `.onSubmit { … }`. On a phone the keyboard then goes away, unless the focus moved to
   another field.
 - **Focus:** `.focused(signal)(onChange)` moves the keyboard focus and hears where it goes.
+- **Several lines:** `TextArea(note, placeholder = "Notes", lines = 3)(note.set)` is as tall as the lines
+  asked for and scrolls past them. Return makes a new line; `input`, `.focused` and `.enabled` work as on
+  a `TextField`.
 - **Changed on Android:** a `TextField` is one line, as on every other platform. It used to accept
   line breaks.
 
@@ -27,7 +30,8 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 
 ### If you wrote your own renderer
 
-`Prop` has four new cases: `Input`, `OnSubmit`, `Focused` and `OnFocusChange`.
+`Prop` has five new cases: `Input`, `Lines`, `OnSubmit`, `Focused` and `OnFocusChange`. `WidgetKind` has
+one: `TextArea`.
 
 ## 0.6.0 (2026-12-29)
 

@@ -145,6 +145,14 @@ enum WidgetKind {
     */
   case SecureField
 
+  /** Text input of several lines, where Return makes a new one. As tall as [[Prop.Lines]] says; longer text scrolls
+    * inside it.
+    *
+    * A kind of its own because every toolkit but Android has a class of its own for it: `GtkTextView`, `NSTextView`,
+    * `UITextView`. It takes what a [[TextField]] takes, except [[Prop.OnSubmit]].
+    */
+  case TextArea
+
   /** A modal alert: a title, a message, and one or more choices.
     *
     * **Presented while it is mounted**, not inserted into the tree. `Show(confirming)(Alert(...))` is how it opens and
@@ -442,7 +450,10 @@ enum Prop {
     */
   case Input(value: TextInput)
 
-  /** Return was pressed in a text field, or the on-screen keyboard's action key. */
+  /** How many lines of text a `TextArea` is tall, in its own font. */
+  case Lines(count: Int)
+
+  /** Return was pressed in a text field, or the on-screen keyboard's action key. Not for a `TextArea`. */
   case OnSubmit(handler: () => Unit)
 
   /** Whether a text field should have the keyboard's focus. It arrives before the widget is on screen, where no toolkit

@@ -139,6 +139,7 @@ object GallerySelfTest {
       "Button — roles, and one disabled",
       "TextField and SecureField",
       Gallery.inputSection,
+      Gallery.areaSection,
       "Checkbox and Toggle",
       "Picker — a choice from a fixed list",
       "DatePicker — a day, in the platform's own chooser",

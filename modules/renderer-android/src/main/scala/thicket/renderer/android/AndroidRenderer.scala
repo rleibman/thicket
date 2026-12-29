@@ -174,6 +174,8 @@ final class AndroidRenderer(context: Context) extends Renderer {
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD)
         e
 
+      case WidgetKind.TextArea => TextInputs.area(context)
+
       case WidgetKind.Slider => SeekBar(context)
 
       // FrameLayout is exactly the contract: children drawn in order, each at its own size
@@ -337,13 +339,19 @@ final class AndroidRenderer(context: Context) extends Renderer {
 
       case Prop.Input(input) =>
         handle match {
-          case e: EditText => TextInputs.apply(e, input, secure = kinds.get(e).contains(WidgetKind.SecureField))
+          case e: EditText => TextInputs.apply(e, input, kinds.getOrElse(e, WidgetKind.TextField))
+          case _ => ()
+        }
+
+      case Prop.Lines(count) =>
+        handle match {
+          case e: EditText => e.setLines(count)
           case _ => ()
         }
 
       case Prop.OnSubmit(f) =>
         handle match {
-          case e: EditText => TextInputs.onSubmit(e)(appCallback(f()))
+          case e: EditText if !kinds.get(e).contains(WidgetKind.TextArea) => TextInputs.onSubmit(e)(appCallback(f()))
           case _ => ()
         }
 

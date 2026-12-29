@@ -339,6 +339,13 @@ object Abi {
       "PlatformHost(",
       "PlatformHost(",
       "holds one view made outside the shim (sui_platform_set_view), pinned to its edges"
+    ),
+    built(
+      29,
+      "TextArea",
+      "TextAreaView(",
+      "TextAreaView(",
+      "an NSTextView in its scroll view / a UITextView; the text field's functions drive it"
     )
   )
 
@@ -591,6 +598,8 @@ object Abi {
     * value to the precision every renderer uses, rather than a Swift copy of the rule.
     */
   val stepper: List[Fn] = List(
+    setter("sui_set_lines", "count" -> I32)
+      .copy(doc = "How many lines of its own font a TextArea is tall. Longer text scrolls inside it."),
     setter("sui_set_step", "by" -> F64, "digits" -> I32)
       .copy(doc = "How far one press moves a Stepper, and the decimals its label shows. Before sui_set_value."),
     Fn(
@@ -727,6 +736,25 @@ object Abi {
       Void,
       List(p("h", Handle)),
       doc = "Return, in the text field that has the focus, by the way the key itself takes. For the self-tests."
+    ),
+    Fn(
+      "sui_type_text",
+      Void,
+      List(p("h", Handle), p("text", Str)),
+      doc = "Types `text` at the caret of a TextArea, as the keyboard does. For the self-tests."
+    ),
+    Fn(
+      "sui_area_overflow",
+      F64,
+      List(p("h", Handle)),
+      doc = "How much taller a TextArea's text is than the room it is shown in; 0 or less when it all fits.\n" +
+        "   -1e9 when `h` is not a TextArea."
+    ),
+    Fn(
+      "sui_area_hint",
+      Str,
+      List(p("h", Handle)),
+      doc = "The placeholder a TextArea is showing now; null while it holds text, or when it has none."
     ),
     Fn("sui_is_enabled", I32, List(p("h", Handle)), doc = "Whether a control can be used, from the view."),
     Fn("sui_is_secure", I32, List(p("h", Handle)), doc = "1 when the field masks what is typed into it."),
