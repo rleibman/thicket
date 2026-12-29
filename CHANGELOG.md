@@ -43,7 +43,7 @@ not to.
 
 The Apple jars carry an `ios/` slice of every Swift library, and `thicketIosTarget :=
 ThicketIosTarget.Device` builds for a phone (#161, #170). The hello template has been signed,
-installed and launched on an iPhone 13.
+installed and used on an iPhone 13.
 
 ### Threads
 

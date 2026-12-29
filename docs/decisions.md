@@ -75,8 +75,8 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 - 2026-12-28 — **The hello template has run on a real iPhone (#161).**
   - **Measured:** the iOS template, outside the repository, against `publishLocal` jars
     (0.5.0-8-g7e3021b): `ios-app/build-app.sh --device` signed it with a free account's identity and
-    profile, installed it and launched it on an iPhone 13 (iOS 27.3.1). Its process was still running
-    when looked for afterwards. The signed binary is 5 009 376 bytes (4 980 376 unsigned; debug Scala
+    profile, installed it and launched it on an iPhone 13 (iOS 27.3.1). The owner saw "Hello Thicket"
+    and the count go up when tapping the button; the process was still running afterwards. The signed binary is 5 009 376 bytes (4 980 376 unsigned; debug Scala
     Native, unstripped).
   - **Signing needs a Terminal on the Mac:** over ssh `codesign` fails with `errSecInternalComponent`.
   - **Not done:** nothing automated drives an app on the phone. The gallery, and with it the camera
