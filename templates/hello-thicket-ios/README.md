@@ -22,8 +22,8 @@ repository): earlier jars carry no `ios/` slice.
 
 ## Signing for an iPhone
 
-**These steps have not been run on a phone yet**: the device build has only been linked and
-inspected. An iPhone installs only a signed app with a provisioning profile.
+Run on an iPhone 13 (iOS 27.3.1) with a free account, 2026-12-28. An iPhone installs only a
+signed app with a provisioning profile.
 
 1. In Xcode, Settings → Accounts, sign in with an Apple account (a free one gives a "Personal
    Team"). Connect the iPhone, trust the Mac, and turn on Settings → Privacy & Security →
@@ -34,7 +34,8 @@ inspected. An iPhone installs only a signed app with a provisioning profile.
    profile to `~/Library/Developer/Xcode/UserData/Provisioning Profiles/`.
 3. Find the identity's name with `security find-identity -v -p codesigning`, and the phone's
    with `xcrun devicectl list devices`.
-4. Build, sign, install and launch:
+4. Build, sign, install and launch, in Terminal on the Mac itself: over ssh the login keychain is
+   locked and `codesign` fails with `errSecInternalComponent`.
 
    ```bash
    THICKET_SIGN_IDENTITY='Apple Development: you@example.com (XXXXXXXXXX)' \

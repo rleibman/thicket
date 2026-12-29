@@ -72,6 +72,19 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-28 — **The hello template has run on a real iPhone (#161).**
+  - **Measured:** the iOS template, outside the repository, against `publishLocal` jars
+    (0.5.0-8-g7e3021b): `ios-app/build-app.sh --device` signed it with a free account's identity and
+    profile, installed it and launched it on an iPhone 13 (iOS 27.3.1). The owner saw "Hello Thicket"
+    and the count go up when tapping the button; the process was still running afterwards. The signed binary is 5 009 376 bytes (4 980 376 unsigned; debug Scala
+    Native, unstripped).
+  - **Signing needs a Terminal on the Mac:** over ssh `codesign` fails with `errSecInternalComponent`.
+  - **Not done:** nothing automated drives an app on the phone. The gallery, and with it the camera
+    preview, has not run on one.
+- 2026-12-28 — **The Apple checks use their own simulator, `thicket-tests`.** The stock "iPhone 17" was
+  deleted halfway through a run. `bin/verify-apple.sh` creates its own if it is missing. A run
+  cancelled while it waits for the Mac's lock no longer starts later by itself (#178).
+
 - 2026-12-28 — **The signal graph belongs to the thread that calls `Host.install` (#173).**
   - **Before:** `ThreadGuard.owningThread` took the first thread to touch a signal. A worker writing
     before the UI thread did was accepted, and the UI thread's own writes threw from then on; two
