@@ -81,6 +81,8 @@ compiling them. The heap is in `.jvmopts`.
   - **Frozen:** 01–08 — the plan as it was written. Do not edit them.
   - **Append-only:** `docs/decisions.md` (a dated entry at the top of the decision log;
     a table row it supersedes may be struck through with a pointer to the entry), `09`, `10`.
+  - **`CHANGELOG.md`** (owner, 2026-12-29): a change an app developer would notice adds a line
+    under **Unreleased** in the same PR.
   - **Living:** 11–15, `docs/phase-reviews/README.md`, and every README. Keep them true in
     the same change that makes them false — a count, a status, a "not built yet".
 - **Every new component goes in `examples/gallery`, in the same change.** That project is

@@ -7,7 +7,7 @@
 **Native thick-client UIs in Scala 3.** One `Element` tree, real platform widgets —
 `android.view.*` on Android, UIKit/AppKit on iOS and macOS, GTK4 on Linux.
 
-Scala 3.9 · sbt 2.1.2 · Scala Native 0.5.13 · Apache-2.0 · **pre-release, 0.3.0 on Maven Central**
+Scala 3.9 · sbt 2.1.2 · Scala Native 0.5.13 · Apache-2.0 · **pre-release, 0.6.0 on Maven Central**
 
 <p align="center">
   <img src="docs/screenshots/android-todo.png" width="260" alt="The demo app on Android">
@@ -35,9 +35,9 @@ accessibility comes with the control rather than being retrofitted onto a canvas
 | Widgets | **26 of 32** as widgets, all 26 measured on every renderer (`TabView` reached AppKit and UIKit in [#69](https://github.com/rleibman/thicket/issues/69); `RadioGroup` and `Stepper`, built as §12.2a exceptions, in [#150](https://github.com/rleibman/thicket/issues/150): radio `NSButton`s and an iOS checkmark list, `NSStepper` and `UIStepper`). **32 of 32** covered, counting the six the framework provides another way (SafeArea and Link as props, List as `LazyColumn`, NavigationStack as `Nav`, Menu as a context-menu prop, Toolbar as screen actions) → [docs/12](docs/12-component-status.md) |
 | Navigation | Native container on all four: `AdwNavigationView`, a `FrameLayout` + `Slide`, `UINavigationController`, a macOS sidebar. Back gesture and title bar are the platform's own |
 | Theming | By role, scoped to a subtree with `Provide` |
-| Published artefacts | **0.3.0 on Maven Central** (2026-12-01), group `net.leibman`, 70 modules: the framework, every renderer and device service, and the `sbt-thicket` plugin with `ThicketAndroidPlugin`. 0.2.0 (2026-11-09) is the one before it. [docs/14](docs/14-releasing.md) |
-| API stability | **None.** Expect breaking changes without notice |
-| Windows | Not started, and out of the 0.1 scope |
+| Published artefacts | **0.6.0 on Maven Central** (2026-12-29), group `net.leibman`, 32 modules: the framework, every renderer and device service, and the `sbt-thicket` plugin with `ThicketAndroidPlugin`. What changed in each release: [CHANGELOG](CHANGELOG.md). [docs/14](docs/14-releasing.md) |
+| API stability | **None.** Expect breaking changes until 1.0.0, each listed in the [CHANGELOG](CHANGELOG.md) |
+| Windows | Not started. Planned for 1.1.0, not 1.0.0 ([docs/13](docs/13-phases.md) §13.6) |
 
 This is early, and the honest shape of it is: the parts that exist are finished on all four
 platforms rather than sketched on one. Twenty-six widgets on every renderer, with a self-test on each host that reads the tree back out of the real
@@ -49,8 +49,8 @@ from Maven Central alone, on GTK, Android, macOS and the iOS simulator —
 `bin/verify-getting-started.sh`, `bin/verify-getting-started-android.sh` (on the emulator)
 and `bin/verify-getting-started-apple.sh` check exactly that, by building a template outside
 the repo against the released artefacts and running it. On an iPhone, the template
-built from this repository with `thicketIosTarget := Device` has been installed and launched
-(iPhone 13, #161); the released 0.5.0 jars carry simulator-only Swift libraries.
+built from this repository with `thicketIosTarget := Device` has been installed and used
+(iPhone 13, #161). Device builds need 0.6.0 or newer.
 
 ## Getting started
 
@@ -170,7 +170,7 @@ sbt nativeLink && ./target/out/native0.5/scala-3.9.0/hello-thicket/hello-thicket
 ```
 
 It depends on published artefacts rather than on this repo: by default the latest release on
-Maven Central, `0.3.0`. To build it against this checkout instead, publish locally first and
+Maven Central, `0.6.0`. To build it against this checkout instead, publish locally first and
 name that version:
 
 ```bash
@@ -207,7 +207,7 @@ libraryDependencies ++= Seq(
 ```
 
 **On Apple** the plugin also carries the Swift shim: `thicket-renderer-apple`'s jar contains
-`libthicketapple.a` for macOS, the iOS simulator and iPhones (after 0.5.0), and the plugin unpacks it from the
+`libthicketapple.a` for macOS, the iOS simulator and iPhones (since 0.6.0), and the plugin unpacks it from the
 resolved jar, so nothing has to be cloned or built (#41).
 
 - **macOS** — `enablePlugins(ThicketMacPlugin)`. A plain binary, like GTK's:

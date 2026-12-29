@@ -17,7 +17,7 @@ One setting, `thicketIosTarget`, chooses what `sbt nativeLink` builds for:
 adds a module with its own Swift library (`thicket-services-apple`, `-http-apple`, ...) links
 that library's slice too.
 
-Device builds need a Thicket release newer than 0.5.0 (or a `publishLocal` of this
+Device builds need Thicket 0.6.0 or newer (or a `publishLocal` of this
 repository): earlier jars carry no `ios/` slice.
 
 ## Signing for an iPhone

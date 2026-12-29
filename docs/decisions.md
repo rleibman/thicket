@@ -72,6 +72,14 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-29 — **The road to 1.0.0 (owner).** One release, built in three phases (`docs/13` §13.6), with
+  nothing published in between unless an app can't wait. Sanulejo is the app that proves it, in place
+  of the meal-planner. Windows is 1.1.0.
+  - **What 1.0 promises:** the app API (`dsl`, signals, services) stays compatible through 1.x. The
+    renderer contract (`Prop`, `WidgetKind`, `Renderer`) is public but may change in a minor release.
+    Under §14.2's rule every new widget after 1.0 would have been a new major version.
+  - **`CHANGELOG.md` is kept from now on**, in the PR that makes the change, and goes back to 0.3.0.
+
 - 2026-12-28 — **The hello template has run on a real iPhone (#161).**
   - **Measured:** the iOS template, outside the repository, against `publishLocal` jars
     (0.5.0-8-g7e3021b): `ios-app/build-app.sh --device` signed it with a free account's identity and

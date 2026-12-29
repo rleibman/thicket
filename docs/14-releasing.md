@@ -39,6 +39,10 @@ choices:
 - **`Renderer` is a trait an app may implement.** Adding an abstract member to it is the
   same kind of break. `WidgetKind` is the same shape of hazard.
 
+**From 1.0 these two do not count** (owner, 2026-12-29): the promise covers the app API (`dsl`,
+signals, services), and the renderer contract may change in a minor release, said in the changelog.
+A renderer outside this repository may need an update for each minor.
+
 Neither is an accident — that pressure is what stops a widget silently doing nothing on one
 platform — but it does mean "we only added something" is not automatically compatible.
 

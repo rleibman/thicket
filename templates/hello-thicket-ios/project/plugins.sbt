@@ -3,7 +3,7 @@
 //
 // `THICKET_VERSION` is what `bin/verify-getting-started-apple.sh` sets, so this template is
 // checked against the working tree rather than going stale next to it.
-addSbtPlugin("net.leibman" % "sbt-thicket" % sys.env.getOrElse("THICKET_VERSION", "0.3.0"))
+addSbtPlugin("net.leibman" % "sbt-thicket" % sys.env.getOrElse("THICKET_VERSION", "0.6.0"))
 
 // Needed when testing a locally-published sbt-thicket (e.g. when THICKET_VERSION points at a publishLocal build).
 resolvers += Resolver.defaultLocal

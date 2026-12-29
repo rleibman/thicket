@@ -1,9 +1,15 @@
 # Changelog
 
-Earlier releases are described in [docs/14-releasing.md](docs/14-releasing.md) §14.5 and the
-decision log.
+What changes for someone building an app on Thicket, newest first. Every change that such a person
+would notice adds a line under **Unreleased**, in the same PR. How each release was made and
+checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things are as they are, in
+[docs/decisions.md](docs/decisions.md).
 
-## 0.6.0 (unreleased)
+## Unreleased (1.0.0)
+
+Nothing yet.
+
+## 0.6.0 (2026-12-29)
 
 ### Fewer libraries: change your dependencies, not your imports
 
@@ -50,3 +56,40 @@ installed and used on an iPhone 13.
 The signal graph belongs to the thread that called `Host.install`, not to the first thread that
 touched a signal (#173). Apps that use `GtkApp`, `AppleApp` or `ThicketActivity` change nothing.
 If you call `ThreadGuard.owningThread` yourself, call it on the UI thread.
+
+### Camera
+
+The camera preview has run on a real camera on Apple, a Mac's (#148). Not yet on an iPhone's.
+
+## 0.5.0 (2026-12-28)
+
+Newer versions of everything underneath; Thicket's own API does not change.
+
+- **Built with** sbt 2.1.2, Scala Native 0.5.13, ZIO 2.1.27, sttp 4.1.6, the Android Gradle Plugin
+  9.5.3 and JDK 25. `sbt-thicket` still loads in sbt 2.0.x.
+- **Stay on ZIO 2.1.27 for Android:** 2.1.28 calls `Runtime.version()`, which Android lacks.
+- `AndroidHttpBackend` no longer adds repeated headers itself: sttp sends them since 4.1.1.
+- Known fault: the Apple jars carry Swift libraries for the simulator only. Fixed in 0.6.0.
+
+## 0.4.0 (2026-12-27, tagged only)
+
+Never published to Maven Central; its changes are in 0.5.0.
+
+- `CameraPreview.captureBytes` answers with the JPEG itself, for an app that encrypts a photo before
+  storing it. On Android the photo is never in a file; elsewhere it goes through one, deleted at once.
+- `AndroidCameraPreview(maxPhotoPixels = …)` takes photos larger than the preview. The default is the
+  preview's own size, as before.
+
+## 0.3.0 (2026-12-01)
+
+Everything here is additive.
+
+- **Camera preview on iOS and macOS:** the new `thicket-camera-preview-apple` (#158).
+- **Android apps outside this repository:** `ThicketAndroidPlugin` in `sbt-thicket`, with `thicketApk`
+  and `thicketApkRelease`, and the `templates/hello-thicket-android` starting point (#164).
+- Fixed on Apple (#159): a `Platform` view showed "not available" instead of its view, and the
+  Stepper's label dropped trailing zeros.
+
+## Before 0.3.0
+
+0.2.0 (2026-11-09) was the first release on Maven Central. 0.1.0 (2026-10-04) was a tag only.
