@@ -45,7 +45,7 @@ int32_t sui_image_decodes(const uint8_t *data, int32_t length);
       1 Row                TapView()                      StackView()
       2 Label              LabelField(labelWithString:)   TextLabel()       an NSTextField / UILabel that keeps its Alignment
       3 Button             NSButton(title:)               UIButton(type:)
-      4 TextField          NSTextField(string:)           UITextField()
+      4 TextField          PlainField(string:)            EditField()       an NSTextField / a UITextField that takes the focus once shown
       5 Checkbox           NSButton(checkboxWithTitle:)   CheckboxView()    UIKit has no checkbox: a UISwitch captioned by a UILabel
       6 Scroll             ScrollView()                   ScrollView()      vertical
       7 Divider            NSBox()                        UIView()          the shims' default: branch
@@ -55,7 +55,7 @@ int32_t sui_image_decodes(const uint8_t *data, int32_t length);
      11 ProgressBar        NSProgressIndicator()          UIProgressView()
      12 ActivityIndicator  NSProgressIndicator()          UIActivityIndicatorView()  spins while mounted
      13 Slider             NSSlider()                     UISlider()
-     14 SecureField        NSSecureTextField()            UITextField()     isSecureTextEntry on UIKit
+     14 SecureField        MaskedField()                  EditField()       an NSSecureTextField; isSecureTextEntry on UIKit
      15 ScrollHorizontal   ScrollView()                   ScrollView()      the axis is read at create
      16 Alert              AlertView()                    AlertView()       a placeholder; NSAlert / UIAlertController at present
      17 Sheet              SheetView()                    SheetView()       a container; a sheet window / a presented controller
@@ -76,6 +76,17 @@ void sui_destroy(sui_handle h);
 /* --- properties -------------------------------------------------------------- */
 void sui_set_text(sui_handle h, const char *text);
 void sui_set_placeholder(sui_handle h, const char *text);
+/* What a text field is for; the ordinals of Scala's enums.
+   keyboard: 0 Text, 1 Number, 2 Decimal, 3 Phone, 4 Email, 5 Url
+   capitalizes: 0 Automatic, 1 Off, 2 Words, 3 Sentences, 4 Characters
+   content: 0 none, 1 Username, 2 Password, 3 NewPassword, 4 OneTimeCode, 5 EmailAddress,
+   6 PhoneNumber, 7 PersonName, 8 StreetAddress, 9 PostalCode
+   submit: 0 Automatic, 1 Done, 2 Go, 3 Next, 4 Search, 5 Send */
+void sui_set_text_input(sui_handle h, int32_t keyboard, int32_t capitalizes, int32_t corrects,
+                        int32_t content, int32_t submit);
+/* Gives a text field the keyboard focus, once it is in a window if it is not yet, or takes it away. */
+void sui_set_focused(sui_handle h, int32_t on);
+int32_t sui_is_focused(sui_handle h);
 void sui_set_checked(sui_handle h, int32_t on);
 int32_t sui_get_checked(sui_handle h);
 void sui_set_enabled(sui_handle h, int32_t on);
@@ -119,6 +130,10 @@ void sui_set_value(sui_handle h, double value);
 /* --- events ------------------------------------------------------------------ */
 void sui_on_tap(sui_handle h, sui_void_cb cb, int64_t ctx);
 void sui_on_text_change(sui_handle h, sui_text_cb cb, int64_t ctx);
+/* Return, in a text field. */
+void sui_on_submit(sui_handle h, sui_void_cb cb, int64_t ctx);
+/* A text field got the focus (1) or lost it (0), whoever moved it. */
+void sui_on_focus_change(sui_handle h, sui_bool_cb cb, int64_t ctx);
 void sui_on_checked_change(sui_handle h, sui_bool_cb cb, int64_t ctx);
 void sui_on_value_change(sui_handle h, sui_value_cb cb, int64_t ctx);
 
@@ -253,6 +268,14 @@ const char *sui_class_name(sui_handle h);
 double sui_get_progress(sui_handle h);
 /* A slider's value, in the app's own units. */
 double sui_get_value(sui_handle h);
+/* What the platform has been told a text field is for, read back from the view. UIKit: keyboard,
+   capitalisation, correction and return key as UIKit's own numbers, then the content type.
+   AppKit: the content type alone. "-" for no content type. */
+const char *sui_get_text_input(sui_handle h);
+/* Return, in the text field that has the focus, by the way the key itself takes. For the self-tests. */
+void sui_perform_return(sui_handle h);
+/* Whether a control can be used, from the view. */
+int32_t sui_is_enabled(sui_handle h);
 /* 1 when the field masks what is typed into it. */
 int32_t sui_is_secure(sui_handle h);
 /* 1 when an image view holds a decoded image, 0 when it shows nothing, -1 when `h` is not

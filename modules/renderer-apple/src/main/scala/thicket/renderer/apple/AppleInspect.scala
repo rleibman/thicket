@@ -78,6 +78,15 @@ object AppleInspect {
   /** Whether a field masks what is typed into it. */
   def isSecure(h: Shim.Handle): Boolean = Shim.sui_is_secure(h) != 0
 
+  /** What the platform has been told a text field is for; see `sui_get_text_input`. */
+  def textInput(h: Shim.Handle): String = str(Shim.sui_get_text_input(h)).getOrElse("")
+
+  def isFocused(h: Shim.Handle): Boolean = Shim.sui_is_focused(h) != 0
+  def isEnabled(h: Shim.Handle): Boolean = Shim.sui_is_enabled(h) != 0
+
+  /** Return, in the text field that has the focus. */
+  def pressReturn(h: Shim.Handle): Unit = Shim.sui_perform_return(h)
+
   private def str(p: CString): Option[String] = if p == null then None else Some(fromCString(p))
 
   /** Whether an Alert or Sheet is on screen, as the platform reports it. */

@@ -22,14 +22,19 @@ import thicket.renderer.{
   AlertAction,
   Alignment,
   CalendarDate,
+  Capitalization,
   ContentFit,
+  ContentHint,
   Emphasis,
   Icon,
   ImageSource,
+  Keyboard,
   MenuItem,
   Orientation,
   PlatformView,
   Steps,
+  SubmitLabel,
+  TextInput,
   TextRole
 }
 import example.gallery.buildinfo.BuildInfo
@@ -55,8 +60,20 @@ object Gallery {
   /** Everything with state lives here, so the screen itself is a pure function of signals. */
   final class Model {
 
-    val text:    Var[String] = Var("")
-    val secret:  Var[String] = Var("")
+    val text:   Var[String] = Var("")
+    val secret: Var[String] = Var("")
+    // The Text input section: which of its fields has the focus, what they hold, and whether they are on.
+    val focus:    Var[Option[String]] = Var(None)
+    val person:   Var[String] = Var("")
+    val email:    Var[String] = Var("")
+    val code:     Var[String] = Var("")
+    val sent:     Var[Int] = Var(0)
+    val inputsOn: Var[Boolean] = Var(true)
+
+    /** A field got the focus or lost it. One that lost it clears [[focus]] only if it is still the one named. */
+    def holds(field: String)(on: Boolean): Unit =
+      if on then focus.set(Some(field)) else if focus.now.contains(field) then focus.set(None)
+
     val checked: Var[Boolean] = Var(false)
     val toggled: Var[Boolean] = Var(true)
     val volume:  Var[Double] = Var(4.0)
@@ -113,6 +130,9 @@ object Gallery {
       }
 
   }
+
+  /** On the object so the self-tests can name it. */
+  val inputSection: String = "Text input — what a field is for, Return, and the focus"
 
   /** The date picker's starting date. A leap day, so a conversion that slips by one is visible as March 1. */
   val firstDue: CalendarDate = CalendarDate(2028, 2, 29)
@@ -233,6 +253,42 @@ object Gallery {
             SecureField(model.secret, placeholder = "Passphrase")(model.secret.set),
             // Proves the field is bound both ways rather than just displayed.
             Label(model.text.map(s => if s.isEmpty then "(empty)" else s"You typed: $s"))
+          ),
+          section(Gallery.inputSection)(
+            // Return goes from the name to the address to the code, and sends from there.
+            TextField(
+              model.person,
+              placeholder = "Name",
+              input = TextInput(
+                capitalization = Capitalization.Words,
+                content = Some(ContentHint.PersonName),
+                submit = SubmitLabel.Next
+              )
+            )(model.person.set)
+              .focused(model.focus.map(_.contains("name")))(model.holds("name"))
+              .onSubmit(model.focus.set(Some("email")))
+              .enabled(model.inputsOn),
+            TextField(model.email, placeholder = "Email", input = TextInput.email.copy(submit = SubmitLabel.Next))(
+              model.email.set
+            )
+              .focused(model.focus.map(_.contains("email")))(model.holds("email"))
+              .onSubmit(model.focus.set(Some("code")))
+              .enabled(model.inputsOn),
+            TextField(
+              model.code,
+              placeholder = "Code",
+              input = TextInput(Keyboard.Number, content = Some(ContentHint.OneTimeCode), submit = SubmitLabel.Send)
+            )(model.code.set)
+              .focused(model.focus.map(_.contains("code")))(model.holds("code"))
+              .onSubmit(model.sent.update(_ + 1))
+              .enabled(model.inputsOn),
+            Label(model.focus.map(f => s"Focus: ${f.getOrElse("none")}")),
+            Label(model.sent.map(n => s"Sent $n times")),
+            Row(spacing = 8)(
+              Button("Focus the name", enabled = model.inputsOn)(model.focus.set(Some("name"))),
+              Button("Let go")(model.focus.set(None)),
+              Button("Fields on or off")(model.inputsOn.update(!_))
+            )
           ),
           section("Checkbox and Toggle")(
             Checkbox(model.checked, label = "Checkbox")(model.checked.set),

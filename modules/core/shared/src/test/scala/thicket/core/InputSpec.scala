@@ -20,6 +20,7 @@ import zio.test.*
 import thicket.signals.Checks
 
 import thicket.core.dsl.*
+import thicket.renderer.{Capitalization, ContentHint, Icon, Keyboard, SubmitLabel, TextInput}
 import thicket.signals.{Owner, Var}
 
 /** Input widgets: the first case where data flows from the widget back to the app.
@@ -46,6 +47,91 @@ object InputSpec extends ZIOSpecDefault {
         chk.eq(r.text(field), "Rob")
         o.dispose()
         chk.result
+      },
+      test("`enabled` may be a signal, on a button and, with the modifier, on any control") {
+        val chk = Checks()
+        val o = Owner(); given Owner = o
+        val r = TestRenderer()
+        val ready = Var(false)
+        val m = Reconciler.mount(
+          r,
+          Column()(
+            Button("Save", enabled = ready)(()),
+            IconButton(Icon.Add, "Add", enabled = ready)(()),
+            TextField("")(_ => ()).enabled(ready),
+            Checkbox(false)(_ => ()).enabled(false)
+          )
+        )
+        def enabled = r.childrenOf(m.handle).map(r.nodes(_).props("enabled"))
+        chk.eq(enabled, Seq("false", "false", "false", "false"))
+        ready.set(true)
+        chk.eq(enabled, Seq("true", "true", "true", "false"), "the signal reaches each one bound to it")
+        o.dispose()
+        chk.result
+      },
+      test("an address, a user name, a password or a code is never capitalised or corrected") {
+        val exact =
+          Seq(TextInput.email, TextInput(keyboard = Keyboard.Url)) ++
+            Seq(
+              ContentHint.Username,
+              ContentHint.Password,
+              ContentHint.NewPassword,
+              ContentHint.OneTimeCode,
+              ContentHint.EmailAddress
+            ).map(h => TextInput(content = Some(h)))
+        val plain = TextInput(content = Some(ContentHint.PersonName))
+        assertTrue(
+          exact.forall(i => i.capitalizes == Capitalization.Off && !i.correctsText),
+          plain.capitalizes == Capitalization.Automatic && plain.correctsText,
+          TextInput.email.copy(capitalization = Capitalization.Words).capitalizes == Capitalization.Words,
+          !TextInput.verbatim.correctsText && TextInput.verbatim.capitalizes == Capitalization.Off
+        )
+      },
+      test("Return reaches the app, and can move the focus to the next field") {
+        val chk = Checks()
+        val o = Owner(); given Owner = o
+        val r = TestRenderer()
+        val focus = Var(Option.empty[String])
+        def holds(f: String)(on: Boolean): Unit =
+          if on then focus.set(Some(f)) else if focus.now.contains(f) then focus.set(None)
+        var sent = 0
+        val m = Reconciler.mount(
+          r,
+          Column()(
+            TextField("", input = TextInput(submit = SubmitLabel.Next))(_ => ())
+              .focused(focus.map(_.contains("name")))(holds("name"))
+              .onSubmit(focus.set(Some("email"))),
+            TextField("", input = TextInput.email)(_ => ())
+              .focused(focus.map(_.contains("email")))(holds("email"))
+              .onSubmit(sent += 1)
+          )
+        )
+        val Seq(name, email) = r.childrenOf(m.handle): @unchecked
+        chk.eq(r.nodes(name).input.submit, SubmitLabel.Next)
+        chk.eq(r.nodes(email).input, TextInput.email)
+        chk.eq(r.focusedNow, None, "nothing takes the focus unasked")
+
+        r.focus(name)
+        chk.eq(focus.now, Some("name"), "a tap reaches the app")
+        r.submit(name)
+        chk.eq(r.focusedNow, Some(email), "the app moved the focus")
+        chk.eq(focus.now, Some("email"), "and the field that lost it did not clear the new one")
+        r.submit(email)
+        chk.eq(sent, 1)
+        focus.set(None)
+        chk.eq(r.focusedNow, None, "the app takes the focus away")
+        o.dispose()
+        chk.result
+      },
+      test("a field can have the focus from the start") {
+        val o = Owner(); given Owner = o
+        val r = TestRenderer()
+        val on = Var(true)
+        val m = Reconciler.mount(r, Column()(TextField("")(_ => ()).focused(on)(on.set)))
+        val focused = r.focusedNow
+        val field = r.childrenOf(m.handle).head
+        o.dispose()
+        assertTrue(focused.contains(field))
       },
       test("writing the signal updates the field") {
         val chk = Checks()

@@ -177,7 +177,9 @@ A component counts as present in the gallery when:
 ## What it covers
 
 Labels in every `TextRole` and alignment, buttons by role and disabled, `TextField`,
-`SecureField`, `Checkbox`, `Toggle`, a `Picker` whose options can be swapped and its
+`SecureField`, three fields that say what they are for (a name, an email address, a code) with
+Return moving the focus from one to the next and a signal that turns them all off, `Checkbox`,
+`Toggle`, a `Picker` whose options can be swapped and its
 selection cleared, every curated `Icon` as an `IconButton`, `SegmentedControl`, a
 `DatePicker` on a leap day, `RadioGroup` and two `Stepper`s (one of step 0.25) built as §12.2a
 exceptions — on Android a − / value / + row, on iOS a checkmark list, `NSStepper` and `UIStepper` beside a label — two `Link`s (one also tappable), a tappable `Label`, `Slider`, determinate and

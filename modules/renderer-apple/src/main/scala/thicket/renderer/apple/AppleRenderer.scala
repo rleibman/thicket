@@ -61,6 +61,8 @@ final class AppleRenderer extends Renderer {
   private val kinds = perHandle[WidgetKind]
   private val tapIds = perHandle[Long]
   private val editIds = perHandle[Long]
+  private val submitIds = perHandle[Long]
+  private val focusIds = perHandle[Long]
   private val boolIds = perHandle[Long]
   private val valueIds = perHandle[Long]
   private val selectIds = perHandle[Long]
@@ -320,6 +322,26 @@ final class AppleRenderer extends Renderer {
       case Prop.OnTextChange(f) =>
         Handles.connect(Handles.texts, editIds, handle, f)(Shim.sui_on_text_change(handle, Handles.textTrampoline, _))
 
+      case Prop.Input(input) =>
+        val masks = kinds.get(handle).contains(WidgetKind.SecureField)
+        Shim.sui_set_text_input(
+          handle,
+          input.keyboard.ordinal,
+          (if masks then Capitalization.Off else input.capitalizes).ordinal,
+          if input.correctsText && !masks then 1 else 0,
+          input.content.fold(0)(_.ordinal + 1),
+          input.submit.ordinal
+        )
+
+      case Prop.OnSubmit(f) =>
+        Handles.connect(Handles.taps, submitIds, handle, f)(Shim.sui_on_submit(handle, Handles.tapTrampoline, _))
+
+      case Prop.OnFocusChange(f) =>
+        Handles.connect(Handles.bools, focusIds, handle, f)(Shim.sui_on_focus_change(handle, Handles.boolTrampoline, _))
+
+      case Prop.Focused(on) =>
+        Shim.sui_set_focused(handle, if on then 1 else 0)
+
       case Prop.OnCheckedChange(f) =>
         Handles.connect(Handles.bools, boolIds, handle, f)(
           Shim.sui_on_checked_change(handle, Handles.boolTrampoline, _)
@@ -494,6 +516,9 @@ final class AppleRenderer extends Renderer {
     tabs.destroy(handle)
     tapIds.remove(handle).foreach(Handles.release)
     editIds.remove(handle).foreach(Handles.release)
+    submitIds.remove(handle).foreach(Handles.release)
+    // Released before the view goes: a field that is going away does not report that it lost the focus.
+    focusIds.remove(handle).foreach(Handles.release)
     boolIds.remove(handle).foreach(Handles.release)
     valueIds.remove(handle).foreach(Handles.release)
     selectIds.remove(handle).foreach(Handles.release)

@@ -78,6 +78,20 @@ private final class Proxy: NSObject, UIGestureRecognizerDelegate {
     (sender.text ?? "").withCString { e.cb(e.ctx, $0) }
   }
 
+  /// Return. That the event has a target is also what makes UIKit put the keyboard away after it.
+  @objc func submitted(_ sender: UITextField) {
+    if let s = submits[ObjectIdentifier(sender)] { s.cb(s.ctx) }
+    if sender.isFirstResponder { sender.resignFirstResponder() }
+  }
+
+  @objc func focusGained(_ sender: UITextField) {
+    if let f = focusChanges[ObjectIdentifier(sender)] { f.cb(f.ctx, 1) }
+  }
+
+  @objc func focusLost(_ sender: UITextField) {
+    if let f = focusChanges[ObjectIdentifier(sender)] { f.cb(f.ctx, 0) }
+  }
+
   @objc func slid(_ sender: UISlider) {
     let id = ObjectIdentifier(sender)
     guard !suppressed.contains(id), let c = valueChanges[id] else { return }
@@ -189,6 +203,7 @@ private final class RadioRow: UIButton {
   override init(frame: CGRect) {
     super.init(frame: frame)
     setTitleColor(.label, for: .normal)
+    setTitleColor(.tertiaryLabel, for: .disabled)
     titleLabel?.font = .preferredFont(forTextStyle: .body)
     titleLabel?.adjustsFontForContentSizeCategory = true
     contentHorizontalAlignment = .leading
@@ -218,8 +233,11 @@ private final class RadioListView: UIStackView {
 
   var selected: Int { rows.firstIndex(where: \.isSelected) ?? -1 }
 
+  var enabled = true { didSet { for r in rows { r.isEnabled = enabled } } }
+
   func add(_ title: String) {
     let r = RadioRow(frame: .zero)
+    r.isEnabled = enabled
     r.setTitle(title, for: .normal)
     addArrangedSubview(r)
   }
@@ -248,6 +266,34 @@ private final class StepperView: UIStackView {
     // and then print exactly `digits` decimals, as Steps.format does.
     let rounded = NSDecimalNumber(value: stepper.value).rounding(accordingToBehavior: behavior).doubleValue
     label.text = String(format: "%.*f", Int(scale), rounded)
+  }
+}
+
+/// A TextField or a SecureField.
+private final class EditField: UITextField {
+  /// Asked to take the focus before it was in a window, where UIKit refuses it.
+  var wantsFocus = false
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    borderStyle = .roundedRect
+    addTarget(proxy, action: #selector(Proxy.edited(_:)), for: .editingChanged)
+    addTarget(proxy, action: #selector(Proxy.submitted(_:)), for: .editingDidEndOnExit)
+    addTarget(proxy, action: #selector(Proxy.focusGained(_:)), for: .editingDidBegin)
+    addTarget(proxy, action: #selector(Proxy.focusLost(_:)), for: .editingDidEnd)
+  }
+
+  required init?(coder: NSCoder) { fatalError("not from a nib") }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    guard window != nil, wantsFocus else { return }
+    // The turn after: the views around it are still being moved.
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.wantsFocus, self.window != nil else { return }
+      self.wantsFocus = false
+      self.becomeFirstResponder()
+    }
   }
 }
 
@@ -1292,10 +1338,7 @@ public func sui_create(_ kind: Int32) -> UnsafeMutableRawPointer {
     return retained(b)
 
   case 4:
-    let f = UITextField()
-    f.borderStyle = .roundedRect
-    f.addTarget(proxy, action: #selector(Proxy.edited(_:)), for: .editingChanged)
-    return retained(f)
+    return retained(EditField())
 
   case 5:
     // UIKit has no checkbox; the platform's boolean control is a switch, captioned.
@@ -1437,10 +1480,8 @@ public func sui_create(_ kind: Int32) -> UnsafeMutableRawPointer {
 
   case 14:
     // Only construction differs from a TextField; text, placeholder and edits are shared.
-    let f = UITextField()
+    let f = EditField()
     f.isSecureTextEntry = true
-    f.borderStyle = .roundedRect
-    f.addTarget(proxy, action: #selector(Proxy.edited(_:)), for: .editingChanged)
     return retained(f)
 
   default:
@@ -1468,6 +1509,8 @@ public func sui_destroy(_ h: UnsafeMutableRawPointer) {
   symbols.removeValue(forKey: id)
   insetStates.removeValue(forKey: id)
   edits.removeValue(forKey: id)
+  submits.removeValue(forKey: id)
+  focusChanges.removeValue(forKey: id)
   toggles.removeValue(forKey: id)
   valueChanges.removeValue(forKey: id)
   indeterminate.remove(id)
@@ -1536,6 +1579,44 @@ public func sui_set_placeholder(_ h: UnsafeMutableRawPointer, _ text: UnsafePoin
   (view(h) as? UITextField)?.placeholder = String(cString: text)
 }
 
+@_cdecl("sui_set_text_input")
+public func sui_set_text_input(
+  _ h: UnsafeMutableRawPointer, _ keyboard: Int32, _ capitalizes: Int32, _ corrects: Int32, _ content: Int32,
+  _ submit: Int32
+) {
+  guard let f = view(h) as? UITextField else { return }
+  let keyboards: [UIKeyboardType] = [.default, .numberPad, .decimalPad, .phonePad, .emailAddress, .URL]
+  let capitals: [UITextAutocapitalizationType] = [.sentences, .none, .words, .sentences, .allCharacters]
+  let contents: [UITextContentType?] = [
+    nil, .username, .password, .newPassword, .oneTimeCode, .emailAddress, .telephoneNumber, .name, .fullStreetAddress,
+    .postalCode
+  ]
+  let submits: [UIReturnKeyType] = [.default, .done, .go, .next, .search, .send]
+  f.keyboardType = keyboards[Int(keyboard)]
+  f.autocapitalizationType = capitals[Int(capitalizes)]
+  f.autocorrectionType = corrects != 0 ? .default : .no
+  f.spellCheckingType = corrects != 0 ? .default : .no
+  f.textContentType = contents[Int(content)]
+  f.returnKeyType = submits[Int(submit)]
+  if f.isFirstResponder { f.reloadInputViews() }
+}
+
+@_cdecl("sui_set_focused")
+public func sui_set_focused(_ h: UnsafeMutableRawPointer, _ on: Int32) {
+  guard let f = view(h) as? EditField else { return }
+  f.wantsFocus = on != 0 && f.window == nil
+  if on == 0 {
+    if f.isFirstResponder { f.resignFirstResponder() }
+  } else if f.window != nil {
+    f.becomeFirstResponder()
+  }
+}
+
+@_cdecl("sui_is_focused")
+public func sui_is_focused(_ h: UnsafeMutableRawPointer) -> Int32 {
+  view(h).isFirstResponder ? 1 : 0
+}
+
 @_cdecl("sui_set_checked")
 public func sui_set_checked(_ h: UnsafeMutableRawPointer, _ on: Int32) {
   guard let sw = switchOf(view(h)) else { return }
@@ -1560,6 +1641,11 @@ public func sui_set_enabled(_ h: UnsafeMutableRawPointer, _ on: Int32) {
   if let c = view(h) as? CheckboxView {
     c.toggle.isEnabled = on != 0
     c.label.isEnabled = on != 0
+  } else if let v = view(h) as? StepperView {
+    v.stepper.isEnabled = on != 0
+    v.label.isEnabled = on != 0
+  } else if let g = view(h) as? RadioListView {
+    g.enabled = on != 0
   } else {
     (view(h) as? UIControl)?.isEnabled = on != 0
   }
@@ -1793,6 +1879,16 @@ public func sui_set_open_url(_ h: UnsafeMutableRawPointer, _ url: UnsafePointer<
 @_cdecl("sui_on_text_change")
 public func sui_on_text_change(_ h: UnsafeMutableRawPointer, _ cb: @escaping sui_text_cb, _ ctx: Int64) {
   edits[ObjectIdentifier(view(h))] = TextEdit(cb: cb, ctx: ctx)
+}
+
+@_cdecl("sui_on_submit")
+public func sui_on_submit(_ h: UnsafeMutableRawPointer, _ cb: @escaping sui_void_cb, _ ctx: Int64) {
+  submits[ObjectIdentifier(view(h))] = Tap(cb: cb, ctx: ctx)
+}
+
+@_cdecl("sui_on_focus_change")
+public func sui_on_focus_change(_ h: UnsafeMutableRawPointer, _ cb: @escaping sui_bool_cb, _ ctx: Int64) {
+  focusChanges[ObjectIdentifier(view(h))] = Toggle(cb: cb, ctx: ctx)
 }
 
 @_cdecl("sui_on_checked_change")
@@ -2412,6 +2508,27 @@ public func sui_get_progress(_ h: UnsafeMutableRawPointer) -> Double {
 public func sui_get_value(_ h: UnsafeMutableRawPointer) -> Double {
   if let v = view(h) as? StepperView { return v.stepper.value }
   return Double((view(h) as? UISlider)?.value ?? 0)
+}
+
+@_cdecl("sui_get_text_input")
+public func sui_get_text_input(_ h: UnsafeMutableRawPointer) -> UnsafePointer<CChar>? {
+  guard let f = view(h) as? UITextField else { return nil }
+  let numbers = [
+    f.keyboardType.rawValue, f.autocapitalizationType.rawValue, f.autocorrectionType.rawValue, f.returnKeyType.rawValue
+  ]
+  return scratch(numbers.map(String.init).joined(separator: " ") + " " + (f.textContentType?.rawValue ?? "-"))
+}
+
+/// The keyboard types its Return into the field, which asks its delegate, sends
+/// `.editingDidEndOnExit` and gives the focus up.
+@_cdecl("sui_perform_return")
+public func sui_perform_return(_ h: UnsafeMutableRawPointer) {
+  (view(h) as? UITextField)?.insertText("\n")
+}
+
+@_cdecl("sui_is_enabled")
+public func sui_is_enabled(_ h: UnsafeMutableRawPointer) -> Int32 {
+  ((view(h) as? UIControl)?.isEnabled ?? false) ? 1 : 0
 }
 
 @_cdecl("sui_is_secure")

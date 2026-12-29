@@ -72,6 +72,18 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-29 — **Text fields say what they are for; Return and the focus reach the app.** From what
+  Sanulejo's hosts did by hand.
+  - **One `TextInput` value, not five props:** the parts are chosen together (an email address is a
+    keyboard, no capitals, no correction and a content hint), and `TextInput.exact` settles in one place
+    which text is never capitalised or corrected.
+  - **The focus is a signal, like every other value.** One `Var[Option[Field]]` drives a whole form.
+    Unlike the other handlers, `OnFocusChange` also reports what the app did, since focusing one
+    field takes it from another. A field removed while focused does not report it.
+  - **Return on Android does not use the platform's own "Next":** it moves the focus again, from
+    wherever the app had just put it.
+  - **`.enabled` is for controls, not containers:** GTK turns off what is inside, Android and UIKit don't.
+
 - 2026-12-29 — **The road to 1.0.0 (owner).** One release, built in three phases (`docs/13` §13.6), with
   nothing published in between unless an app can't wait. Sanulejo is the app that proves it, in place
   of the meal-planner. Windows is 1.1.0.

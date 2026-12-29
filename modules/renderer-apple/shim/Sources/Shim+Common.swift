@@ -38,6 +38,9 @@ var symbols: [ObjectIdentifier: String] = [:]
 /// Non-nil while a test is recording what links would open (`sui_record_opened_urls`).
 var openedUrls: [String]?
 var edits: [ObjectIdentifier: TextEdit] = [:]
+/// Return in a text field, and its focus coming and going.
+var submits: [ObjectIdentifier: Tap] = [:]
+var focusChanges: [ObjectIdentifier: Toggle] = [:]
 var toggles: [ObjectIdentifier: Toggle] = [:]
 var valueChanges: [ObjectIdentifier: ValueChange] = [:]
 var selections: [ObjectIdentifier: Selection] = [:]

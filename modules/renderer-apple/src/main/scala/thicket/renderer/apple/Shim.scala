@@ -40,6 +40,9 @@ object Shim {
   def sui_destroy(h: Handle): Unit = extern
   def sui_set_text(h: Handle, text: CString): Unit = extern
   def sui_set_placeholder(h: Handle, text: CString): Unit = extern
+  def sui_set_text_input(h: Handle, keyboard: CInt, capitalizes: CInt, corrects: CInt, content: CInt, submit: CInt): Unit = extern
+  def sui_set_focused(h: Handle, on: CInt): Unit = extern
+  def sui_is_focused(h: Handle): CInt = extern
   def sui_set_checked(h: Handle, on: CInt): Unit = extern
   def sui_get_checked(h: Handle): CInt = extern
   def sui_set_enabled(h: Handle, on: CInt): Unit = extern
@@ -64,6 +67,8 @@ object Shim {
   def sui_set_value(h: Handle, value: CDouble): Unit = extern
   def sui_on_tap(h: Handle, cb: VoidCb, ctx: Long): Unit = extern
   def sui_on_text_change(h: Handle, cb: TextCb, ctx: Long): Unit = extern
+  def sui_on_submit(h: Handle, cb: VoidCb, ctx: Long): Unit = extern
+  def sui_on_focus_change(h: Handle, cb: BoolCb, ctx: Long): Unit = extern
   def sui_on_checked_change(h: Handle, cb: BoolCb, ctx: Long): Unit = extern
   def sui_on_value_change(h: Handle, cb: ValueCb, ctx: Long): Unit = extern
   def sui_insert_after(parent: Handle, child: Handle, after: Handle): Unit = extern
@@ -112,6 +117,9 @@ object Shim {
   def sui_class_name(h: Handle): CString = extern
   def sui_get_progress(h: Handle): CDouble = extern
   def sui_get_value(h: Handle): CDouble = extern
+  def sui_get_text_input(h: Handle): CString = extern
+  def sui_perform_return(h: Handle): Unit = extern
+  def sui_is_enabled(h: Handle): CInt = extern
   def sui_is_secure(h: Handle): CInt = extern
   def sui_has_image(h: Handle): CInt = extern
   def sui_image_size(h: Handle, outWidth: Ptr[CDouble], outHeight: Ptr[CDouble]): CInt = extern

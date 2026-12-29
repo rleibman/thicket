@@ -123,6 +123,39 @@ object GtkInspect {
   def entryVisible(widget: Ptr[GtkWidget]): Boolean =
     gtk_entry_get_visibility(widget.asInstanceOf[Ptr[GtkEntry]]).asInstanceOf[CInt] != 0
 
+  /** What GTK's input method is told a text field is for: its purpose and its hints, as GTK's own numbers. */
+  def entryInput(widget: Ptr[GtkWidget]): (Long, Long) = {
+    val e = widget.asInstanceOf[Ptr[GtkEntry]]
+    (
+      gtk_entry_get_input_purpose(e).asInstanceOf[CUnsignedInt].toLong,
+      gtk_entry_get_input_hints(e).asInstanceOf[CUnsignedInt].toLong
+    )
+  }
+
+  /** An entry's hint, shown while it is empty. */
+  def placeholder(widget: Ptr[GtkWidget]): String = {
+    val s = gtk_entry_get_placeholder_text(widget.asInstanceOf[Ptr[GtkEntry]])
+    if s == null then "" else fromCString(s)
+  }
+
+  /** Whether the window's keyboard focus is on `widget` or inside it. */
+  def hasFocus(widget: Ptr[GtkWidget]): Boolean = {
+    val root = gtk_widget_get_root(widget)
+    val focus = if root == null then null else gtk_root_get_focus(root)
+    focus != null && (focus == widget || gtk_widget_is_ancestor(focus, widget).asInstanceOf[CInt] != 0)
+  }
+
+  /** Return in a text field: "activate" on the GtkText inside the entry, which is where the key arrives. */
+  def activate(entry: Ptr[GtkWidget]): Unit =
+    Zone(
+      sn.gnome.gobject.internal.g_signal_emit_by_name(
+        gtk_editable_get_delegate(entry.asInstanceOf[Ptr[GtkEditable]]).asInstanceOf[sn.gnome.glib.internal.gpointer],
+        toCString("activate").asInstanceOf[Ptr[sn.gnome.glib.internal.gchar]]
+      )
+    )
+
+  def isSensitive(widget: Ptr[GtkWidget]): Boolean = gtk_widget_get_sensitive(widget).asInstanceOf[CInt] != 0
+
   /** Every descendant for which `p` holds, in tree order. */
   def findAll(widget: Ptr[GtkWidget])(p: Ptr[GtkWidget] => Boolean): List[Ptr[GtkWidget]] = {
     val here = if p(widget) then List(widget) else Nil
