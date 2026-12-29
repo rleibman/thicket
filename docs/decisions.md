@@ -72,6 +72,14 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-28 — **The signal graph belongs to the thread that calls `Host.install` (#173).**
+  - **Before:** `ThreadGuard.owningThread` took the first thread to touch a signal. A worker writing
+    before the UI thread did was accepted, and the UI thread's own writes threw from then on; two
+    first writes at once could both be accepted.
+  - **Now:** the owner is recorded when the guard is made. Every host already calls `Host.install` on
+    its UI thread. An app that makes its own guard must now do so on the thread that owns the graph.
+  - **Falsified:** the new test failed on the JVM and on Native before the change, on both halves.
+
 - 2026-12-28 — **Heavy runs on the shared Mac take turns: `~/.mac-heavy.lock`.**
   - **Why:** the CI runner's Mac also runs another project's tests, and people run
     `bin/verify-apple.sh` on it by hand. Two runs on one simulator fail ("Unable to boot device in

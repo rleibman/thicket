@@ -44,3 +44,9 @@ not to.
 The Apple jars carry an `ios/` slice of every Swift library, and `thicketIosTarget :=
 ThicketIosTarget.Device` builds for a phone (#161, #170). Linked and inspected; not yet run on
 one.
+
+### Threads
+
+The signal graph belongs to the thread that called `Host.install`, not to the first thread that
+touched a signal (#173). Apps that use `GtkApp`, `AppleApp` or `ThicketActivity` change nothing.
+If you call `ThreadGuard.owningThread` yourself, call it on the UI thread.

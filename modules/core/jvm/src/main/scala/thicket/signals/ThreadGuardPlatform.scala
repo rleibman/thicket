@@ -18,20 +18,20 @@ package thicket.signals
 
 private[signals] object ThreadGuardPlatform {
 
-  def owningThread: ThreadGuard =
-    new ThreadGuard {
-      @volatile private var owner: Thread | Null = null
-      def check(op: String):       Unit = {
-        val current = Thread.currentThread()
-        val o = owner
-        if o == null then owner = current
-        else if o.nn ne current then
-          throw new IllegalStateException(
-            s"$op was called on thread '${current.getName}' but the signal graph is owned by " +
-              s"'${o.nn.getName}'. Signals are single-threaded; marshal onto the UI thread " +
-              "(see docs/07 §7.7)."
-          )
-      }
+  /** The owner is fixed here, not at the first check: a worker's early write would otherwise take the graph, and the UI
+    * thread's own writes would throw from then on (#173).
+    */
+  def owningThread: ThreadGuard = {
+    val owner = Thread.currentThread()
+    op => {
+      val current = Thread.currentThread()
+      if current ne owner then
+        throw new IllegalStateException(
+          s"$op was called on thread '${current.getName}' but the signal graph is owned by " +
+            s"'${owner.getName}'. Signals are single-threaded; marshal onto the UI thread " +
+            "(see docs/07 §7.7)."
+        )
     }
+  }
 
 }
