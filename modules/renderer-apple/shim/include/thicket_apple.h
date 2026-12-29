@@ -69,7 +69,8 @@ int32_t sui_image_decodes(const uint8_t *data, int32_t length);
      25 Tab                TabPage()                      TabPage()         one tab: holds its one child; the title and symbol go on the item
      26 RadioGroup         RadioGroupView()               RadioListView()   radio NSButtons in one stack / UIKit has none: a checkmark list; the picker's functions drive it
      27 Stepper            StepperView()                  StepperView()     an NSStepper / a UIStepper beside a label showing the value, which neither draws
-     28 Platform           PlatformHost()                 PlatformHost()    holds one view made outside the shim (sui_platform_set_view), pinned to its edges */
+     28 Platform           PlatformHost()                 PlatformHost()    holds one view made outside the shim (sui_platform_set_view), pinned to its edges
+     29 TextArea           TextAreaView()                 TextAreaView()    an NSTextView in its scroll view / a UITextView; the text field's functions drive it */
 sui_handle sui_create(int32_t kind);
 void sui_destroy(sui_handle h);
 
@@ -217,6 +218,8 @@ int32_t sui_get_selected(sui_handle h);
 void sui_on_select(sui_handle h, sui_int_cb cb, int64_t ctx);
 
 /* --- stepper ----------------------------------------------------------------- */
+/* How many lines of its own font a TextArea is tall. Longer text scrolls inside it. */
+void sui_set_lines(sui_handle h, int32_t count);
 /* How far one press moves a Stepper, and the decimals its label shows. Before sui_set_value. */
 void sui_set_step(sui_handle h, double by, int32_t digits);
 /* Presses a Stepper's + (forward 1) or - (0) through the control, as a user would: the
@@ -274,6 +277,13 @@ double sui_get_value(sui_handle h);
 const char *sui_get_text_input(sui_handle h);
 /* Return, in the text field that has the focus, by the way the key itself takes. For the self-tests. */
 void sui_perform_return(sui_handle h);
+/* Types `text` at the caret of a TextArea, as the keyboard does. For the self-tests. */
+void sui_type_text(sui_handle h, const char *text);
+/* How much taller a TextArea's text is than the room it is shown in; 0 or less when it all fits.
+   -1e9 when `h` is not a TextArea. */
+double sui_area_overflow(sui_handle h);
+/* The placeholder a TextArea is showing now; null while it holds text, or when it has none. */
+const char *sui_area_hint(sui_handle h);
 /* Whether a control can be used, from the view. */
 int32_t sui_is_enabled(sui_handle h);
 /* 1 when the field masks what is typed into it. */

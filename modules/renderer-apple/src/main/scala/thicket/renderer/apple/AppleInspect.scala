@@ -87,6 +87,18 @@ object AppleInspect {
   /** Return, in the text field that has the focus. */
   def pressReturn(h: Shim.Handle): Unit = Shim.sui_perform_return(h)
 
+  /** Types at the caret of a TextArea, as the keyboard does. */
+  def typeText(
+    h:    Shim.Handle,
+    text: String
+  ): Unit = Zone(Shim.sui_type_text(h, toCString(text)))
+
+  /** How much taller a TextArea's text is than the room it is shown in. */
+  def areaOverflow(h: Shim.Handle): Double = Shim.sui_area_overflow(h)
+
+  /** The placeholder a TextArea shows now. */
+  def areaHint(h: Shim.Handle): Option[String] = str(Shim.sui_area_hint(h))
+
   private def str(p: CString): Option[String] = if p == null then None else Some(fromCString(p))
 
   /** Whether an Alert or Sheet is on screen, as the platform reports it. */

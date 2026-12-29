@@ -587,6 +587,32 @@ object dsl {
     Widget(WidgetKind.SegmentedControl, Seq(optionsAttr, selectedAttr, Static(Prop.OnSelect(onSelect))), Nil)
   }
 
+  /** Text of several lines: a note, a message, an address. Return makes a new line, so there is no `.onSubmit`.
+    *
+    * It is `lines` lines tall, and longer text scrolls inside it; `.grow` gives it the room its siblings leave. Two-way
+    * as `TextField` is, and `input`, `.focused` and `.enabled` work the same. A `submit` label or a keyboard of digits
+    * alone makes no sense here: the platform's ordinary keyboard comes up, with its Return key.
+    */
+  def TextArea(
+    value:       String | Signal[String],
+    placeholder: String = "",
+    lines:       Int = 4,
+    input:       TextInput = TextInput.default
+  )(
+    onChange: String => Unit
+  ): Element =
+    Widget(
+      WidgetKind.TextArea,
+      Seq(
+        text(value),
+        Static(Prop.Placeholder(placeholder)),
+        Static(Prop.Lines(math.max(1, lines))),
+        Static(Prop.Input(input)),
+        Static(Prop.OnTextChange(onChange))
+      ),
+      Nil
+    )
+
   /** Single-line text input that does not show what it holds.
     *
     * Same shape as [[TextField]] — it is a separate widget because `NSSecureTextField` is a separate class, not because

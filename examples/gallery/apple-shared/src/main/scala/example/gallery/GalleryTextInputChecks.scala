@@ -115,11 +115,77 @@ object GalleryTextInputChecks {
                 controls.forall(AppleInspect.isEnabled),
                 controls.map(AppleInspect.isEnabled).toString
               )
-              next()
+              area(check, button)(next)
             }
           }
         }
       }
+    }
+  }
+
+  /** The TextArea section: three lines tall, whatever it holds. */
+  private def area(
+    check:  Check,
+    button: String => Option[Shim.Handle]
+  )(
+    next: () => Unit
+  ): Unit = {
+    def text(prefix: String) = AppleInspect.allTexts(AppleApp.rootHandle).find(_.startsWith(prefix)).getOrElse("")
+    def press(label: String) = button(label).foreach(AppleInspect.click)
+    AppleInspect.all(AppleApp.rootHandle).find(h => AppleApp.renderer.kindOf(h).contains(WidgetKind.TextArea)) match {
+      case None =>
+        check("text area: it is on screen", false, "no TextArea")
+        next()
+      case Some(a) =>
+        def tall = AppleInspect.frame(a)._4
+        def overflow = AppleInspect.areaOverflow(a)
+        def hint = AppleInspect.areaHint(a)
+        def state =
+          s"$tall tall, text $overflow over; hint $hint; ${text("Note:")}; ${text("Focus:")}; focus ${AppleInspect.isFocused(a)}"
+        val height = tall
+        check("text area: its placeholder shows while it is empty", hint.contains("Notes") && height > 0, state)
+        press("Write a note")
+        eventually(AppleInspect.isFocused(a)) { () =>
+          AppleInspect.typeText(a, "one\ntwo\nthree")
+          AppleApp.postToUiAfter(200) { () =>
+            check(
+              "text area: three typed lines reach the app and fit a TextArea of three, the placeholder gone",
+              text("Note:") == "Note: 3 lines" && overflow <= 1 && hint.isEmpty && text("Focus:") == "Focus: note",
+              state
+            )
+            // Return by the way the key takes: a new line here, not a submit.
+            AppleInspect.typeText(a, "\n")
+            AppleInspect.typeText(a, "four")
+            AppleApp.postToUiAfter(200) { () =>
+              check(
+                "text area: a fourth line scrolls inside it, and it is no taller",
+                text("Note:") == "Note: 4 lines" && overflow > 1 && tall == height,
+                s"$state; was $height tall"
+              )
+              press("Long note")
+              val written = AppleInspect.text(a)
+              press("Clear note")
+              check(
+                "text area: the app writes it and clears it, and the placeholder is back",
+                written.contains(Gallery.longNote) && AppleInspect.text(a).forall(_.isEmpty) &&
+                  hint.contains("Notes") && text("Note:") == "Note: 0 lines",
+                s"${written.map(_.length)} characters; $state"
+              )
+              press("Let go")
+              press("Fields on or off")
+              val on = AppleInspect.isEnabled(a)
+              press("Fields on or off")
+              eventually(!AppleInspect.isFocused(a)) { () =>
+                check(
+                  "text area: a signal turns it off and on, and the app takes its focus",
+                  !on && AppleInspect.isEnabled(a) && !AppleInspect.isFocused(a) && text("Focus:") == "Focus: none",
+                  s"on while off: $on; $state"
+                )
+                next()
+              }
+            }
+          }
+        }
     }
   }
 

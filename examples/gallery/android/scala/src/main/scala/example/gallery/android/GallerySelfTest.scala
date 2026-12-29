@@ -152,6 +152,37 @@ object GallerySelfTest {
         findAll(screen) { case e: EditText => e.getHint == h; case _ => false }.map(_.asInstanceOf[EditText])
       )
     def focusedInputs = inputs.map(_.isFocused)
+    // The TextArea, how tall it was at first, and how much taller than it its text is.
+    def area: Option[EditText] =
+      findAll(screen) { case e: EditText => e.getHint == "Notes"; case _ => false }.headOption
+        .map(_.asInstanceOf[EditText])
+    var areaTall = 0
+    def areaOverflow =
+      area.fold(Int.MinValue)(e => e.getLayout.getHeight + e.getTotalPaddingTop + e.getTotalPaddingBottom - e.getHeight)
+    def areaState = s"${area.map(_.getHeight)} tall, was $areaTall, text $areaOverflow over; ${text("Note:")}"
+    // A finger going up by half the area's height; gives how far its text and the area itself moved.
+    def drag(e: EditText): (Int, Int) = {
+      def at: Array[Int] = { val p = new Array[Int](2); e.getLocationInWindow(p); p }
+      val before = at
+      val textBefore = e.getScrollY
+      val x = before(0) + e.getWidth / 2f
+      val from = before(1) + e.getHeight * 0.8f
+      val start = SystemClock.uptimeMillis()
+      def send(
+        action: Int,
+        y:      Float,
+        ms:     Long
+      ): Unit = {
+        val m = _root_.android.view.MotionEvent.obtain(start, start + ms, action, x, y, 0)
+        val _ = activity.getWindow.getDecorView.dispatchTouchEvent(m)
+        m.recycle()
+      }
+      import _root_.android.view.MotionEvent.*
+      send(ACTION_DOWN, from, 0)
+      (1 to 10).foreach(i => send(ACTION_MOVE, from - e.getHeight * 0.05f * i, i * 20L))
+      send(ACTION_UP, from - e.getHeight * 0.5f, 220)
+      (e.getScrollY - textBefore, before(1) - at(1))
+    }
     def keyboardOn(e: EditText) =
       activity
         .getSystemService(_root_.android.content.Context.INPUT_METHOD_SERVICE)
@@ -329,6 +360,63 @@ object GallerySelfTest {
           click("Fields on or off")
         },
         () => check("text input: and on again", inputs.length == 3 && inputs.forall(_.isEnabled)),
+        // TextArea: typing through the Editable, as an input method does, and a drag through the window.
+        () => {
+          areaTall = area.fold(0)(_.getHeight)
+          check(
+            "text area: several lines, its text at the top",
+            area.exists(e => !e.isSingleLine && (e.getGravity & 0x70) == 0x30) && areaTall > 0,
+            areaState
+          )
+          click("Write a note")
+        },
+        Await(3000, () => area.exists(keyboardOn)),
+        () => area.foreach(e => { val _ = e.getText.append("one\ntwo\nthree") }),
+        () => {
+          check(
+            "text area: three typed lines reach the app and fit a TextArea of three",
+            texts.contains("Note: 3 lines") && areaOverflow <= 0 && texts.contains("Focus: note"),
+            s"$areaState; ${text("Focus:")}"
+          )
+          area.foreach(e => { val _ = e.getText.append("\nfour") })
+        },
+        () => {
+          check(
+            "text area: a fourth line scrolls inside it, and it is no taller",
+            texts.contains("Note: 4 lines") && areaOverflow > 0 && area.exists(_.getHeight == areaTall),
+            areaState
+          )
+          click("Let go")
+          click("Long note")
+        },
+        () =>
+          area.foreach { e =>
+            e.scrollTo(0, 0)
+            val _ = e.requestRectangleOnScreen(_root_.android.graphics.Rect(0, 0, e.getWidth, e.getHeight), true)
+          },
+        () => {
+          val moved = area.map(drag)
+          check(
+            "text area: a drag inside it scrolls its text, not the screen",
+            area.exists(_.getText.toString == Gallery.longNote) && moved.exists(
+              (
+                text,
+                screen
+              ) => text > 0 && screen == 0
+            ),
+            s"(text, screen) moved by $moved; $areaState"
+          )
+          click("Clear note")
+          click("Fields on or off")
+        },
+        () => {
+          check(
+            "text area: the app clears it, and a signal turns it off",
+            area.exists(e => e.getText.length == 0 && !e.isEnabled) && texts.contains("Note: 0 lines"),
+            areaState
+          )
+          click("Fields on or off")
+        },
         // The embedding point (docs/17 §17.3): the TextView the host's view made is the one on screen, a view Android
         // has nothing for says so, and replacing the view releases the old one before it is removed.
         () => {

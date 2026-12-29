@@ -82,6 +82,9 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
     field takes it from another. A field removed while focused does not report it.
   - **Return on Android does not use the platform's own "Next":** it moves the focus again, from
     wherever the app had just put it.
+  - **`TextArea` is a kind with a fixed height in lines,** not a `TextField` that grows. Three of the four
+    toolkits have a class of their own for it, and a field that grows as it is typed in moves everything
+    under it. `.grow` is there for one that should fill the screen.
   - **`.enabled` is for controls, not containers:** GTK turns off what is inside, Android and UIKit don't.
 
 - 2026-12-29 — **The road to 1.0.0 (owner).** One release, built in three phases (`docs/13` §13.6), with

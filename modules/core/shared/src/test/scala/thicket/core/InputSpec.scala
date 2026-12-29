@@ -20,7 +20,7 @@ import zio.test.*
 import thicket.signals.Checks
 
 import thicket.core.dsl.*
-import thicket.renderer.{Capitalization, ContentHint, Icon, Keyboard, SubmitLabel, TextInput}
+import thicket.renderer.{Capitalization, ContentHint, Icon, Keyboard, SubmitLabel, TextInput, WidgetKind}
 import thicket.signals.{Owner, Var}
 
 /** Input widgets: the first case where data flows from the widget back to the app.
@@ -164,6 +164,29 @@ object InputSpec extends ZIOSpecDefault {
         r.typeText(field, "x")
         chk.eq(name.now, "x")
         chk.eq(r.textWrites - before, 0, "the widget was not disturbed by the echo")
+        o.dispose()
+        chk.result
+      },
+      test("a TextArea is two-way like a field, and at least one line tall") {
+        val chk = Checks()
+        val o = Owner(); given Owner = o
+        val r = TestRenderer()
+        val note = Var("one\ntwo")
+        val m = Reconciler.mount(
+          r,
+          Column()(
+            TextArea(note, placeholder = "Notes", lines = 3, input = TextInput.verbatim)(note.set),
+            TextArea("", lines = 0)(_ => ())
+          )
+        )
+        val area = r.childrenOf(m.handle)(0)
+        chk.eq(r.kind(area), WidgetKind.TextArea)
+        chk.eq(r.text(area), "one\ntwo")
+        chk.eq(r.childrenOf(m.handle).map(r.nodes(_).props("lines")), Seq("3", "1"))
+        r.typeText(area, "one\ntwo\nthree")
+        chk.eq(note.now, "one\ntwo\nthree")
+        note.set("")
+        chk.eq(r.text(area), "")
         o.dispose()
         chk.result
       },

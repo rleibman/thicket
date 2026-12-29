@@ -148,6 +148,7 @@ final class AppleRenderer extends Renderer {
       case WidgetKind.ActivityIndicator => ShimKind.ActivityIndicator
       case WidgetKind.Slider            => ShimKind.Slider
       case WidgetKind.SecureField       => ShimKind.SecureField
+      case WidgetKind.TextArea          => ShimKind.TextArea
       case WidgetKind.Picker            => ShimKind.Picker
       case WidgetKind.ZStack            => ShimKind.ZStack
       case WidgetKind.SegmentedControl  => ShimKind.SegmentedControl
@@ -374,6 +375,8 @@ final class AppleRenderer extends Renderer {
       case Prop.OpenUrl(url) => Zone(Shim.sui_set_open_url(handle, toCString(url)))
 
       // The label beside the stepper shows Steps.digits(by) decimals, the rule every renderer shares.
+      case Prop.Lines(count) => Shim.sui_set_lines(handle, count)
+
       case Prop.Step(by) => Shim.sui_set_step(handle, by, Steps.digits(by))
 
       case Prop.View(view) => platformViews.setView(handle, view)
