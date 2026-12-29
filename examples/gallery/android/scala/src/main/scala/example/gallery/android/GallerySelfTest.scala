@@ -152,6 +152,12 @@ object GallerySelfTest {
         findAll(screen) { case e: EditText => e.getHint == h; case _ => false }.map(_.asInstanceOf[EditText])
       )
     def focusedInputs = inputs.map(_.isFocused)
+    // Where the keyboard starts, in the window; the window's own height when there is none.
+    def keyboardTop: Int = {
+      val decor = activity.getWindow.getDecorView
+      decor.getHeight - Option(decor.getRootWindowInsets)
+        .fold(0)(_.getInsets(_root_.android.view.WindowInsets.Type.ime()).bottom)
+    }
     // The TextArea, how tall it was at first, and how much taller than it its text is.
     def area: Option[EditText] =
       findAll(screen) { case e: EditText => e.getHint == "Notes"; case _ => false }.headOption
@@ -371,7 +377,22 @@ object GallerySelfTest {
           click("Write a note")
         },
         Await(3000, () => area.exists(keyboardOn)),
-        () => area.foreach(e => { val _ = e.getText.append("one\ntwo\nthree") }),
+        // The keyboard slides in; what it covers is known once it has stopped.
+        Await(3000, () => keyboardTop < activity.getWindow.getDecorView.getHeight),
+        () => {
+          val bottom = area.fold(Int.MaxValue) { e =>
+            val p = new Array[Int](2)
+            e.getLocationInWindow(p)
+            p(1) + e.getHeight
+          }
+          val window = activity.getWindow.getDecorView.getHeight
+          check(
+            "the keyboard comes up, and the field being typed in is above it",
+            keyboardTop < window && bottom <= keyboardTop,
+            s"the note ends at $bottom, the keyboard starts at $keyboardTop, the window is $window high"
+          )
+          area.foreach(e => { val _ = e.getText.append("one\ntwo\nthree") })
+        },
         () => {
           check(
             "text area: three typed lines reach the app and fit a TextArea of three",

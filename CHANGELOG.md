@@ -28,6 +28,16 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
   on and off. A `RadioGroup` or `SegmentedControl` on Android, and a `RadioGroup` or `Stepper` on
   Apple, now turn off with everything in them.
 
+### On a phone
+
+- **The keyboard no longer covers what you type.** On iPhone, a `Scroll`, a `LazyColumn` or a `TextArea`
+  makes room for it and the field with the focus is scrolled into view; a drag down onto the keyboard
+  puts it away. On Android the screen ends where the keyboard starts, for an app on `ThicketActivity`.
+- **Changed on iPhone:** a `Checkbox` is a box to tick with its words beside it, pressed anywhere, not
+  a switch. A `Toggle` is still the switch.
+- **Changed on iPhone:** a `Button` and a `Picker` are at least 44 points each way, follow the text size
+  the user chose, and take the lines a long title needs (#180).
+
 ### If you wrote your own renderer
 
 `Prop` has five new cases: `Input`, `Lines`, `OnSubmit`, `Focused` and `OnFocusChange`. `WidgetKind` has
