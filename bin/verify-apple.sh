@@ -52,6 +52,15 @@ set -uo pipefail
 
 [ "$(uname -s)" = Darwin ] || { echo "bin/verify-apple.sh needs macOS with Xcode" >&2; exit 2; }
 
+# One heavy run at a time on a Mac that is shared: with another project's tests, or with a CI job
+# while this is run by hand (both use the same simulator, and the second one fails). Taken only
+# where the file exists: `touch ~/.mac-heavy.lock` turns it on.
+lock="$HOME/.mac-heavy.lock"
+if [ -e "$lock" ] && [ -z "${THICKET_MAC_LOCKED:-}" ]; then
+  echo "== taking $lock, or waiting for the run that has it =="
+  THICKET_MAC_LOCKED=1 exec lockf -k -n "$lock" "$0" "$@"
+fi
+
 cd "$(dirname "$0")/.."
 root=$(pwd)
 device="${1:-iPhone 17}"
