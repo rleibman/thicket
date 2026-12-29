@@ -38,6 +38,14 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 - **Changed on iPhone:** a `Button` and a `Picker` are at least 44 points each way, follow the text size
   the user chose, and take the lines a long title needs (#180).
 
+### Leaving the app
+
+- **Time to finish:** `BackgroundWork.begin("save")(onExpired)` keeps a phone from stopping the app in the
+  middle of a save or an upload: about 30 seconds on iOS, about a minute on Android, which needs one
+  line in the manifest and no permission.
+- **The app switcher:** `ScreenPrivacy.hideInSwitcher(true)` keeps the screen's content out of it, on iOS
+  and Android. On Android, opened straight from the app, it still shows the live screen.
+
 ### If you wrote your own renderer
 
 `Prop` has five new cases: `Input`, `Lines`, `OnSubmit`, `Focused` and `OnFocusChange`. `WidgetKind` has

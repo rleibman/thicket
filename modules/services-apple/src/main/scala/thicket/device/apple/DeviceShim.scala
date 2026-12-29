@@ -18,6 +18,9 @@ private[thicket] object DeviceShim {
 
   def thk_dev_lifecycle_start(changed: IntCb, ctx: Long): CInt = extern
   def thk_dev_on_terminate(terminating: VoidCb, ctx: Long): Unit = extern
+  def thk_dev_work_begin(name: CString, expired: VoidCb, ctx: Long): CInt = extern
+  def thk_dev_work_end(): Unit = extern
+  def thk_dev_hide_in_switcher(hide: CInt): Unit = extern
   def thk_dev_permission_missing(permission: CInt): CString = extern
   @blocking
   def thk_dev_permission_status(permission: CInt): CInt = extern
@@ -30,5 +33,8 @@ private[thicket] object DeviceShim {
   def thk_dev_test_miniaturize(miniaturized: CInt): CInt = extern
   def thk_dev_test_screen_locked(): CInt = extern
   def thk_dev_test_location_listeners(): CInt = extern
+  def thk_dev_test_work_held(): CInt = extern
+  def thk_dev_test_work_expire(): Unit = extern
+  def thk_dev_test_covers(away: CInt): CInt = extern
   def thk_dev_test_terminate(): Unit = extern
 }

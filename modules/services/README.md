@@ -10,6 +10,7 @@ the packages did not change (#171, [CHANGELOG](../../CHANGELOG.md)).
 | [Secrets](docs/secrets.md) | `thicket.secrets` | the Secret Service | the Android Keystore | the Keychain |
 | [Lifecycle, permissions](docs/device.md) | `thicket.device` | `GtkApp`'s window | `ThicketActivity` | the scene or window, through Swift |
 | [Clipboard](docs/clipboard.md) | `thicket.clipboard` | `GdkClipboard` | `ClipboardManager` | the general pasteboard |
+| [Leaving the app](docs/leaving.md) | `thicket.device` | `BackgroundWork.unlimited`, `ScreenPrivacy.unavailable` | a started service; the switcher's blank card | a background task, a cover on iOS |
 | [Haptics](docs/haptics.md) | `thicket.haptics` | `Haptics.none` | `performHapticFeedback` | feedback generators, the trackpad |
 | [Pickers](docs/pickers.md) | `thicket.pickers` | `GtkFileDialog` | photo picker, Storage Access Framework | PhotosUI, open and save panels, through Swift |
 | [Share](docs/share.md) | `thicket.share` | `Share.unavailable` | `ACTION_SEND` | the share sheet |

@@ -16,6 +16,8 @@
         <provider android:name="thicket.share.android.ThicketFileProvider"
                   android:authorities="${applicationId}.thicket.files"
                   android:exported="false" android:grantUriPermissions="true" />
+        <!-- Runs while the gallery finishes work it was left in the middle of (thicket-services-android). -->
+        <service android:name="thicket.device.android.ThicketWorkService" android:exported="false" />
         <!-- A share target, so the self-test is the app on the other end of a share. -->
         <activity android:name="example.gallery.android.ShareTargetActivity" android:exported="true"
                   android:label="Thicket gallery inbox">

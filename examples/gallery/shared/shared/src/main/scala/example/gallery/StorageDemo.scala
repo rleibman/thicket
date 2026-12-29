@@ -17,7 +17,7 @@
 package example.gallery
 
 import thicket.core.UiThread
-import thicket.device.Device
+import thicket.device.{BackgroundWork, Device, ScreenPrivacy}
 import thicket.location.Location
 import thicket.motion.Motion
 import thicket.clipboard.Clipboard
@@ -61,6 +61,8 @@ import java.util.concurrent.{Executors, ThreadFactory}
   *   the share sheet: Android's chooser, files served by Thicket's own provider; on GTK, `Share.unavailable`.
   * @param cameraPreview
   *   a live camera preview (`docs/17`): Camera2 on Android; on GTK, `CameraPreview.unavailable` until its own.
+  * @param leaving
+  *   time to finish work when the user leaves, and hiding the screen in the app switcher.
   */
 final case class Services(
   storage:       Storage,
@@ -74,7 +76,8 @@ final case class Services(
   pickers:       Option[(Photos, Documents)] = None,
   camera:        Option[Camera] = None,
   share:         Option[Share] = None,
-  cameraPreview: Option[CameraPreview] = None
+  cameraPreview: Option[CameraPreview] = None,
+  leaving:       Option[(BackgroundWork, ScreenPrivacy)] = None
 )
 
 /** The Storage section's state: a launch counter in preferences, and a table of notes in SQLite.

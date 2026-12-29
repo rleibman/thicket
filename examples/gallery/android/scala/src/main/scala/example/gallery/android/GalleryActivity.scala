@@ -22,7 +22,7 @@ import _root_.android.view.View
 import _root_.android.widget.TextView
 import example.gallery.{Gallery, Services}
 import thicket.core.AppRoot
-import thicket.device.android.AndroidDevice
+import thicket.device.android.{AndroidBackgroundWork, AndroidDevice, AndroidScreenPrivacy}
 import thicket.location.android.AndroidLocation
 import thicket.motion.android.AndroidMotion
 import thicket.clipboard.android.AndroidClipboard
@@ -68,7 +68,8 @@ class GalleryActivity extends ThicketActivity {
           },
           camera = Some(AndroidCamera(this)),
           share = Some(AndroidShare(this)),
-          cameraPreview = Some(AndroidCameraPreview(this, device))
+          cameraPreview = Some(AndroidCameraPreview(this, device)),
+          leaving = Some(AndroidBackgroundWork(this) -> AndroidScreenPrivacy)
         )
       ),
       nativeView = NativeLabel(_)

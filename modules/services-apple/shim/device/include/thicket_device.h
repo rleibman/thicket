@@ -29,6 +29,18 @@ int32_t thk_dev_lifecycle_start(thk_dev_int_cb changed, int64_t ctx);
    Once per process. iOS rarely sends it; macOS sends it from NSApp.terminate. */
 void thk_dev_on_terminate(thk_dev_void_cb terminating, int64_t ctx);
 
+/* --- leaving ----------------------------------------------------------------- */
+/* Leaving the app: finishing work, and hiding the screen in the app switcher. */
+/* Asks for time to go on when the app is left: 1 given, 0 none. One request at a time. `expired` is
+   called on the main thread when iOS takes it back, and the request is over then. macOS: keeps App
+   Nap and sudden termination away, and never expires. */
+int32_t thk_dev_work_begin(const char *name, thk_dev_void_cb expired, int64_t ctx);
+/* The work is done. Nothing if there is no request. */
+void thk_dev_work_end(void);
+/* iOS: covers every scene while it is not active, which is before iOS takes the app switcher's
+   picture. macOS: nothing. */
+void thk_dev_hide_in_switcher(int32_t hide);
+
 /* --- permissions ------------------------------------------------------------- */
 /* What the app must declare before it may ask, or "" when nothing is missing: an Info.plist
    usage key (iOS terminates an app that asks without one), or an app bundle (notifications).
@@ -72,6 +84,13 @@ int32_t thk_dev_test_miniaturize(int32_t miniaturized);
 int32_t thk_dev_test_screen_locked(void);
 /* How many location listeners the library has: the manager is updating while it is not 0. */
 int32_t thk_dev_test_location_listeners(void);
+/* 1 while a request for time to finish work is held from the system. */
+int32_t thk_dev_test_work_held(void);
+/* What the system does when the time is up. */
+void thk_dev_test_work_expire(void);
+/* iOS: posts UIScene's will-deactivate (1) or did-activate (0) notification for each scene and
+   returns how many covers are up. macOS: 0. */
+int32_t thk_dev_test_covers(int32_t away);
 /* macOS: NSApp.terminate, the real path; the process exits after the will-terminate
    observers run. iOS: posts UIApplication.willTerminateNotification, since an app may not
    end itself and simctl's terminate kills it without one. */

@@ -18,7 +18,7 @@ package example.gallery
 
 import scala.util.Try
 import thicket.device.{AppState, Permission, PermissionStatus}
-import thicket.device.apple.{AppleDevice, AppleLifecycle, ApplePermissions}
+import thicket.device.apple.{AppleBackgroundWork, AppleDevice, AppleLifecycle, ApplePermissions, IosScreenPrivacy}
 import thicket.renderer.apple.AppleApp
 import thicket.signals.{Owner, Signal}
 
@@ -54,6 +54,49 @@ object GalleryDeviceChecks {
     loop()
   }
 
+  /** The Leaving section: iOS is asked for time while there is work, and only then; and the cover is up while the app
+    * is not the one in use, if it was asked for.
+    */
+  private def leaving(
+    check: Check,
+    click: String => Boolean,
+    texts: () => List[String]
+  ): Unit = {
+    import AppleBackgroundWork.testing
+    def says(t: String) = texts().contains(t)
+    val _ = click("Start the work")
+    check("work under way: the system is holding time for it", testing.held && says(LeavingDemo.running), "")
+    val _ = click("Finish the work")
+    check("work finished: the time is given back", !testing.held && says(LeavingDemo.finished), "")
+    val _ = click("Start the work")
+    testing.expire()
+    check(
+      "the time is up: the work hears, and the time is given back",
+      !testing.held && says(LeavingDemo.expired),
+      ""
+    )
+    if ios then {
+      val before = IosScreenPrivacy.testing.covers(away = true)
+      val _ = IosScreenPrivacy.testing.covers(away = false)
+      val _ = click("Hide in the switcher")
+      val away = IosScreenPrivacy.testing.covers(away = true)
+      val back = IosScreenPrivacy.testing.covers(away = false)
+      val _ = click("Show in the switcher")
+      val after = IosScreenPrivacy.testing.covers(away = true)
+      val _ = IosScreenPrivacy.testing.covers(away = false)
+      check(
+        "asked to hide in the app switcher: covered while the app is left, and only then",
+        before == 0 && away == 1 && back == 0 && after == 0,
+        s"covers $before, then $away left, $back back, $after when no longer asked"
+      )
+    } else
+      check(
+        "no app switcher to hide from, and the section says so",
+        says(s"App switcher: ${LeavingDemo.noHiding}"),
+        ""
+      )
+  }
+
   private def lc: AppState = AppleLifecycle.state.now
 
   def run(
@@ -70,6 +113,7 @@ object GalleryDeviceChecks {
       case Some(demo) =>
         def onScreen(t: String) = texts().contains(t)
         check("the Apple host provides lifecycle and permissions", true, "")
+        leaving(check, click, texts)
         val locked = AppleDevice.testing.screenLocked
         if locked then
           println(

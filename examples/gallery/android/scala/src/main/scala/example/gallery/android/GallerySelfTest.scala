@@ -24,6 +24,7 @@ import example.gallery.{
   ClipboardDemo,
   DeviceDemo,
   Gallery,
+  LeavingDemo,
   LocationDemo,
   MotionDemo,
   PickersDemo,
@@ -38,7 +39,7 @@ import thicket.http.android.AndroidHttpBackend
 import thicket.core.Reconciler
 import thicket.core.dsl.*
 import thicket.device.{AppState, Availability, Permission}
-import thicket.device.android.{AndroidLifecycle, AndroidPermissions}
+import thicket.device.android.{AndroidLifecycle, AndroidPermissions, ThicketWorkService}
 import thicket.renderer.android.ThicketActivity
 import thicket.secrets.android.AndroidSecrets
 import thicket.secrets.testing.SecretsConformance
@@ -719,7 +720,11 @@ object GallerySelfTest {
       ) ++ deviceSteps(activity, () => texts, click) ++ locationSteps(activity, () => texts) ++ motionSteps(
         activity,
         () => texts
-      ) ++ clipboardSteps(() => texts, click) ++ pickerSteps(activity, () => texts, click) ++
+      ) ++ leavingSteps(activity, () => texts, click) ++ clipboardSteps(() => texts, click) ++ pickerSteps(
+        activity,
+        () => texts,
+        click
+      ) ++
         shareSteps(() => texts, click) ++ previewSteps(activity, () => texts, click) ++ List(() => {
           if httpPort > 0 then {
             httpWorker.start()
@@ -988,6 +993,52 @@ object GallerySelfTest {
     * `ClipboardManager`: each paste must show that round's copy. Haptics are played through `performHapticFeedback`,
     * whose answer says whether the system played them.
     */
+  /** The Leaving section: the service runs while there is work and only then, and Android ending it is the time being
+    * up. That the picture in the app switcher is blank can't be read from inside: `modules/services/docs/leaving.md`.
+    */
+  private def leavingSteps(
+    activity: GalleryActivity,
+    texts:    () => List[String],
+    click:    String => Unit
+  ): List[() => Unit] = {
+    val service = _root_.android.content.Intent(activity, classOf[ThicketWorkService])
+    // Deprecated for looking at other apps; it still answers for one's own.
+    @scala.annotation.nowarn("cat=deprecation")
+    def running: Boolean =
+      activity
+        .getSystemService(classOf[_root_.android.app.ActivityManager]).getRunningServices(Int.MaxValue)
+        .toArray.exists {
+          case i: _root_.android.app.ActivityManager.RunningServiceInfo =>
+            i.service.getClassName == classOf[ThicketWorkService].getName
+          case _ => false
+        }
+    List(
+      () => click("Start the work"),
+      Await(3000, () => running),
+      () => {
+        check("work under way: Thicket's service is running", running && texts().contains(LeavingDemo.running))
+        click("Finish the work")
+      },
+      Await(3000, () => !running),
+      () => {
+        check("work finished: the service is gone", !running && texts().contains(LeavingDemo.finished))
+        click("Start the work")
+      },
+      Await(3000, () => running),
+      () => { val _ = activity.stopService(service) },
+      Await(3000, () => texts().contains(LeavingDemo.expired)),
+      () => {
+        check(
+          "the service ended by someone else: the work hears that its time is up",
+          texts().contains(LeavingDemo.expired),
+          texts().filter(_.startsWith("Work")).toString
+        )
+        click("Hide in the switcher")
+        click("Show in the switcher")
+      }
+    )
+  }
+
   private def clipboardSteps(
     texts: () => List[String],
     click: String => Unit
