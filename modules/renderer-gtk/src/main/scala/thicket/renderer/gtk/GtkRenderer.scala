@@ -52,7 +52,7 @@ final class GtkRenderer extends Renderer {
   }
 
   /** Entries across every per-handle table. For the self-tests: it must come back down when widgets go. */
-  def tableEntries: Int = perHandleMaps.map(_.size).sum + perHandleSets.map(_.size).sum + textAreas.size
+  def tableEntries: Int = perHandleMaps.map(_.size).sum + perHandleSets.map(_.size).sum + textAreas.size + pictures.size
 
   private val kinds = perHandle[WidgetKind]
   private val tapIds = perHandle[Long]
@@ -69,6 +69,7 @@ final class GtkRenderer extends Renderer {
   private val focusOnMap = perHandle[Long]
   private val wantsFocus = perHandleSet
   private val textAreas = new TextAreas
+  private val pictures = new Pictures
 
   // An Alert's state, keyed by its placeholder handle. The GtkAlertDialog itself does not
   // exist until `present`, because GtkAlertDialog is a GObject and cannot be a Handle.
@@ -792,36 +793,7 @@ final class GtkRenderer extends Renderer {
       case Prop.Fill(color) =>
         color.foreach(c => applyCss(handle, s"background-image: none; background-color: ${hex(c)};"))
 
-      case Prop.Picture(source) =>
-        val picture = handle.asInstanceOf[Ptr[GtkPicture]]
-        source match {
-          case None                             => gtk_picture_set_paintable(picture, null)
-          case Some(ImageSource.FromFile(path)) =>
-            Zone(gtk_picture_set_filename(picture, toCString(path)))
-          case Some(ImageSource.FromBytes(data)) =>
-            // Decoding happens here, on the UI thread. For anything large an app should decode
-            // off-thread and hand over a file; see the note in the DSL.
-            //
-            // g_bytes_new copies, so it reads the array in place — no byte-by-byte copy into a
-            // zone first. Both the GBytes and the texture are released once the picture holds
-            // what it needs; neither was before, so every image set leaked the encoded and the
-            // decoded data (review 2026-10-20, P2-6).
-            if data.nonEmpty then {
-              val bytes = sn.gnome.glib.internal.g_bytes_new(
-                data.at(0).asInstanceOf[sn.gnome.glib.internal.gconstpointer],
-                data.length.toUSize.asInstanceOf[sn.gnome.glib.internal.gsize]
-              )
-              val texture = sn.gnome.gdk4.internal.gdk_texture_new_from_bytes(bytes, null)
-              sn.gnome.glib.internal.g_bytes_unref(bytes)
-              if texture != null then {
-                gtk_picture_set_paintable(
-                  picture,
-                  texture.asInstanceOf[Ptr[sn.gnome.gdk4.internal.GdkPaintable]]
-                )
-                g_object_unref(texture.asInstanceOf[gpointer])
-              }
-            }
-        }
+      case Prop.Picture(source) => pictures.set(handle, source)
 
       case Prop.Fit(fit) =>
         gtk_picture_set_content_fit(
@@ -1366,6 +1338,7 @@ final class GtkRenderer extends Renderer {
         Handles.release(lost)
     }
     textAreas.destroy(handle)
+    pictures.destroy(handle)
     // Before anything is freed: a focused text widget must be released by GTK's input
     // method first, or a Wayland race leaves it pointing at freed memory (#56).
     WaylandFocus.releaseBeforeDestroy(handle)

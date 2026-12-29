@@ -322,10 +322,9 @@ policy, the cache and the HTTP client stay in the app, where they already exist 
 they can be tested without a UI. A framework-owned fetcher would duplicate all of it and do
 it worse — and it is exactly the kind of thing that is impossible to remove later.
 
-**The one real limitation:** decoding happens on the UI thread. For a thumbnail that is
-fine; for anything large an app should decode off-thread and hand over a file path. Making
-the renderer decode asynchronously is worth doing, and is a renderer change rather than an
-API one.
+**Decoding.** A picture of more than 64 KB encoded is decoded on another thread and shown when
+it is ready, so a photo does not hold up the screen; a smaller one is there from the first frame.
+Nothing in the API says which: `ImageSource.decodedAtOnce` is the line.
 
 ## 11.10 How it scales, measured
 
