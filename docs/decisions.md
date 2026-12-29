@@ -72,6 +72,19 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-28 — **The Apple camera preview has run on a real camera: the Mac's (#148).**
+  - **Measured** at f5dd999, macOS 27.0.1, the owner answering the system's dialog
+    (`THICKET_PREVIEW_ASK=1`): the macOS gallery passes all 253 checks, the live ones for the first
+    time. Front camera 1920x1080; running with 6 frames after 1526 ms; a capture of 134 186 bytes
+    in 83 ms; stopped 260 ms after leaving the front, by the preview's own lifecycle; running
+    again 438 ms after coming back; unmounting stops it and mounting again starts a new one.
+  - **Not done:** no session has run on iOS (the simulator has no camera). The background stop
+    and `capture` have not been falsified on Apple.
+  - **#171 on the Mac:** `bin/verify-apple.sh` at the same commit passed 22 of 22 steps on the CI
+    runner, back after five weeks: the Keychain checks, which cannot pass over ssh, and 258 in the
+    iOS gallery. A run by hand failed `ios-gallery` ("Unable to boot device in current state:
+    Booted"): a CI job was using the same simulator. Two runs at once on one Mac do not work.
+
 - 2026-12-28 — **70 published modules become 32 (#171), for 0.6.0.**
   - **Why:** Maven Central limits the files an organisation publishes in a month, and a module
     costs 16 however small it is. This replaces 2026-10-21's "one module per service and
