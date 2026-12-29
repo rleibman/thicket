@@ -60,6 +60,12 @@ if [ -e "$lock" ] && [ -z "${THICKET_MAC_LOCKED:-}" ]; then
   echo "== taking $lock, or waiting for the run that has it =="
   THICKET_MAC_LOCKED=1 exec lockf -k -n "$lock" "$0" "$@"
 fi
+# A CI job cancelled while it waits leaves its lockf behind, which would start the tests later with
+# nobody reading them. Its parent is gone by then, so launchd (1) has adopted it: stop there.
+if [ -n "${THICKET_MAC_LOCKED:-}" ] && [ "$(ps -o ppid= -p "$PPID" | tr -d ' ')" = 1 ]; then
+  echo "whoever started this run is gone (a cancelled CI job?); not running" >&2
+  exit 1
+fi
 
 cd "$(dirname "$0")/.."
 root=$(pwd)
