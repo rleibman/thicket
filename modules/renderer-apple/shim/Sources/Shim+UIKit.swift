@@ -81,6 +81,7 @@ private final class Proxy: NSObject, UIGestureRecognizerDelegate {
   /// Return. That the event has a target is also what makes UIKit put the keyboard away after it.
   @objc func submitted(_ sender: UITextField) {
     if let s = submits[ObjectIdentifier(sender)] { s.cb(s.ctx) }
+    if sender.isFirstResponder { sender.resignFirstResponder() }
   }
 
   @objc func focusGained(_ sender: UITextField) {
