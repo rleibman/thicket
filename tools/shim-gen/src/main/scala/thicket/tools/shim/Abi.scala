@@ -235,7 +235,13 @@ object Abi {
       "TextLabel(",
       "an NSTextField / UILabel that keeps its Alignment"
     ),
-    built(3, "Button", "NSButton(title:", "UIButton(type:"),
+    built(
+      3,
+      "Button",
+      "NSButton(title:",
+      "titleButton(",
+      "UIKit: a UIButton whose title wraps, at least 44 pt high"
+    ),
     built(
       4,
       "TextField",
@@ -248,7 +254,7 @@ object Abi {
       "Checkbox",
       "NSButton(checkboxWithTitle:",
       "CheckboxView(",
-      "UIKit has no checkbox: a UISwitch captioned by a UILabel"
+      "UIKit has no checkbox: a control with a box and its words"
     ),
     built(6, "Scroll", "ScrollView(", "ScrollView(", "vertical"),
     built(7, "Divider", "NSBox(", "UIView(", "the shims' default: branch"),
@@ -266,7 +272,7 @@ object Abi {
       18,
       "Picker",
       "NSPopUpButton(",
-      "UIButton(",
+      "titleButton(",
       "UIKit: a menu-backed button, not UIPickerView — that is a wheel, wrong for a short list"
     ),
     built(
@@ -911,6 +917,31 @@ object Abi {
       Void,
       List(p("h", Handle), p("outTop", OutF64), p("outLeft", OutF64), p("outBottom", OutF64), p("outRight", OutF64)),
       doc = "A view's `safeAreaInsets`, as the platform reports them now."
+    ),
+    Fn(
+      "sui_set_keyboard",
+      Void,
+      List(p("height", F64)),
+      doc = "Test only, UIKit: says a keyboard `height` high has come up at the bottom of the screen, as the\n" +
+        "   system says it, or with 0 that it has gone. A simulator with the Mac's keyboard shows none."
+    ),
+    Fn(
+      "sui_keyboard_covers",
+      F64,
+      List(p("h", Handle)),
+      doc = "How much of a view's lower end the keyboard is over. 0 on AppKit."
+    ),
+    Fn(
+      "sui_set_text_size",
+      Void,
+      List(p("largest", I32)),
+      doc = "Test only, UIKit: the app's window at the largest accessibility text size (1), or at the user's own (0)."
+    ),
+    Fn(
+      "sui_title_cut",
+      F64,
+      List(p("h", Handle)),
+      doc = "How much taller a button's title is than the button; 0 or less when all of it shows. 0 on AppKit."
     ),
     Fn(
       "sui_set_extra_safe_area",

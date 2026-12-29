@@ -152,6 +152,10 @@ object Shim {
   def sui_height_constraint_count(h: Handle): CInt = extern
   def sui_get_insets(h: Handle, outTop: Ptr[CDouble], outLeft: Ptr[CDouble], outBottom: Ptr[CDouble], outRight: Ptr[CDouble]): Unit = extern
   def sui_get_safe_area(h: Handle, outTop: Ptr[CDouble], outLeft: Ptr[CDouble], outBottom: Ptr[CDouble], outRight: Ptr[CDouble]): Unit = extern
+  def sui_set_keyboard(height: CDouble): Unit = extern
+  def sui_keyboard_covers(h: Handle): CDouble = extern
+  def sui_set_text_size(largest: CInt): Unit = extern
+  def sui_title_cut(h: Handle): CDouble = extern
   def sui_set_extra_safe_area(top: CDouble, left: CDouble, bottom: CDouble, right: CDouble): Unit = extern
   def sui_send_mouse(h: Handle, kind: CInt, x: CDouble, y: CDouble): CInt = extern
   def sui_record_opened_urls(on: CInt): Unit = extern
