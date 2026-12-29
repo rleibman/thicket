@@ -72,6 +72,59 @@ object GalleryGtk {
     * shows several of each, and a renderer that collapsed them all into one widget would still satisfy a presence
     * check.
     */
+  /** The TextArea section. Its height is GTK's own, so each step waits for the layout after it. */
+  private def textAreaChecks(root: Ptr[GtkWidget])(next: => Unit): Unit = {
+    val area = GtkInspect.findAll(root)(GtkInspect.isTextView).head
+    def text(prefix: String) = GtkInspect.allTexts(root).find(_.startsWith(prefix)).getOrElse("")
+    def press(label: String) =
+      GtkInspect.click(
+        GtkInspect.findAll(root)(w => GtkInspect.isButton(w) && GtkInspect.allTexts(w) == List(label)).head
+      )
+    def hint = GtkInspect.findAll(root)(w => GtkInspect.isLabel(w) && GtkInspect.allTexts(w) == List("Notes")).head
+    def state = s"${GtkInspect.areaHeight(area)}; ${text("Note:")}; hint ${GtkInspect.isVisible(hint)}"
+    val (height, _) = GtkInspect.areaHeight(area)
+    def overflow = GtkInspect.areaHeight(area)._2
+
+    check("text area: its placeholder shows while it is empty", GtkInspect.isVisible(hint), state)
+    press("Write a note")
+    GtkInspect.typeText(area, "one\ntwo\nthree")
+    GtkApp.postToUiAfter(200) { () =>
+      check(
+        "text area: three typed lines reach the app and fit a TextArea of three, the placeholder gone",
+        text("Note:") == "Note: 3 lines" && height > 0 && overflow <= 0 && !GtkInspect.isVisible(hint) &&
+          GtkInspect.hasFocus(area) && text("Focus:") == "Focus: note",
+        s"$state; ${text("Focus:")}"
+      )
+      GtkInspect.typeText(area, "\nfour")
+      GtkApp.postToUiAfter(200) { () =>
+        check(
+          "text area: a fourth line scrolls inside it, and it is no taller",
+          text("Note:") == "Note: 4 lines" && overflow > 0 && GtkInspect.areaHeight(area)._1 == height,
+          s"$state; was $height tall"
+        )
+        press("Long note")
+        val written = GtkInspect.areaText(area)
+        press("Clear note")
+        check(
+          "text area: the app writes it and clears it, and the placeholder is back",
+          written == Gallery.longNote && GtkInspect.areaText(area).isEmpty && GtkInspect.isVisible(hint) &&
+            text("Note:") == "Note: 0 lines",
+          s"${written.length} characters; $state"
+        )
+        press("Fields on or off")
+        val off = GtkInspect.isSensitive(area)
+        press("Fields on or off")
+        press("Let go")
+        check(
+          "text area: a signal turns it off and on, and the app takes its focus",
+          !off && GtkInspect.isSensitive(area) && !GtkInspect.hasFocus(area) && text("Focus:") == "Focus: none",
+          s"on while off: $off; ${text("Focus:")}"
+        )
+        next
+      }
+    }
+  }
+
   /** The Text input section: what GTK's input method is told, Return through "activate", and the focus asked of GTK. */
   private def textInputChecks(root: Ptr[GtkWidget]): Unit = {
     def field(hint: String) =
@@ -137,6 +190,7 @@ object GalleryGtk {
       "Button — roles, and one disabled",
       "TextField and SecureField",
       Gallery.inputSection,
+      Gallery.areaSection,
       "Checkbox and Toggle",
       "Picker — a choice from a fixed list",
       "DatePicker — a day, in the platform's own chooser",
@@ -520,7 +574,9 @@ object GalleryGtk {
     // claim that it is drawn on top; and the stack's size is the largest child's, which is
     // what `measure` on every overlay buys — without it a GtkOverlay with no main child
     // measures 0x0 and the whole section collapses.
-    val stacks = GtkInspect.findAll(root)(GtkInspect.isOverlay)
+    // Not the TextArea's overlay, which holds its placeholder.
+    val stacks =
+      GtkInspect.findAll(root)(w => GtkInspect.isOverlay(w) && GtkInspect.findAll(w)(GtkInspect.isTextView).isEmpty)
     check("two GtkOverlays for the two ZStacks", stacks.length == 2, s"${stacks.length} overlays")
     stacks.headOption.foreach { badge =>
       val kids = GtkInspect.children(badge)
@@ -586,8 +642,10 @@ object GalleryGtk {
     platformChecks(root)
     previewChecks(root)
     storageChecks(root)(
-      deviceChecks(root)(
-        locationChecks(root)(motionChecks(root)(clipboardChecks(root)(pickerChecks(root)(presentedAndNav(root)))))
+      textAreaChecks(root)(
+        deviceChecks(root)(
+          locationChecks(root)(motionChecks(root)(clipboardChecks(root)(pickerChecks(root)(presentedAndNav(root)))))
+        )
       )
     )
   }

@@ -52,7 +52,7 @@ final class GtkRenderer extends Renderer {
   }
 
   /** Entries across every per-handle table. For the self-tests: it must come back down when widgets go. */
-  def tableEntries: Int = perHandleMaps.map(_.size).sum + perHandleSets.map(_.size).sum
+  def tableEntries: Int = perHandleMaps.map(_.size).sum + perHandleSets.map(_.size).sum + textAreas.size
 
   private val kinds = perHandle[WidgetKind]
   private val tapIds = perHandle[Long]
@@ -68,6 +68,7 @@ final class GtkRenderer extends Renderer {
   /** The "map" handler of a field that was asked to take the focus before it was on screen. */
   private val focusOnMap = perHandle[Long]
   private val wantsFocus = perHandleSet
+  private val textAreas = new TextAreas
 
   // An Alert's state, keyed by its placeholder handle. The GtkAlertDialog itself does not
   // exist until `present`, because GtkAlertDialog is a GObject and cannot be a Handle.
@@ -250,6 +251,8 @@ final class GtkRenderer extends Renderer {
           gtk_entry_set_visibility(e.asInstanceOf[Ptr[GtkEntry]], Handles.gbool(false))
           e
 
+        case WidgetKind.TextArea => textAreas.create()
+
         // Range is sent as a prop immediately afterwards; these are placeholder bounds so
         // the widget exists in a valid state. The step is a hundredth of the default
         // range, which is what a keyboard arrow moves.
@@ -395,6 +398,12 @@ final class GtkRenderer extends Renderer {
                 gtk_editable_set_text(editable, toCString(v))
                 suppress -= handle
               }
+            case Some(WidgetKind.TextArea) =>
+              if textAreas.text(handle) != v then {
+                suppress += handle
+                textAreas.setText(handle, v)
+                suppress -= handle
+              }
             case _ => ()
           }
         }
@@ -402,6 +411,9 @@ final class GtkRenderer extends Renderer {
       case Prop.Placeholder(v) =>
         if isEntryKind(handle) then
           Zone(gtk_entry_set_placeholder_text(handle.asInstanceOf[Ptr[GtkEntry]], toCString(v)))
+        else if textAreas.has(handle) then textAreas.setPlaceholder(handle, v)
+
+      case Prop.Lines(count) => if textAreas.has(handle) then textAreas.setLines(handle, count)
 
       case Prop.OnTextChange(f) =>
         editIds.get(handle) match {
@@ -410,11 +422,12 @@ final class GtkRenderer extends Renderer {
             val id = Handles.registerValued(s => f(s))
             editIds(handle) = id
             Handles.bindTextSource(id, () => readText(handle), () => suppress.contains(handle))
-            Handles.connect(handle, "changed", Handles.changedPtr, id)
+            val source = if textAreas.has(handle) then textAreas.buffer(handle) else handle
+            Handles.connect(source, "changed", Handles.changedPtr, id)
         }
 
-      case Prop.Input(input) if isEntryKind(handle) => applyInput(handle, input)
-      case Prop.Input(_)                            => ()
+      case Prop.Input(input) if isEntryKind(handle) || textAreas.has(handle) => applyInput(handle, input)
+      case Prop.Input(_)                                                     => ()
 
       case Prop.OnSubmit(f) =>
         submitIds.get(handle) match {
@@ -444,14 +457,15 @@ final class GtkRenderer extends Renderer {
         }
 
       case Prop.Focused(true) =>
-        if gtk_widget_get_mapped(handle).asInstanceOf[CInt] != 0 then { val _ = gtk_widget_grab_focus(handle) }
-        else {
+        if gtk_widget_get_mapped(handle).asInstanceOf[CInt] != 0 then {
+          val _ = gtk_widget_grab_focus(focusTarget(handle))
+        } else {
           wantsFocus += handle
           if !focusOnMap.contains(handle) then {
             val id = Handles.register { () =>
               if wantsFocus.contains(handle) then {
                 wantsFocus -= handle
-                val _ = gtk_widget_grab_focus(handle)
+                val _ = gtk_widget_grab_focus(focusTarget(handle))
               }
             }
             focusOnMap(handle) = id
@@ -863,7 +877,7 @@ final class GtkRenderer extends Renderer {
         Zone {
           gtk_widget_set_tooltip_text(handle, toCString(text))
           gtk_accessible_update_property(
-            handle.asInstanceOf[Ptr[GtkAccessible]],
+            focusTarget(handle).asInstanceOf[Ptr[GtkAccessible]],
             GtkAccessibleProperty.GTK_ACCESSIBLE_PROPERTY_LABEL,
             toCString(text),
             -1
@@ -1262,7 +1276,10 @@ final class GtkRenderer extends Renderer {
     }
   }
 
-  private def readText(handle: Handle): String = {
+  private def readText(handle: Handle): String =
+    if textAreas.has(handle) then textAreas.text(handle) else readEntry(handle)
+
+  private def readEntry(handle: Handle): String = {
     val t = gtk_editable_get_text(handle.asInstanceOf[Ptr[GtkEditable]])
     if t == null then "" else fromCString(t)
   }
@@ -1288,6 +1305,10 @@ final class GtkRenderer extends Renderer {
     box
   }
 
+  /** The widget that takes the keyboard: a TextArea's is inside its scroller. */
+  private def focusTarget(handle: Handle): Handle =
+    if textAreas.has(handle) then textAreas.view(handle) else handle
+
   /** Whether the keyboard focus is on `handle` or inside it: a GtkEntry's is on the GtkText it holds. */
   private def holdsFocus(handle: Handle): Boolean = {
     val root = gtk_widget_get_root(handle)
@@ -1302,10 +1323,8 @@ final class GtkRenderer extends Renderer {
     handle: Handle,
     input:  TextInput
   ): Unit = {
-    val entry = handle.asInstanceOf[Ptr[GtkEntry]]
     val secure = kinds.get(handle).contains(WidgetKind.SecureField)
-    gtk_entry_set_input_purpose(
-      entry,
+    val purpose =
       input.keyboard match {
         case Keyboard.Number if secure => GtkInputPurpose.GTK_INPUT_PURPOSE_PIN
         case _ if secure               => GtkInputPurpose.GTK_INPUT_PURPOSE_PASSWORD
@@ -1316,7 +1335,6 @@ final class GtkRenderer extends Renderer {
         case Keyboard.Email            => GtkInputPurpose.GTK_INPUT_PURPOSE_EMAIL
         case Keyboard.Url              => GtkInputPurpose.GTK_INPUT_PURPOSE_URL
       }
-    )
     val capitals = input.capitalizes match {
       // Not GTK_INPUT_HINT_LOWERCASE for Off: that asks for capitals the user types to be made small.
       case Capitalization.Automatic | Capitalization.Off => GtkInputHints.GTK_INPUT_HINT_NONE
@@ -1326,7 +1344,15 @@ final class GtkRenderer extends Renderer {
     }
     val spelling =
       if input.correctsText then GtkInputHints.GTK_INPUT_HINT_NONE else GtkInputHints.GTK_INPUT_HINT_NO_SPELLCHECK
-    gtk_entry_set_input_hints(entry, capitals | spelling)
+    if textAreas.has(handle) then {
+      val view = textAreas.view(handle).asInstanceOf[Ptr[GtkTextView]]
+      gtk_text_view_set_input_purpose(view, purpose)
+      gtk_text_view_set_input_hints(view, capitals | spelling)
+    } else {
+      val entry = handle.asInstanceOf[Ptr[GtkEntry]]
+      gtk_entry_set_input_purpose(entry, purpose)
+      gtk_entry_set_input_hints(entry, capitals | spelling)
+    }
   }
 
   def destroy(handle: Handle): Unit = {
@@ -1339,6 +1365,7 @@ final class GtkRenderer extends Renderer {
         Handles.release(got)
         Handles.release(lost)
     }
+    textAreas.destroy(handle)
     // Before anything is freed: a focused text widget must be released by GTK's input
     // method first, or a Wayland race leaves it pointing at freed memory (#56).
     WaylandFocus.releaseBeforeDestroy(handle)

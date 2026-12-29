@@ -68,6 +68,7 @@ object Gallery {
     val email:    Var[String] = Var("")
     val code:     Var[String] = Var("")
     val sent:     Var[Int] = Var(0)
+    val note:     Var[String] = Var("")
     val inputsOn: Var[Boolean] = Var(true)
 
     /** A field got the focus or lost it. One that lost it clears [[focus]] only if it is still the one named. */
@@ -133,6 +134,11 @@ object Gallery {
 
   /** On the object so the self-tests can name it. */
   val inputSection: String = "Text input — what a field is for, Return, and the focus"
+
+  val areaSection: String = "TextArea — several lines, scrolling past its height"
+
+  /** What "Long note" writes: more lines than the area is tall. */
+  val longNote: String = (1 to 12).map(i => s"Line $i").mkString("\n")
 
   /** The date picker's starting date. A leap day, so a conversion that slips by one is visible as March 1. */
   val firstDue: CalendarDate = CalendarDate(2028, 2, 29)
@@ -288,6 +294,18 @@ object Gallery {
               Button("Focus the name", enabled = model.inputsOn)(model.focus.set(Some("name"))),
               Button("Let go")(model.focus.set(None)),
               Button("Fields on or off")(model.inputsOn.update(!_))
+            )
+          ),
+          section(Gallery.areaSection)(
+            // Three lines tall, on the same switch and the same focus as the fields above.
+            TextArea(model.note, placeholder = "Notes", lines = 3)(model.note.set)
+              .focused(model.focus.map(_.contains("note")))(model.holds("note"))
+              .enabled(model.inputsOn),
+            Label(model.note.map(n => s"Note: ${if n.isEmpty then 0 else n.count(_ == '\n') + 1} lines")),
+            Row(spacing = 8)(
+              Button("Write a note")(model.focus.set(Some("note"))),
+              Button("Long note")(model.note.set(Gallery.longNote)),
+              Button("Clear note")(model.note.set(""))
             )
           ),
           section("Checkbox and Toggle")(

@@ -296,6 +296,109 @@ private final class EditField: UITextField {
   }
 }
 
+/// A TextArea: a UITextView with the look of a rounded text field and a placeholder, neither of which
+/// UIKit gives it, as tall as `lines` of its font.
+private final class TextAreaView: UITextView, UITextViewDelegate {
+  var wantsFocus = false
+  let hint = UILabel()
+  var lines = 4 { didSet { invalidateIntrinsicContentSize() } }
+
+  init() {
+    super.init(frame: .zero, textContainer: nil)
+    font = .preferredFont(forTextStyle: .body)
+    adjustsFontForContentSizeCategory = true
+    textContainerInset = UIEdgeInsets(top: 7, left: 3, bottom: 7, right: 3)
+    layer.borderWidth = 1
+    layer.cornerRadius = 5
+    layer.borderColor = UIColor.separator.cgColor
+    hint.font = font
+    hint.adjustsFontForContentSizeCategory = true
+    hint.textColor = .placeholderText
+    hint.numberOfLines = 0
+    hint.isAccessibilityElement = false
+    addSubview(hint)
+    delegate = self
+    // A CGColor does not follow light and dark by itself.
+    registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (area: Self, _: UITraitCollection) in
+      area.layer.borderColor = UIColor.separator.resolvedColor(with: area.traitCollection).cgColor
+    }
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(textSizeChanged), name: UIContentSizeCategory.didChangeNotification, object: nil)
+  }
+
+  required init?(coder: NSCoder) { fatalError("not from a nib") }
+
+  @objc private func textSizeChanged() { invalidateIntrinsicContentSize() }
+
+  override var intrinsicContentSize: CGSize {
+    // Measured, not `lineHeight` times `lines`: the text view adds the font's leading to each line.
+    let sample = Array(repeating: "X", count: max(1, lines)).joined(separator: "\n") as NSString
+    let text = sample.boundingRect(
+      with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude),
+      options: [.usesLineFragmentOrigin, .usesFontLeading],
+      attributes: [.font: font ?? .preferredFont(forTextStyle: .body)], context: nil)
+    let height = text.height + textContainerInset.top + textContainerInset.bottom
+    return CGSize(width: UIView.noIntrinsicMetric, height: height.rounded(.up))
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    let x = textContainerInset.left + textContainer.lineFragmentPadding
+    let width = max(0, bounds.width - 2 * x)
+    let height = hint.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+    hint.frame = CGRect(x: x, y: textContainerInset.top, width: width, height: height)
+  }
+
+  func showHint() { hint.isHidden = !text.isEmpty }
+
+  var enabled = true {
+    didSet {
+      isEditable = enabled
+      isSelectable = enabled
+      if !enabled { resignFirstResponder() }
+      textColor = enabled ? .label : .tertiaryLabel
+    }
+  }
+
+  func textViewDidChange(_ textView: UITextView) {
+    showHint()
+    let id = ObjectIdentifier(self)
+    guard !suppressed.contains(id), let e = edits[id] else { return }
+    text.withCString { e.cb(e.ctx, $0) }
+  }
+
+  func textViewDidBeginEditing(_ textView: UITextView) {
+    if let f = focusChanges[ObjectIdentifier(self)] { f.cb(f.ctx, 1) }
+  }
+
+  func textViewDidEndEditing(_ textView: UITextView) {
+    if let f = focusChanges[ObjectIdentifier(self)] { f.cb(f.ctx, 0) }
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    guard window != nil, wantsFocus else { return }
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.wantsFocus, self.window != nil else { return }
+      self.wantsFocus = false
+      self.becomeFirstResponder()
+    }
+  }
+}
+
+/// What a text field and a text area both let the keyboard be told.
+private protocol KeyboardInput: UIView {
+  var keyboardType: UIKeyboardType { get set }
+  var autocapitalizationType: UITextAutocapitalizationType { get set }
+  var autocorrectionType: UITextAutocorrectionType { get set }
+  var spellCheckingType: UITextSpellCheckingType { get set }
+  var returnKeyType: UIReturnKeyType { get set }
+  var textContentType: UITextContentType! { get set }
+}
+
+extension UITextField: KeyboardInput {}
+extension UITextView: KeyboardInput {}
+
 /// The switch a Checkbox or a Toggle flips.
 private func switchOf(_ v: UIView) -> UISwitch? {
   (v as? UISwitch) ?? (v as? CheckboxView)?.toggle
@@ -1483,6 +1586,9 @@ public func sui_create(_ kind: Int32) -> UnsafeMutableRawPointer {
     f.isSecureTextEntry = true
     return retained(f)
 
+  case 29:
+    return retained(TextAreaView())
+
   default:
     // No UIKit separator type: a hairline view at the platform's own separator colour.
     let v = UIView()
@@ -1547,6 +1653,12 @@ public func sui_set_text(_ h: UnsafeMutableRawPointer, _ text: UnsafePointer<CCh
   case let sheet as SheetView:
     sheet.title = s
     sheet.host?.topViewController?.title = s
+  case let a as TextAreaView:
+    // As for a field: writing back what was typed would move the caret.
+    if a.text != s {
+      a.text = s
+      a.showHint()
+    }
   case let c as CheckboxView:
     c.label.text = s
     // VoiceOver reads the switch as "<caption>, switch button, on", as it would a labelled one.
@@ -1575,6 +1687,11 @@ public func sui_set_text(_ h: UnsafeMutableRawPointer, _ text: UnsafePointer<CCh
 
 @_cdecl("sui_set_placeholder")
 public func sui_set_placeholder(_ h: UnsafeMutableRawPointer, _ text: UnsafePointer<CChar>) {
+  if let a = view(h) as? TextAreaView {
+    a.hint.text = String(cString: text)
+    a.accessibilityHint = a.hint.text
+    a.setNeedsLayout()
+  }
   (view(h) as? UITextField)?.placeholder = String(cString: text)
 }
 
@@ -1583,7 +1700,7 @@ public func sui_set_text_input(
   _ h: UnsafeMutableRawPointer, _ keyboard: Int32, _ capitalizes: Int32, _ corrects: Int32, _ content: Int32,
   _ submit: Int32
 ) {
-  guard let f = view(h) as? UITextField else { return }
+  guard let f = view(h) as? KeyboardInput else { return }
   let keyboards: [UIKeyboardType] = [.default, .numberPad, .decimalPad, .phonePad, .emailAddress, .URL]
   let capitals: [UITextAutocapitalizationType] = [.sentences, .none, .words, .sentences, .allCharacters]
   let contents: [UITextContentType?] = [
@@ -1596,14 +1713,21 @@ public func sui_set_text_input(
   f.autocorrectionType = corrects != 0 ? .default : .no
   f.spellCheckingType = corrects != 0 ? .default : .no
   f.textContentType = contents[Int(content)]
-  f.returnKeyType = submits[Int(submit)]
+  // In a text area the key makes a new line, and has to say so.
+  f.returnKeyType = f is UITextView ? .default : submits[Int(submit)]
   if f.isFirstResponder { f.reloadInputViews() }
 }
 
 @_cdecl("sui_set_focused")
 public func sui_set_focused(_ h: UnsafeMutableRawPointer, _ on: Int32) {
-  guard let f = view(h) as? EditField else { return }
-  f.wantsFocus = on != 0 && f.window == nil
+  let f = view(h)
+  if let field = f as? EditField {
+    field.wantsFocus = on != 0 && f.window == nil
+  } else if let area = f as? TextAreaView {
+    area.wantsFocus = on != 0 && f.window == nil
+  } else {
+    return
+  }
   if on == 0 {
     if f.isFirstResponder { f.resignFirstResponder() }
   } else if f.window != nil {
@@ -1645,6 +1769,8 @@ public func sui_set_enabled(_ h: UnsafeMutableRawPointer, _ on: Int32) {
     v.label.isEnabled = on != 0
   } else if let g = view(h) as? RadioListView {
     g.enabled = on != 0
+  } else if let a = view(h) as? TextAreaView {
+    a.enabled = on != 0
   } else {
     (view(h) as? UIControl)?.isEnabled = on != 0
   }
@@ -1903,6 +2029,11 @@ public func sui_on_value_change(_ h: UnsafeMutableRawPointer, _ cb: @escaping su
 }
 
 // MARK: - stepper (#150)
+
+@_cdecl("sui_set_lines")
+public func sui_set_lines(_ h: UnsafeMutableRawPointer, _ count: Int32) {
+  (view(h) as? TextAreaView)?.lines = Int(count)
+}
 
 @_cdecl("sui_set_step")
 public func sui_set_step(_ h: UnsafeMutableRawPointer, _ by: Double, _ digits: Int32) {
@@ -2477,6 +2608,7 @@ public func sui_get_text(_ h: UnsafeMutableRawPointer) -> UnsafePointer<CChar>? 
   case let c as CheckboxView: s = c.label.text
   case let l as UILabel: s = l.text
   case let f as UITextField: s = f.text
+  case let a as TextAreaView: s = a.text
   case let b as UIButton: s = b.title(for: .normal)
   default: s = nil
   }
@@ -2486,7 +2618,7 @@ public func sui_get_text(_ h: UnsafeMutableRawPointer) -> UnsafePointer<CChar>? 
 @_cdecl("sui_is_text_bearing")
 public func sui_is_text_bearing(_ h: UnsafeMutableRawPointer) -> Int32 {
   let v = view(h)
-  return (v is UILabel || v is UITextField || v is UIButton || v is CheckboxView) ? 1 : 0
+  return (v is UILabel || v is UITextField || v is UIButton || v is CheckboxView || v is TextAreaView) ? 1 : 0
 }
 
 @_cdecl("sui_class_name")
@@ -2511,7 +2643,7 @@ public func sui_get_value(_ h: UnsafeMutableRawPointer) -> Double {
 
 @_cdecl("sui_get_text_input")
 public func sui_get_text_input(_ h: UnsafeMutableRawPointer) -> UnsafePointer<CChar>? {
-  guard let f = view(h) as? UITextField else { return nil }
+  guard let f = view(h) as? KeyboardInput else { return nil }
   let numbers = [
     f.keyboardType.rawValue, f.autocapitalizationType.rawValue, f.autocorrectionType.rawValue, f.returnKeyType.rawValue
   ]
@@ -2525,9 +2657,28 @@ public func sui_perform_return(_ h: UnsafeMutableRawPointer) {
   (view(h) as? UITextField)?.insertText("\n")
 }
 
+@_cdecl("sui_type_text")
+public func sui_type_text(_ h: UnsafeMutableRawPointer, _ text: UnsafePointer<CChar>) {
+  (view(h) as? TextAreaView)?.insertText(String(cString: text))
+}
+
+@_cdecl("sui_area_overflow")
+public func sui_area_overflow(_ h: UnsafeMutableRawPointer) -> Double {
+  guard let a = view(h) as? TextAreaView else { return -1e9 }
+  let fits = CGSize(width: a.bounds.width, height: .greatestFiniteMagnitude)
+  return Double(a.sizeThatFits(fits).height - a.bounds.height)
+}
+
+@_cdecl("sui_area_hint")
+public func sui_area_hint(_ h: UnsafeMutableRawPointer) -> UnsafePointer<CChar>? {
+  guard let a = view(h) as? TextAreaView, !a.hint.isHidden, let s = a.hint.text, !s.isEmpty else { return nil }
+  return scratch(s)
+}
+
 @_cdecl("sui_is_enabled")
 public func sui_is_enabled(_ h: UnsafeMutableRawPointer) -> Int32 {
-  ((view(h) as? UIControl)?.isEnabled ?? false) ? 1 : 0
+  if let a = view(h) as? TextAreaView { return a.enabled ? 1 : 0 }
+  return ((view(h) as? UIControl)?.isEnabled ?? false) ? 1 : 0
 }
 
 @_cdecl("sui_is_secure")
