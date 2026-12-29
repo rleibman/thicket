@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build both Apple shims and run every Apple self-test, on a Mac with Xcode (#45, #46).
 #
-#   bin/verify-apple.sh [device]          device defaults to 'iPhone 17'
+#   bin/verify-apple.sh [device]          device defaults to 'thicket-tests', an iPhone 17
+#                                          simulator of this script's own, created if it is missing
 #
 # The Swift in modules/renderer-apple/shim is otherwise only ever *written* on Linux: nothing
 # there can compile it, and #49 shipped a call to a helper that did not exist because of it.
@@ -69,7 +70,13 @@ fi
 
 cd "$(dirname "$0")/.."
 root=$(pwd)
-device="${1:-iPhone 17}"
+device="${1:-thicket-tests}"
+# Its own simulator rather than a stock one: Xcode's can be deleted or in use by something else
+# (the stock iPhone 17 was deleted halfway through a run, 2026-12-28).
+if [ "$device" = thicket-tests ] && ! xcrun simctl list devices available | grep -qF "    $device ("; then
+  echo "== creating the simulator $device =="
+  xcrun simctl create "$device" "iPhone 17" || exit 2
+fi
 out="$root/target/apple-verify"
 rm -rf "$out" && mkdir -p "$out"
 
