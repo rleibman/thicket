@@ -208,6 +208,19 @@ adding a module, ask whether it can be a package in one that exists.
 Counted 2026-12-28 on the Mac: `sbt 'set every version := "0.6.0"; publish; platforms/publish'`
 staged 32 POMs and 384 files, 128 of them artefacts, each of which `bin/release.sh` then signs.
 
+### 0.6.0 (2026-12-29)
+
+Tag `v0.6.0` on `af64664`: 32 modules, 512 files, 128 of them signed; deployment
+`2d1779b8-5eb1-4af6-b216-b5a12a6690c8`, validated, then published by hand.
+
+From Central alone, the same day, every thicket jar from `repo1.maven.org`: the GTK app ran
+(6,519,696 bytes); the Android app on the `s2test` emulator counted 0, then 1 after a tap; on the
+Mac, the macOS app showed its 320×192 window (4,880,840 bytes), the iOS app stayed up in the
+simulator, and the iPhone build linked (4,980,720 bytes, not signed, not run).
+
+0.5.0 (2026-12-28) and 0.4.0 (tagged, never published) have no entry of their own here; what they
+changed is in [CHANGELOG.md](../CHANGELOG.md).
+
 ### 0.3.0 (2026-12-01)
 
 Tag `v0.3.0` on `ee6071f`, the first release made with `bin/release.sh` from start to finish.
