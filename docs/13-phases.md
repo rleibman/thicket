@@ -110,3 +110,20 @@ inflated.
 
 The phases are ordered and sized relative to one another. They are not scheduled. Steer by
 working software and re-estimate from the actual slope.
+
+## 13.6 The road to 1.0.0 (agreed 2026-12-29)
+
+One release, built in three phases, with nothing published in between unless an app can't wait
+for a fix. Sanulejo, on Android and iPhone, is the app that proves it, in place of phase 6's
+meal-planner. **Windows is 1.1.0.**
+
+1. **What Sanulejo had to work around:** keyboard avoidance on iOS; text field options, submit,
+   focus and a multi-line field; `enabled` as a signal; a real tick box on iOS; app lock, local
+   notifications, network state, background time and hiding the screen in the app switcher;
+   images decoded off the UI thread.
+2. **The API to promise:** from 1.0 the app API (`dsl`, signals, services) is stable, while the
+   renderer contract (`Prop`, `WidgetKind`, `Renderer`) may change in a minor release. A review of
+   every public name and a compatibility check in CI; pull to refresh, swipe actions and list
+   sections; a published test kit; deep links and saved state.
+3. **Proof:** an accessibility pass, real phones, the budgets measured again, a docs site, then
+   1.0.0-RC1 in Sanulejo for a few weeks before 1.0.0.
