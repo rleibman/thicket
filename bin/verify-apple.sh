@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build both Apple shims and run every Apple self-test, on a Mac with Xcode (#45, #46).
 #
-#   bin/verify-apple.sh [device]          device defaults to 'iPhone 17'
+#   bin/verify-apple.sh [device]          device defaults to 'thicket-tests', an iPhone 17
+#                                          simulator of this script's own, created if it is missing
 #
 # The Swift in modules/renderer-apple/shim is otherwise only ever *written* on Linux: nothing
 # there can compile it, and #49 shipped a call to a helper that did not exist because of it.
@@ -60,10 +61,22 @@ if [ -e "$lock" ] && [ -z "${THICKET_MAC_LOCKED:-}" ]; then
   echo "== taking $lock, or waiting for the run that has it =="
   THICKET_MAC_LOCKED=1 exec lockf -k -n "$lock" "$0" "$@"
 fi
+# A CI job cancelled while it waits leaves its lockf behind, which would start the tests later with
+# nobody reading them. Its parent is gone by then, so launchd (1) has adopted it: stop there.
+if [ -n "${THICKET_MAC_LOCKED:-}" ] && [ "$(ps -o ppid= -p "$PPID" | tr -d ' ')" = 1 ]; then
+  echo "whoever started this run is gone (a cancelled CI job?); not running" >&2
+  exit 1
+fi
 
 cd "$(dirname "$0")/.."
 root=$(pwd)
-device="${1:-iPhone 17}"
+device="${1:-thicket-tests}"
+# Its own simulator rather than a stock one: Xcode's can be deleted or in use by something else
+# (the stock iPhone 17 was deleted halfway through a run, 2026-12-28).
+if [ "$device" = thicket-tests ] && ! xcrun simctl list devices available | grep -qF "    $device ("; then
+  echo "== creating the simulator $device =="
+  xcrun simctl create "$device" "iPhone 17" || exit 2
+fi
 out="$root/target/apple-verify"
 rm -rf "$out" && mkdir -p "$out"
 
