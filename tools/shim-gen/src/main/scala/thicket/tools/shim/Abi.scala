@@ -236,7 +236,13 @@ object Abi {
       "an NSTextField / UILabel that keeps its Alignment"
     ),
     built(3, "Button", "NSButton(title:", "UIButton(type:"),
-    built(4, "TextField", "NSTextField(string:", "UITextField("),
+    built(
+      4,
+      "TextField",
+      "PlainField(string:",
+      "EditField(",
+      "an NSTextField / a UITextField that takes the focus once shown"
+    ),
     built(
       5,
       "Checkbox",
@@ -252,7 +258,7 @@ object Abi {
     built(11, "ProgressBar", "NSProgressIndicator(", "UIProgressView("),
     built(12, "ActivityIndicator", "NSProgressIndicator(", "UIActivityIndicatorView(", "spins while mounted"),
     built(13, "Slider", "NSSlider(", "UISlider("),
-    built(14, "SecureField", "NSSecureTextField(", "UITextField(", "isSecureTextEntry on UIKit"),
+    built(14, "SecureField", "MaskedField(", "EditField(", "an NSSecureTextField; isSecureTextEntry on UIKit"),
     built(15, "ScrollHorizontal", "ScrollView(", "ScrollView(", "the axis is read at create"),
     built(16, "Alert", "AlertView(", "AlertView(", "a placeholder; NSAlert / UIAlertController at present"),
     built(17, "Sheet", "SheetView(", "SheetView(", "a container; a sheet window / a presented controller"),
@@ -360,7 +366,26 @@ object Abi {
   val properties: List[Fn] = List(
     setter("sui_set_text", "text"        -> Str),
     setter("sui_set_placeholder", "text" -> Str),
-    setter("sui_set_checked", "on"       -> I32),
+    setter(
+      "sui_set_text_input",
+      "keyboard"    -> I32,
+      "capitalizes" -> I32,
+      "corrects"    -> I32,
+      "content"     -> I32,
+      "submit"      -> I32
+    ).copy(doc =
+      "What a text field is for; the ordinals of Scala's enums.\n" +
+        "   keyboard: 0 Text, 1 Number, 2 Decimal, 3 Phone, 4 Email, 5 Url\n" +
+        "   capitalizes: 0 Automatic, 1 Off, 2 Words, 3 Sentences, 4 Characters\n" +
+        "   content: 0 none, 1 Username, 2 Password, 3 NewPassword, 4 OneTimeCode, 5 EmailAddress,\n" +
+        "   6 PhoneNumber, 7 PersonName, 8 StreetAddress, 9 PostalCode\n" +
+        "   submit: 0 Automatic, 1 Done, 2 Go, 3 Next, 4 Search, 5 Send"
+    ),
+    setter("sui_set_focused", "on" -> I32).copy(
+      doc = "Gives a text field the keyboard focus, once it is in a window if it is not yet, or takes it away."
+    ),
+    Fn("sui_is_focused", I32, List(p("h", Handle))),
+    setter("sui_set_checked", "on" -> I32),
     Fn("sui_get_checked", I32, List(p("h", Handle))),
     setter("sui_set_enabled", "on" -> I32),
     setter("sui_set_spacing", "dp" -> I32),
@@ -406,8 +431,11 @@ object Abi {
   )
 
   val events: List[Fn] = List(
-    setter("sui_on_tap", "cb"            -> VoidCb, "ctx"  -> I64),
-    setter("sui_on_text_change", "cb"    -> TextCb, "ctx"  -> I64),
+    setter("sui_on_tap", "cb"         -> VoidCb, "ctx" -> I64),
+    setter("sui_on_text_change", "cb" -> TextCb, "ctx" -> I64),
+    setter("sui_on_submit", "cb" -> VoidCb, "ctx" -> I64).copy(doc = "Return, in a text field."),
+    setter("sui_on_focus_change", "cb" -> BoolCb, "ctx" -> I64)
+      .copy(doc = "A text field got the focus (1) or lost it (0), whoever moved it."),
     setter("sui_on_checked_change", "cb" -> BoolCb, "ctx"  -> I64),
     setter("sui_on_value_change", "cb"   -> ValueCb, "ctx" -> I64)
   )
@@ -686,6 +714,21 @@ object Abi {
         "   no fraction); -2 when the view shows no progress at all."
     ),
     Fn("sui_get_value", F64, List(p("h", Handle)), doc = "A slider's value, in the app's own units."),
+    Fn(
+      "sui_get_text_input",
+      Str,
+      List(p("h", Handle)),
+      doc = "What the platform has been told a text field is for, read back from the view. UIKit: keyboard,\n" +
+        "   capitalisation, correction and return key as UIKit's own numbers, then the content type.\n" +
+        "   AppKit: the content type alone. \"-\" for no content type."
+    ),
+    Fn(
+      "sui_perform_return",
+      Void,
+      List(p("h", Handle)),
+      doc = "Return, in the text field that has the focus, by the way the key itself takes. For the self-tests."
+    ),
+    Fn("sui_is_enabled", I32, List(p("h", Handle)), doc = "Whether a control can be used, from the view."),
     Fn("sui_is_secure", I32, List(p("h", Handle)), doc = "1 when the field masks what is typed into it."),
     Fn(
       "sui_has_image",

@@ -146,6 +146,16 @@ object GallerySelfTest {
     def buttons(label: String) = findAll(screen) { case b: Button => b.getText.toString == label; case _ => false }
     def label(t:       String) = findAll(screen) { case tv: TextView => tv.getText.toString == t; case _ => false }
     def spinner = findAll(screen) { case _: Spinner => true; case _ => false }.headOption.map(_.asInstanceOf[Spinner])
+    // The Text input section's three fields, by their hints.
+    def inputs: List[EditText] =
+      List("Name", "Email", "Code").flatMap(h =>
+        findAll(screen) { case e: EditText => e.getHint == h; case _ => false }.map(_.asInstanceOf[EditText])
+      )
+    def focusedInputs = inputs.map(_.isFocused)
+    def keyboardOn(e: EditText) =
+      activity
+        .getSystemService(_root_.android.content.Context.INPUT_METHOD_SERVICE)
+        .asInstanceOf[_root_.android.view.inputmethod.InputMethodManager].isActive(e)
     var reportsBefore = ""
     var entriesBefore = 0
     var notesBefore = -1
@@ -257,6 +267,68 @@ object GallerySelfTest {
             texts.contains("Count: 5") && buttons("+").headOption.exists(!_.isEnabled),
             s"${texts.filter(_.startsWith("Count"))}; + enabled ${buttons("+").headOption.map(_.isEnabled)}"
           ),
+        // Text input: what Android is told each field is for, the action key through Android's own `onEditorAction`, and
+        // the focus as Android has it. The keyboard itself is the system's: `isActive` says it is typing into our field.
+        () => {
+          val told = inputs.map(e => (e.getInputType, e.getImeOptions, Option(e.getAutofillHints).fold("")(_.mkString)))
+          import _root_.android.text.InputType.*
+          import _root_.android.view.inputmethod.EditorInfo.*
+          val want = List(
+            (TYPE_CLASS_TEXT | TYPE_TEXT_FLAG_CAP_WORDS, IME_ACTION_NEXT, "name"),
+            (
+              TYPE_CLASS_TEXT | TYPE_TEXT_VARIATION_EMAIL_ADDRESS | TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+              IME_ACTION_NEXT,
+              "emailAddress"
+            ),
+            (TYPE_CLASS_NUMBER, IME_ACTION_SEND, "smsOTPCode")
+          )
+          check("text input: Android is told what each field is for", told == want, s"$told, not $want")
+          check(
+            "text input: a TextField is one line",
+            inputs.nonEmpty && inputs.forall(_.isSingleLine),
+            inputs.map(_.isSingleLine).toString
+          )
+          click("Focus the name")
+        },
+        Await(3000, () => inputs.headOption.exists(keyboardOn)),
+        () => {
+          check(
+            "text input: the app gives a field the focus and the keyboard, and hears that it has it",
+            focusedInputs == List(true, false, false) && inputs.headOption.exists(keyboardOn) && texts.contains(
+              "Focus: name"
+            ),
+            s"$focusedInputs; ${text("Focus:")}; keyboard ${inputs.map(keyboardOn)}"
+          )
+          inputs.headOption.foreach(_.onEditorAction(_root_.android.view.inputmethod.EditorInfo.IME_ACTION_NEXT))
+        },
+        () => {
+          check(
+            "text input: the action key moves the focus on, and the field that lost it does not clear the new one",
+            focusedInputs == List(false, true, false) && texts.contains("Focus: email"),
+            s"$focusedInputs; ${text("Focus:")}"
+          )
+          inputs.lift(1).foreach(_.onEditorAction(_root_.android.view.inputmethod.EditorInfo.IME_ACTION_NEXT))
+          inputs.lift(2).foreach(_.onEditorAction(_root_.android.view.inputmethod.EditorInfo.IME_ACTION_SEND))
+        },
+        () => {
+          check(
+            "text input: the last field's action key reaches the app once, and the focus is let go",
+            texts.contains("Sent 1 times") && focusedInputs == List(false, false, false) && texts.contains(
+              "Focus: none"
+            ),
+            s"${text("Sent")}; $focusedInputs; ${text("Focus:")}"
+          )
+          click("Fields on or off")
+        },
+        () => {
+          check(
+            "text input: a signal turns the fields and the button off",
+            inputs.length == 3 && inputs.forall(!_.isEnabled) && button("Focus the name").exists(!_.isEnabled),
+            inputs.map(_.isEnabled).toString
+          )
+          click("Fields on or off")
+        },
+        () => check("text input: and on again", inputs.length == 3 && inputs.forall(_.isEnabled)),
         // The embedding point (docs/17 §17.3): the TextView the host's view made is the one on screen, a view Android
         // has nothing for says so, and replacing the view releases the old one before it is removed.
         () => {

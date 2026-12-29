@@ -7,7 +7,27 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 
 ## Unreleased (1.0.0)
 
-Nothing yet.
+### Text fields
+
+- **What a field is for:** `TextField` and `SecureField` take `input = TextInput(…)`: the keyboard, what
+  is capitalised, whether it is corrected, what the platform may fill in, and the word on the action
+  key. `TextInput.email` and `TextInput.verbatim` are ready made. Addresses, user names, passwords
+  and codes are never capitalised or corrected.
+- **Return:** `.onSubmit { … }`. On a phone the keyboard then goes away, unless the focus moved to
+  another field.
+- **Focus:** `.focused(signal)(onChange)` moves the keyboard focus and hears where it goes.
+- **Changed on Android:** a `TextField` is one line, as on every other platform. It used to accept
+  line breaks.
+
+### Controls
+
+- **`enabled` may be a signal** on `Button` and `IconButton`, and `.enabled(…)` turns any other control
+  on and off. A `RadioGroup` or `SegmentedControl` on Android, and a `RadioGroup` or `Stepper` on
+  Apple, now turn off with everything in them.
+
+### If you wrote your own renderer
+
+`Prop` has four new cases: `Input`, `OnSubmit`, `Focused` and `OnFocusChange`.
 
 ## 0.6.0 (2026-12-29)
 

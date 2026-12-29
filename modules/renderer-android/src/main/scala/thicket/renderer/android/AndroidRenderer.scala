@@ -335,6 +335,37 @@ final class AndroidRenderer(context: Context) extends Renderer {
           case _ => ()
         }
 
+      case Prop.Input(input) =>
+        handle match {
+          case e: EditText => TextInputs.apply(e, input, secure = kinds.get(e).contains(WidgetKind.SecureField))
+          case _ => ()
+        }
+
+      case Prop.OnSubmit(f) =>
+        handle match {
+          case e: EditText => TextInputs.onSubmit(e)(appCallback(f()))
+          case _ => ()
+        }
+
+      case Prop.OnFocusChange(f) =>
+        handle match {
+          case e: EditText =>
+            e.setOnFocusChangeListener {
+              (
+                _:  View,
+                on: Boolean
+              ) =>
+                appCallback(f(on))
+            }
+          case _ => ()
+        }
+
+      case Prop.Focused(on) =>
+        handle match {
+          case e: EditText => if on then TextInputs.focus(e) else TextInputs.unfocus(e)
+          case _ => ()
+        }
+
       case Prop.Checked(v) =>
         handle match {
           case c: CompoundButton =>
@@ -482,6 +513,8 @@ final class AndroidRenderer(context: Context) extends Renderer {
         // disabled emphasis.
         handle match {
           case b: ImageButton => b.setImageAlpha(if v then 255 else 97)
+          // Disabling a ViewGroup leaves its children on, and the buttons are what is pressed.
+          case g: RadioGroup => enableOptions(g)
           case _ => ()
         }
 
@@ -611,6 +644,7 @@ final class AndroidRenderer(context: Context) extends Renderer {
           b.setText(label)
           g.addView(b)
         }
+        enableOptions(g)
         suppress -= handle
         // The index survives a change of options, as on GTK.
         selectSegment(g, segmentIndex.getOrElse(g, -1))
@@ -923,6 +957,9 @@ final class AndroidRenderer(context: Context) extends Renderer {
         context.getDrawable(id)
     }
 
+  private def enableOptions(g: RadioGroup): Unit =
+    (0 until g.getChildCount).foreach(i => g.getChildAt(i).setEnabled(g.isEnabled))
+
   /** Each segmented control's chosen index, kept here because its RadioButtons are rebuilt when the options change. */
   private val segmentIndex = perView[RadioGroup, Int]
 
@@ -1138,6 +1175,8 @@ final class AndroidRenderer(context: Context) extends Renderer {
     tabs.destroy(handle)
     // A Platform view's own release runs while it is still in the layout.
     platformViews.destroy(handle)
+    // Removing the focused view takes its focus: a field that is going away does not report that.
+    handle.setOnFocusChangeListener(null)
     handle.getParent match {
       // A LazyColumn's row: the ListView owns its children and recycles them, and refuses
       // removeView outright — so disposing a list page used to throw from here (found by the

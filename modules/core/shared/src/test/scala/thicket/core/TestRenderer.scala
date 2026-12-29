@@ -35,6 +35,9 @@ final class TestRenderer extends Renderer {
     var onTap:           Option[() => Unit] = None,
     var onTextChange:    Option[String => Unit] = None,
     var onCheckedChange: Option[Boolean => Unit] = None,
+    var onSubmit:        Option[() => Unit] = None,
+    var onFocusChange:   Option[Boolean => Unit] = None,
+    var input:           thicket.renderer.TextInput = thicket.renderer.TextInput.default,
     var onValueChange:   Option[Double => Unit] = None,
     var onSelect:        Option[Int => Unit] = None,
     var onDateChange:    Option[thicket.renderer.CalendarDate => Unit] = None,
@@ -186,6 +189,10 @@ final class TestRenderer extends Renderer {
       case Prop.Placeholder(v)     => n.props("placeholder") = v
       case Prop.Checked(v)         => n.props("checked") = v.toString
       case Prop.OnTextChange(f)    => n.onTextChange = Some(f)
+      case Prop.Input(v)           => n.input = v
+      case Prop.OnSubmit(f)        => n.onSubmit = Some(f)
+      case Prop.OnFocusChange(f)   => n.onFocusChange = Some(f)
+      case Prop.Focused(v)         => if v then focus(handle) else if focusedNow.contains(handle) then blur()
       case Prop.OnCheckedChange(f) => n.onCheckedChange = Some(f)
       case Prop.Style(role)        => n.props("style") = role.toString
       case Prop.Grow(v)            => n.props("grow") = v.toString
@@ -311,6 +318,26 @@ final class TestRenderer extends Renderer {
   /** Simulate the user typing. Mirrors a real renderer: the app is told, and the widget shows what was typed — the app
     * is *not* obliged to write it back.
     */
+  /** The field with the focus. */
+  var focusedNow: Option[Handle] = None
+
+  /** The focus moves to `handle`, as by a tap: the field that had it hears so first, as on every toolkit. */
+  def focus(handle: Handle): Unit =
+    if !focusedNow.contains(handle) then {
+      blur()
+      focusedNow = Some(handle)
+      nodes(handle).onFocusChange.foreach(_(true))
+    }
+
+  def blur(): Unit =
+    focusedNow.foreach { h =>
+      focusedNow = None
+      nodes(h).onFocusChange.foreach(_(false))
+    }
+
+  /** Return, in a text field. */
+  def submit(handle: Handle): Unit = nodes(handle).onSubmit.foreach(_())
+
   def typeText(
     handle: Handle,
     value:  String

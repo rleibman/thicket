@@ -323,6 +323,101 @@ enum ContentFit {
 
 }
 
+/** The keyboard a text field brings up on a phone. It is not a check on the text: Android also refuses other characters
+  * as they are typed for the number keyboards, iOS takes whatever is pasted, and a desktop has no such keyboard. The
+  * app checks the text.
+  */
+enum Keyboard {
+
+  /** The platform's ordinary keyboard. */
+  case Text
+
+  /** Digits. */
+  case Number
+
+  /** Digits and a decimal separator, the user's own: a comma in much of the world. */
+  case Decimal
+  case Phone, Email, Url
+
+}
+
+/** What the on-screen keyboard capitalises by itself. */
+enum Capitalization {
+
+  /** The platform's habit for this kind of field; nothing for an address, a user name, a password or a code. */
+  case Automatic
+  case Off, Words, Sentences, Characters
+
+}
+
+/** What a text field holds, so that the platform can offer to fill it in: a saved password, a code from a message. */
+enum ContentHint {
+
+  case Username, Password, NewPassword, OneTimeCode
+  case EmailAddress, PhoneNumber, PersonName, StreetAddress, PostalCode
+
+}
+
+/** The word on the on-screen keyboard's action key. It changes the word, not what the key does: that is
+  * [[Prop.OnSubmit]].
+  */
+enum SubmitLabel {
+
+  case Automatic
+  case Done, Go, Next, Search, Send
+
+}
+
+/** What a text field is for. The defaults are the platform's ordinary text field.
+  *
+  * {{{
+  * TextField(email, input = TextInput.email)(email.set)
+  * TextField(link, input = TextInput(keyboard = Keyboard.Url, submit = SubmitLabel.Go))(link.set)
+  * }}}
+  *
+  * @param corrects
+  *   whether the keyboard may correct, suggest and underline what is typed. Always off for the kinds of text where it
+  *   can only do harm: see [[correctsText]]
+  */
+final case class TextInput(
+  keyboard:       Keyboard = Keyboard.Text,
+  capitalization: Capitalization = Capitalization.Automatic,
+  corrects:       Boolean = true,
+  content:        Option[ContentHint] = None,
+  submit:         SubmitLabel = SubmitLabel.Automatic
+) {
+
+  /** An address, a user name, a password or a code: exact text, where a capital or a correction is a mistake. */
+  def exact: Boolean =
+    keyboard == Keyboard.Email || keyboard == Keyboard.Url || content.exists {
+      case ContentHint.Username | ContentHint.Password | ContentHint.NewPassword | ContentHint.OneTimeCode |
+          ContentHint.EmailAddress =>
+        true
+      case _ => false
+    }
+
+  /** [[capitalization]] with `Automatic` settled for [[exact]] text, for the renderers: the same on every platform. */
+  def capitalizes: Capitalization =
+    if capitalization == Capitalization.Automatic && exact then Capitalization.Off else capitalization
+
+  /** [[corrects]], and not [[exact]] text. */
+  def correctsText: Boolean = corrects && !exact
+
+}
+
+object TextInput {
+
+  /** The platform's ordinary text field. */
+  val default: TextInput = TextInput()
+
+  /** An email address: its keyboard, nothing capitalised or corrected, filled in from the user's own. */
+  val email: TextInput = TextInput(keyboard = Keyboard.Email, content = Some(ContentHint.EmailAddress))
+
+  /** Text to be taken exactly as typed: nothing capitalised, nothing corrected. */
+  val verbatim: TextInput = TextInput(capitalization = Capitalization.Off, corrects = false)
+
+}
+
 /** A property change. An enum rather than `Map[String, Any]` so the compiler checks that each renderer handles every
   * case — one of the reasons for doing this in Scala at all.
   */
@@ -341,6 +436,26 @@ enum Prop {
     * echo, and with a signal bound to it, a loop.
     */
   case OnTextChange(handler: String => Unit)
+
+  /** What a text field is for: the keyboard it brings up, and what the platform may do to the text as it is typed. Sent
+    * with every `TextField` and `SecureField`; a renderer uses what its platform has and ignores the rest.
+    */
+  case Input(value: TextInput)
+
+  /** Return was pressed in a text field, or the on-screen keyboard's action key. */
+  case OnSubmit(handler: () => Unit)
+
+  /** Whether a text field should have the keyboard's focus. It arrives before the widget is on screen, where no toolkit
+    * can focus it, so a renderer remembers `true` and takes the focus once the widget is shown. `false` takes the focus
+    * away only from a field that has it.
+    */
+  case Focused(value: Boolean)
+
+  /** A text field got the focus, or lost it, whoever moved it: the user, the app, or another field taking it. Unlike
+    * [[OnTextChange]] the app's own change is reported too, because giving one field the focus takes it from another,
+    * and the app has to hear that. A field that is removed while it has the focus does not report it.
+    */
+  case OnFocusChange(handler: Boolean => Unit)
 
   case Checked(value: Boolean)
   case OnCheckedChange(handler: Boolean => Unit)

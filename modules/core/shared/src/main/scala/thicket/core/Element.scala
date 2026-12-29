@@ -30,6 +30,7 @@ import thicket.renderer.{
   PlatformView,
   Prop,
   Rgb as RRgb,
+  TextInput,
   TextRole,
   WidgetKind
 }
@@ -148,6 +149,12 @@ object dsl {
       case s: Signal[String] @unchecked => Reactive(s, Prop.Text(_))
     }
 
+  private def enabledAttr(v: Boolean | Signal[Boolean]): Attr =
+    v match {
+      case b: Boolean                    => Static(Prop.Enabled(b))
+      case s: Signal[Boolean] @unchecked => Reactive(s, Prop.Enabled(_))
+    }
+
   /** Text. `value` may be a signal; `style` picks the platform's own type role, `align` its horizontal alignment (start
     * and end follow the reading direction where the platform does), `emphasis` a secondary colour.
     */
@@ -206,12 +213,12 @@ object dsl {
     Widget(WidgetKind.Image, Seq(attr, Static(Prop.Fit(fit))), Nil)
   }
 
-  /** A push button running `onTap`. Disabled when `enabled` is false; `role` picks the platform's accent or destructive
-    * styling.
+  /** A push button running `onTap`. Disabled while `enabled`, which may be a signal, is false; `role` picks the
+    * platform's accent or destructive styling.
     */
   def Button(
     value:   String | Signal[String],
-    enabled: Boolean = true,
+    enabled: Boolean | Signal[Boolean] = true,
     role:    ColorRole = ColorRole.Accent
   )(
     onTap: => Unit
@@ -221,7 +228,7 @@ object dsl {
       Seq(
         text(value),
         Static(Prop.OnTap(() => onTap)),
-        Static(Prop.Enabled(enabled)),
+        enabledAttr(enabled),
         Static(Prop.Fill(tintOf(role))),
         // A branded background carries its own foreground, derived if not given.
         Static(Prop.Tint(if role == ColorRole.Accent then tintOf(ColorRole.OnAccent) else None))
@@ -269,7 +276,7 @@ object dsl {
   def IconButton(
     icon:    Icon,
     label:   String,
-    enabled: Boolean = true
+    enabled: Boolean | Signal[Boolean] = true
   )(
     onTap: => Unit
   ): Element = {
@@ -280,7 +287,7 @@ object dsl {
         Static(Prop.Glyph(icon)),
         Static(Prop.AccessibleLabel(label)),
         Static(Prop.OnTap(() => onTap)),
-        Static(Prop.Enabled(enabled))
+        enabledAttr(enabled)
       ),
       Nil
     )
@@ -312,16 +319,25 @@ object dsl {
     * Two-way: the field shows `value`, and edits are reported through `onChange`. Nothing here closes the loop for you
     * — the app decides whether to write the edit back, which is what makes validation, rejection and transformation
     * possible.
+    *
+    * `input` says what the field is for, which chooses the keyboard on a phone and what it may do to the text; see
+    * [[thicket.renderer.TextInput]]. `.onSubmit` hears Return, `.focused` moves the focus, `.enabled` turns it off.
     */
   def TextField(
     value:       String | Signal[String],
-    placeholder: String = ""
+    placeholder: String = "",
+    input:       TextInput = TextInput.default
   )(
     onChange: String => Unit
   ): Element =
     Widget(
       WidgetKind.TextField,
-      Seq(text(value), Static(Prop.Placeholder(placeholder)), Static(Prop.OnTextChange(onChange))),
+      Seq(
+        text(value),
+        Static(Prop.Placeholder(placeholder)),
+        Static(Prop.Input(input)),
+        Static(Prop.OnTextChange(onChange))
+      ),
       Nil
     )
 
@@ -578,13 +594,19 @@ object dsl {
     */
   def SecureField(
     value:       String | Signal[String],
-    placeholder: String = ""
+    placeholder: String = "",
+    input:       TextInput = TextInput.default
   )(
     onChange: String => Unit
   ): Element =
     Widget(
       WidgetKind.SecureField,
-      Seq(text(value), Static(Prop.Placeholder(placeholder)), Static(Prop.OnTextChange(onChange))),
+      Seq(
+        text(value),
+        Static(Prop.Placeholder(placeholder)),
+        Static(Prop.Input(input)),
+        Static(Prop.OnTextChange(onChange))
+      ),
       Nil
     )
 
@@ -825,6 +847,36 @@ object dsl {
 
     /** What a screen reader announces for this element, and its tooltip where the platform has them. */
     def accessibleLabel(text: String): Element = withAttr(Static(Prop.AccessibleLabel(text)))
+
+    /** Turn a control off while `value`, which may be a signal, is false. For a control: a field, a check box, a
+      * slider, a picker. What it does to a container differs between platforms, so turn off the controls inside
+      * instead.
+      */
+    def enabled(value: Boolean | Signal[Boolean]): Element = withAttr(enabledAttr(value))
+
+    /** Run `handler` when Return, or the on-screen keyboard's action key, is pressed in this text field. On a phone the
+      * keyboard goes away as well, unless the handler gives another field the focus.
+      */
+    def onSubmit(handler: => Unit): Element = withAttr(Static(Prop.OnSubmit(() => handler)))
+
+    /** Tie this text field's focus to `value`: the field takes the keyboard when it becomes true, and gives it up when
+      * it becomes false. `onChange` hears every change, the user's taps and the app's own.
+      *
+      * One signal for a whole form says which field has the focus. A field that loses it clears the signal only if it
+      * still names that field, since the next one may have been named already:
+      *
+      * {{{
+      * val focus = Var(Option.empty[Field])
+      * def holds(f: Field)(on: Boolean): Unit =
+      *   if on then focus.set(Some(f)) else if focus.now.contains(f) then focus.set(None)
+      *
+      * TextField(name)(name.set).focused(focus.map(_.contains(Field.Name)))(holds(Field.Name))
+      *   .onSubmit(focus.set(Some(Field.Email)))
+      * TextField(email)(email.set).focused(focus.map(_.contains(Field.Email)))(holds(Field.Email))
+      * }}}
+      */
+    def focused(value: Signal[Boolean])(onChange: Boolean => Unit): Element =
+      withAttr(Static(Prop.OnFocusChange(onChange))).withAttr(Reactive(value, Prop.Focused(_)))
 
     /** Open `url` when this element is activated, with whatever the platform opens URLs with.
       *

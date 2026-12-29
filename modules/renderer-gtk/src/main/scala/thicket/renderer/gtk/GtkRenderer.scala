@@ -60,6 +60,14 @@ final class GtkRenderer extends Renderer {
   private val toggleIds = perHandle[Long]
   private val selectIds = perHandle[Long]
   private val valueIds = perHandle[Long]
+  private val submitIds = perHandle[Long]
+
+  /** The app's focus handler, and the ids of the two signals that reach it. */
+  private val focusIds = perHandle[(Long, Long)]
+
+  /** The "map" handler of a field that was asked to take the focus before it was on screen. */
+  private val focusOnMap = perHandle[Long]
+  private val wantsFocus = perHandleSet
 
   // An Alert's state, keyed by its placeholder handle. The GtkAlertDialog itself does not
   // exist until `present`, because GtkAlertDialog is a GObject and cannot be a Handle.
@@ -404,6 +412,56 @@ final class GtkRenderer extends Renderer {
             Handles.bindTextSource(id, () => readText(handle), () => suppress.contains(handle))
             Handles.connect(handle, "changed", Handles.changedPtr, id)
         }
+
+      case Prop.Input(input) if isEntryKind(handle) => applyInput(handle, input)
+      case Prop.Input(_)                            => ()
+
+      case Prop.OnSubmit(f) =>
+        submitIds.get(handle) match {
+          case Some(id)                    => Handles.replace(id, f)
+          case None if isEntryKind(handle) =>
+            val id = Handles.register(f)
+            submitIds(handle) = id
+            Handles.connect(handle, "activate", Handles.clickedPtr, id)
+          case None => ()
+        }
+
+      case Prop.OnFocusChange(f) =>
+        focusIds.get(handle) match {
+          case Some((got, lost)) =>
+            Handles.replace(got, () => f(true))
+            Handles.replace(lost, () => f(false))
+          case None =>
+            // A controller, not `notify::has-focus`: the focus is on the GtkText inside a GtkEntry, never on the entry.
+            // The widget owns the controller, as it does its gestures.
+            val controller = gtk_event_controller_focus_new()
+            val got = Handles.register(() => f(true))
+            val lost = Handles.register(() => f(false))
+            focusIds(handle) = (got, lost)
+            Handles.connect(controller, "enter", Handles.clickedPtr, got)
+            Handles.connect(controller, "leave", Handles.clickedPtr, lost)
+            gtk_widget_add_controller(handle, controller)
+        }
+
+      case Prop.Focused(true) =>
+        if gtk_widget_get_mapped(handle).asInstanceOf[CInt] != 0 then { val _ = gtk_widget_grab_focus(handle) }
+        else {
+          wantsFocus += handle
+          if !focusOnMap.contains(handle) then {
+            val id = Handles.register { () =>
+              if wantsFocus.contains(handle) then {
+                wantsFocus -= handle
+                val _ = gtk_widget_grab_focus(handle)
+              }
+            }
+            focusOnMap(handle) = id
+            Handles.connect(handle, "map", Handles.clickedPtr, id)
+          }
+        }
+
+      case Prop.Focused(false) =>
+        wantsFocus -= handle
+        if holdsFocus(handle) then gtk_root_set_focus(gtk_widget_get_root(handle), null)
 
       case Prop.Checked(v) =>
         if isSwitch(handle) then {
@@ -1230,7 +1288,57 @@ final class GtkRenderer extends Renderer {
     box
   }
 
+  /** Whether the keyboard focus is on `handle` or inside it: a GtkEntry's is on the GtkText it holds. */
+  private def holdsFocus(handle: Handle): Boolean = {
+    val root = gtk_widget_get_root(handle)
+    val focus = if root == null then null else gtk_root_get_focus(root)
+    focus != null && (focus == handle || gtk_widget_is_ancestor(focus, handle).asInstanceOf[CInt] != 0)
+  }
+
+  /** What a field is for, as GTK tells an input method. GTK has no action key to name and nothing that fills fields in,
+    * so `submit` does nothing and `content` matters only through [[TextInput.exact]].
+    */
+  private def applyInput(
+    handle: Handle,
+    input:  TextInput
+  ): Unit = {
+    val entry = handle.asInstanceOf[Ptr[GtkEntry]]
+    val secure = kinds.get(handle).contains(WidgetKind.SecureField)
+    gtk_entry_set_input_purpose(
+      entry,
+      input.keyboard match {
+        case Keyboard.Number if secure => GtkInputPurpose.GTK_INPUT_PURPOSE_PIN
+        case _ if secure               => GtkInputPurpose.GTK_INPUT_PURPOSE_PASSWORD
+        case Keyboard.Text             => GtkInputPurpose.GTK_INPUT_PURPOSE_FREE_FORM
+        case Keyboard.Number           => GtkInputPurpose.GTK_INPUT_PURPOSE_DIGITS
+        case Keyboard.Decimal          => GtkInputPurpose.GTK_INPUT_PURPOSE_NUMBER
+        case Keyboard.Phone            => GtkInputPurpose.GTK_INPUT_PURPOSE_PHONE
+        case Keyboard.Email            => GtkInputPurpose.GTK_INPUT_PURPOSE_EMAIL
+        case Keyboard.Url              => GtkInputPurpose.GTK_INPUT_PURPOSE_URL
+      }
+    )
+    val capitals = input.capitalizes match {
+      // Not GTK_INPUT_HINT_LOWERCASE for Off: that asks for capitals the user types to be made small.
+      case Capitalization.Automatic | Capitalization.Off => GtkInputHints.GTK_INPUT_HINT_NONE
+      case Capitalization.Words                          => GtkInputHints.GTK_INPUT_HINT_UPPERCASE_WORDS
+      case Capitalization.Sentences                      => GtkInputHints.GTK_INPUT_HINT_UPPERCASE_SENTENCES
+      case Capitalization.Characters                     => GtkInputHints.GTK_INPUT_HINT_UPPERCASE_CHARS
+    }
+    val spelling =
+      if input.correctsText then GtkInputHints.GTK_INPUT_HINT_NONE else GtkInputHints.GTK_INPUT_HINT_NO_SPELLCHECK
+    gtk_entry_set_input_hints(entry, capitals | spelling)
+  }
+
   def destroy(handle: Handle): Unit = {
+    // Before the focus is taken off it just below: a field that is going away does not report that it lost it.
+    focusIds.get(handle).foreach {
+      (
+        got,
+        lost
+      ) =>
+        Handles.release(got)
+        Handles.release(lost)
+    }
     // Before anything is freed: a focused text widget must be released by GTK's input
     // method first, or a Wayland race leaves it pointing at freed memory (#56).
     WaylandFocus.releaseBeforeDestroy(handle)
@@ -1239,7 +1347,7 @@ final class GtkRenderer extends Renderer {
     // What holds a callback id or a native resource is released here; plain data goes in the
     // sweep at the end. `Handles.liveCount` and the self-tests' callback counts are what
     // catch a release missing from this list.
-    for table <- Seq(tapIds, editIds, toggleIds, valueIds, selectIds, dateIds, sheetCloseId) do
+    for table <- Seq(tapIds, editIds, submitIds, focusOnMap, toggleIds, valueIds, selectIds, dateIds, sheetCloseId) do
       table.get(handle).foreach(Handles.release)
     segments
       .get(handle).foreach(

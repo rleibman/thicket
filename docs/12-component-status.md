@@ -15,10 +15,8 @@ Android gallery built, Apple gaps the review found filed as #73–#79).
 | Widgets implemented on at least one renderer | **26** — `RadioGroup` and `Stepper`, the §12.2a exceptions, since 2026-11-03 |
 | Widgets implemented on **every** renderer that exists | **26** — measured on all four since #45/#46, `Grid` since #62, `IconButton` since #66, `TabView` since #69, and `RadioGroup` and `Stepper` since #150 |
 | Renderers | **4** (GTK4, Android, AppKit, UIKit) |
-| Props in the contract | **39** |
-| Props implemented on every renderer | **38** — `View`, the embedding point's (`docs/17` §17.3, 2026-11-02), is GTK and Android so far; Apple shows a label in its place until the Mac's half (#145). `Step` (2026-11-03) reached AppKit and UIKit in #150 |
-| Props in the contract | **38** |
-| Props implemented on every renderer | **38** — `View`, the embedding point's (`docs/17` §17.3), on GTK and Android since 2026-11-02 and on AppKit and UIKit since 2026-11-03 (#145) |
+| Props in the contract | **43** — `Input`, `OnSubmit`, `Focused` and `OnFocusChange` since 2026-12-29 |
+| Props implemented on every renderer | **43** |
 
 **Twenty-six of thirty-two, every one on every renderer, and measured on every one.** `RadioGroup` and `Stepper` reached AppKit and UIKit in #150. `IconButton` reached AppKit and UIKit in #66, and `TabView` in #69. `Grid` reached AppKit and UIKit in #62: gallery **58/58** on macOS and **57/57** on the iOS simulator. `Picker` (#45), `ZStack`, `SegmentedControl` and `DatePicker` (#46) were written on Linux and first run on the Mac in #45/#46, which found one crash (below the table) and is otherwise what the gallery's new checks measure: **48/48** on macOS and **47/47** on the iOS simulator. The six phase 2 widgets landed on
 AppKit and UIKit in #4 and the two presented ones, `Alert` and `Sheet`, in #18; context
@@ -57,7 +55,7 @@ Legend: **done** · **partial** (works, with a stated gap) · *blank* = not star
 | `Row` | `WidgetKind.Row` | done | done | done | done | Clips on overflow; the answer is a horizontal `Scroll`, not a wrapping row. A nested `Column` or `Row` is as tall as the Row; other children are centred (#87). Room left over goes to a grown child; with none, after the children, on all four (UIKit since #96: every stack ends in a zero-size slack view that hugs at 249) |
 | `Label` | `WidgetKind.Label` | done | done | done | done | `Text` in §7.10's naming |
 | `Button` | `WidgetKind.Button` | done | done | done | done | |
-| `TextField` | `WidgetKind.TextField` | done | done | done | done | Two-way bound; renderers must not disturb a widget showing the value already written |
+| `TextField` | `WidgetKind.TextField` | done | done | done | done | Two-way bound; renderers must not disturb a widget showing the value already written. `input` says what it is for (keyboard, capitals, correction, autofill, action key), `.onSubmit` hears Return, `.focused` moves and hears the focus (2026-12-29). A desktop has no keyboard to choose: GTK passes the purpose to its input method, AppKit uses the content type only |
 | `Checkbox` | `WidgetKind.Checkbox` | done | done | done | done | UIKit has no checkbox: a `UILabel` caption beside a `UISwitch`, which a tap on the caption flips (#75) |
 | `Scroll` | `WidgetKind.Scroll` | done | done | done | done | Vertical and horizontal (`Prop.Axis`) on all four. The axis is read at `create`; Apple folds it into the kind code |
 | `Divider` | `WidgetKind.Divider` | done | done | done | done | Platform's own weight and colour, never a drawn line |
@@ -270,7 +268,7 @@ every remaining entry before it is built, not after.
 
 ## 12.4 Props
 
-All four renderers handle all **37** props, because `Prop` is an `enum` and the match is
+All four renderers handle all **43** props, because `Prop` is an `enum` and the match is
 exhaustive under `-Werror` — a new prop breaks every renderer until it is handled, which is
 the point of doing this in Scala. (This section said 22, and then thirty, after more had
 been added; the enum is the count.)

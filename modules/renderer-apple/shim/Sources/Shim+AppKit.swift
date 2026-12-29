@@ -107,6 +107,65 @@ private final class Proxy: NSObject, NSTextFieldDelegate {
     guard !suppressed.contains(id), let e = edits[id] else { return }
     field.stringValue.withCString { e.cb(e.ctx, $0) }
   }
+
+  /// Return. Taken here and not from the field's action, which AppKit also sends when the focus
+  /// leaves. `false` lets the field do what it does with the key: end the edit and select its text.
+  func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
+    if command == #selector(NSResponder.insertNewline(_:)), let s = submits[ObjectIdentifier(control)] { s.cb(s.ctx) }
+    return false
+  }
+
+  func controlTextDidEndEditing(_ note: Notification) {
+    guard let field = note.object as? NSTextField else { return }
+    // Return ends the edit too, and the field keeps the focus.
+    if note.userInfo?["NSTextMovement"] as? Int == NSTextMovement.return.rawValue { return }
+    focusChanged(field, false)
+  }
+}
+
+/// AppKit tells a field's delegate when the first *edit* begins, not when the field is focused, so
+/// the fields say that themselves.
+private func focusChanged(_ field: NSTextField, _ on: Bool) {
+  if let f = focusChanges[ObjectIdentifier(field)] { f.cb(f.ctx, on ? 1 : 0) }
+}
+
+/// Whether the focus is on `field`: AppKit puts it on the window's field editor, whose delegate the field is.
+private func holdsFocus(_ field: NSTextField) -> Bool { field.currentEditor() != nil }
+
+/// A TextField and a SecureField, which are two classes on AppKit. `wantsFocus` is one asked to take
+/// the focus before it was in a window, where AppKit has nowhere to give it.
+private protocol FocusableField: NSTextField { var wantsFocus: Bool { get set } }
+
+extension FocusableField {
+  fileprivate func focusIfWanted() {
+    guard window != nil, wantsFocus else { return }
+    // The turn after: the views around it are still being moved.
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.wantsFocus, let w = self.window else { return }
+      self.wantsFocus = false
+      w.makeFirstResponder(self)
+    }
+  }
+}
+
+private final class PlainField: NSTextField, FocusableField {
+  var wantsFocus = false
+  override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); focusIfWanted() }
+  override func becomeFirstResponder() -> Bool {
+    let took = super.becomeFirstResponder()
+    if took { focusChanged(self, true) }
+    return took
+  }
+}
+
+private final class MaskedField: NSSecureTextField, FocusableField {
+  var wantsFocus = false
+  override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); focusIfWanted() }
+  override func becomeFirstResponder() -> Bool {
+    let took = super.becomeFirstResponder()
+    if took { focusChanged(self, true) }
+    return took
+  }
 }
 
 private let proxy = Proxy()
@@ -311,8 +370,12 @@ private final class RadioGroupView: NSStackView {
   /// The first option drawn as chosen, or -1.
   var selected: Int { buttons.firstIndex(where: { $0.state == .on }) ?? -1 }
 
+  var enabled = true { didSet { for b in buttons { b.isEnabled = enabled } } }
+
   func add(_ title: String) {
-    addArrangedSubview(NSButton(radioButtonWithTitle: title, target: proxy, action: #selector(Proxy.radioed(_:))))
+    let b = NSButton(radioButtonWithTitle: title, target: proxy, action: #selector(Proxy.radioed(_:)))
+    b.isEnabled = enabled
+    addArrangedSubview(b)
   }
 
   func clear() {
@@ -970,7 +1033,7 @@ public func sui_create(_ kind: Int32) -> UnsafeMutableRawPointer {
     return retained(b)
 
   case 4:
-    let f = NSTextField(string: "")
+    let f = PlainField(string: "")
     f.delegate = proxy
     f.isEditable = true
     f.isBordered = true
@@ -1125,7 +1188,7 @@ public func sui_create(_ kind: Int32) -> UnsafeMutableRawPointer {
 
   case 14:
     // A separate class on AppKit, which is why SecureField is a kind rather than a prop.
-    let f = NSSecureTextField(string: "")
+    let f = MaskedField(string: "")
     f.delegate = proxy
     f.isEditable = true
     f.isBordered = true
@@ -1210,6 +1273,8 @@ public func sui_destroy(_ h: UnsafeMutableRawPointer) {
   symbols.removeValue(forKey: id)
   insetStates.removeValue(forKey: id)
   edits.removeValue(forKey: id)
+  submits.removeValue(forKey: id)
+  focusChanges.removeValue(forKey: id)
   toggles.removeValue(forKey: id)
   valueChanges.removeValue(forKey: id)
   // A virtual list's source is owned here (the table's references to it are weak), so it
@@ -1276,6 +1341,45 @@ public func sui_set_placeholder(_ h: UnsafeMutableRawPointer, _ text: UnsafePoin
   (view(h) as? NSTextField)?.placeholderString = String(cString: text)
 }
 
+/// A Mac has no keyboard to choose and no action key, so of what a field is for only the content type
+/// is AppKit's to use, for filling it in. A password's is implied by the secure field.
+@_cdecl("sui_set_text_input")
+public func sui_set_text_input(
+  _ h: UnsafeMutableRawPointer, _ keyboard: Int32, _ capitalizes: Int32, _ corrects: Int32, _ content: Int32,
+  _ submit: Int32
+) {
+  guard let f = view(h) as? NSTextField else { return }
+  f.isAutomaticTextCompletionEnabled = corrects != 0
+  switch content {
+  case 1: f.contentType = .username
+  case 2: f.contentType = .password
+  case 3: if #available(macOS 14, *) { f.contentType = .newPassword } else { f.contentType = .password }
+  case 4: f.contentType = .oneTimeCode
+  case 5: if #available(macOS 14, *) { f.contentType = .emailAddress }
+  case 6: if #available(macOS 14, *) { f.contentType = .telephoneNumber }
+  case 7: if #available(macOS 14, *) { f.contentType = .name }
+  case 8: if #available(macOS 14, *) { f.contentType = .fullStreetAddress }
+  case 9: if #available(macOS 14, *) { f.contentType = .postalCode }
+  default: f.contentType = nil
+  }
+}
+
+@_cdecl("sui_set_focused")
+public func sui_set_focused(_ h: UnsafeMutableRawPointer, _ on: Int32) {
+  guard let f = view(h) as? FocusableField else { return }
+  f.wantsFocus = on != 0 && f.window == nil
+  if on == 0 {
+    if holdsFocus(f) { f.window?.makeFirstResponder(nil) }
+  } else if !holdsFocus(f) {
+    f.window?.makeFirstResponder(f)
+  }
+}
+
+@_cdecl("sui_is_focused")
+public func sui_is_focused(_ h: UnsafeMutableRawPointer) -> Int32 {
+  ((view(h) as? NSTextField).map(holdsFocus) ?? false) ? 1 : 0
+}
+
 @_cdecl("sui_set_checked")
 public func sui_set_checked(_ h: UnsafeMutableRawPointer, _ on: Int32) {
   let v = view(h)
@@ -1295,7 +1399,14 @@ public func sui_get_checked(_ h: UnsafeMutableRawPointer) -> Int32 {
 
 @_cdecl("sui_set_enabled")
 public func sui_set_enabled(_ h: UnsafeMutableRawPointer, _ on: Int32) {
-  (view(h) as? NSControl)?.isEnabled = on != 0
+  switch view(h) {
+  case let v as StepperView:
+    v.stepper.isEnabled = on != 0
+    v.label.textColor = on != 0 ? .labelColor : .disabledControlTextColor
+  case let g as RadioGroupView: g.enabled = on != 0
+  case let c as NSControl: c.isEnabled = on != 0
+  default: break
+  }
 }
 
 @_cdecl("sui_set_spacing")
@@ -1460,6 +1571,16 @@ public func sui_set_open_url(_ h: UnsafeMutableRawPointer, _ url: UnsafePointer<
 @_cdecl("sui_on_text_change")
 public func sui_on_text_change(_ h: UnsafeMutableRawPointer, _ cb: @escaping sui_text_cb, _ ctx: Int64) {
   edits[ObjectIdentifier(view(h))] = TextEdit(cb: cb, ctx: ctx)
+}
+
+@_cdecl("sui_on_submit")
+public func sui_on_submit(_ h: UnsafeMutableRawPointer, _ cb: @escaping sui_void_cb, _ ctx: Int64) {
+  submits[ObjectIdentifier(view(h))] = Tap(cb: cb, ctx: ctx)
+}
+
+@_cdecl("sui_on_focus_change")
+public func sui_on_focus_change(_ h: UnsafeMutableRawPointer, _ cb: @escaping sui_bool_cb, _ ctx: Int64) {
+  focusChanges[ObjectIdentifier(view(h))] = Toggle(cb: cb, ctx: ctx)
 }
 
 @_cdecl("sui_on_checked_change")
@@ -2072,6 +2193,23 @@ public func sui_get_progress(_ h: UnsafeMutableRawPointer) -> Double {
 public func sui_get_value(_ h: UnsafeMutableRawPointer) -> Double {
   if let v = view(h) as? StepperView { return v.stepper.doubleValue }
   return (view(h) as? NSSlider)?.doubleValue ?? 0
+}
+
+@_cdecl("sui_get_text_input")
+public func sui_get_text_input(_ h: UnsafeMutableRawPointer) -> UnsafePointer<CChar>? {
+  guard let f = view(h) as? NSTextField else { return nil }
+  return scratch(f.contentType?.rawValue ?? "-")
+}
+
+/// What the key does: the window's field editor turns it into `insertNewline:`.
+@_cdecl("sui_perform_return")
+public func sui_perform_return(_ h: UnsafeMutableRawPointer) {
+  (view(h) as? NSTextField)?.currentEditor()?.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+}
+
+@_cdecl("sui_is_enabled")
+public func sui_is_enabled(_ h: UnsafeMutableRawPointer) -> Int32 {
+  ((view(h) as? NSControl)?.isEnabled ?? false) ? 1 : 0
 }
 
 @_cdecl("sui_is_secure")

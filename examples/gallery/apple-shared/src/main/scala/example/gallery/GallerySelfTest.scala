@@ -138,6 +138,7 @@ object GallerySelfTest {
       "Label — every text role",
       "Button — roles, and one disabled",
       "TextField and SecureField",
+      Gallery.inputSection,
       "Checkbox and Toggle",
       "Picker — a choice from a fixed list",
       "DatePicker — a day, in the platform's own chooser",
@@ -258,15 +259,17 @@ object GallerySelfTest {
       s"${AppleInspect.presentedCount} presented"
     )
 
-    platformChecks(() =>
-      storageChecks(() =>
-        deviceChecks(() =>
-          locationChecks(() =>
-            motionChecks(() =>
-              cameraChecks(() =>
-                previewChecks(() =>
-                  shareChecks(() =>
-                    clipboardChecks(() => pickerChecks(() => sheet(all)(() => bigList(() => finish()))))
+    GalleryTextInputChecks.run(checker, buttonIn(AppleInspect.all(AppleApp.rootHandle), _))(() =>
+      platformChecks(() =>
+        storageChecks(() =>
+          deviceChecks(() =>
+            locationChecks(() =>
+              motionChecks(() =>
+                cameraChecks(() =>
+                  previewChecks(() =>
+                    shareChecks(() =>
+                      clipboardChecks(() => pickerChecks(() => sheet(all)(() => bigList(() => finish()))))
+                    )
                   )
                 )
               )

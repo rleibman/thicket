@@ -72,6 +72,61 @@ object GalleryGtk {
     * shows several of each, and a renderer that collapsed them all into one widget would still satisfy a presence
     * check.
     */
+  /** The Text input section: what GTK's input method is told, Return through "activate", and the focus asked of GTK. */
+  private def textInputChecks(root: Ptr[GtkWidget]): Unit = {
+    def field(hint: String) =
+      GtkInspect.findAll(root)(w => GtkInspect.isEntry(w) && GtkInspect.placeholder(w) == hint).head
+    def text(prefix: String) = GtkInspect.allTexts(root).find(_.startsWith(prefix)).getOrElse("")
+    def press(label: String) =
+      GtkInspect.findAll(root)(w => GtkInspect.isButton(w) && GtkInspect.allTexts(w) == List(label)).head
+    val (name, email, code) = (field("Name"), field("Email"), field("Code"))
+    val all = List(name, email, code)
+    def focused = all.map(GtkInspect.hasFocus)
+
+    // GTK's own numbers: free form 0, e-mail 6, digits 2; no spell check 2, upper-case words 32. Not lower case (8),
+    // which asks for the user's own capitals to be changed.
+    val told = all.map(GtkInspect.entryInput)
+    check(
+      "text input: GTK is told what each field is for",
+      told == List((0L, 32L), (6L, 2L), (2L, 2L)),
+      told.toString
+    )
+
+    GtkInspect.click(press("Focus the name"))
+    check(
+      "text input: the app gives a field the focus, and hears that it has it",
+      focused == List(true, false, false) && text("Focus:") == "Focus: name",
+      s"$focused; ${text("Focus:")}"
+    )
+    GtkInspect.activate(name)
+    check(
+      "text input: Return moves the focus on, and the field that lost it does not clear the new one",
+      focused == List(false, true, false) && text("Focus:") == "Focus: email",
+      s"$focused; ${text("Focus:")}"
+    )
+    GtkInspect.activate(email)
+    GtkInspect.activate(code)
+    check(
+      "text input: Return in the last field reaches the app",
+      text("Sent") == "Sent 1 times" && focused == List(false, false, true),
+      s"${text("Sent")}; $focused"
+    )
+    GtkInspect.click(press("Let go"))
+    check(
+      "text input: the app takes the focus away",
+      focused == List(false, false, false) && text("Focus:") == "Focus: none",
+      s"$focused; ${text("Focus:")}"
+    )
+    GtkInspect.click(press("Fields on or off"))
+    check(
+      "text input: a signal turns the fields and the button off",
+      (press("Focus the name") :: all).forall(!GtkInspect.isSensitive(_)),
+      (press("Focus the name") :: all).map(GtkInspect.isSensitive).toString
+    )
+    GtkInspect.click(press("Fields on or off"))
+    check("text input: and on again", (press("Focus the name") :: all).forall(GtkInspect.isSensitive))
+  }
+
   private def selfTest(): Unit = {
     val root = GtkApp.rootHandle
     val texts = GtkInspect.allTexts(root)
@@ -81,6 +136,7 @@ object GalleryGtk {
       "Label — every text role",
       "Button — roles, and one disabled",
       "TextField and SecureField",
+      Gallery.inputSection,
       "Checkbox and Toggle",
       "Picker — a choice from a fixed list",
       "DatePicker — a day, in the platform's own chooser",
@@ -131,6 +187,8 @@ object GalleryGtk {
       entries.count(e => !GtkInspect.entryVisible(e)) == 1,
       s"${entries.count(e => !GtkInspect.entryVisible(e))} invisible entries"
     )
+
+    textInputChecks(root)
 
     check("a GtkSwitch for Toggle", GtkInspect.findAll(root)(GtkInspect.isSwitch).nonEmpty)
     check("a GtkScale for Slider", GtkInspect.findAll(root)(GtkInspect.isScale).nonEmpty)
