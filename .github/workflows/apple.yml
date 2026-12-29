@@ -46,7 +46,8 @@ jobs:
     # A fork that copies this workflow must not find a runner with these labels.
     if: github.repository == 'rleibman/thicket'
     runs-on: [self-hosted, macOS, ARM64, thicket-apple]
-    timeout-minutes: 60
+    # A run takes 10 to 25 minutes; the rest is for waiting its turn on a shared Mac (~/.mac-heavy.lock).
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

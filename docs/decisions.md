@@ -72,6 +72,14 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-28 — **Heavy runs on the shared Mac take turns: `~/.mac-heavy.lock`.**
+  - **Why:** the CI runner's Mac also runs another project's tests, and people run
+    `bin/verify-apple.sh` on it by hand. Two runs on one simulator fail ("Unable to boot device in
+    current state: Booted"), and one CI run failed under load when a permission alert never came up.
+  - **How:** `bin/verify-apple.sh` (so CI too) and `bin/release.sh`'s build run under
+    `lockf -k -n ~/.mac-heavy.lock`, and wait for whoever has it. Only where that file exists, so
+    nothing changes on another Mac. CI's job limit goes from 60 to 120 minutes, to leave time to wait.
+
 - 2026-12-28 — **The Apple camera preview has run on a real camera: the Mac's (#148).**
   - **Measured** at f5dd999, macOS 27.0.1, the owner answering the system's dialog
     (`THICKET_PREVIEW_ASK=1`): the macOS gallery passes all 253 checks, the live ones for the first

@@ -68,7 +68,8 @@ echo "== the Mac ($mac) builds v$ver in $remote =="
 ssh_mac "git clone -q -c advice.detachedHead=false --branch v$ver $repo_url '$remote/thicket' && mkdir -p '$remote/thicket/modules/renderer-android/lib'"
 scp -q -o BatchMode=yes "$android_jar" "$mac:$remote/thicket/modules/renderer-android/lib/android.jar"
 # A login shell, for the PATH Homebrew's sbt is on.
-ssh_mac "zsh -lc 'cd $remote/thicket && sbt --error -J-Xmx8G \"publish; platforms/publish\"'" >"$work/mac-build.log" 2>&1 ||
+# Behind the Mac's shared lock where there is one (bin/verify-apple.sh).
+ssh_mac "zsh -lc 'cd $remote/thicket && if [ -e ~/.mac-heavy.lock ]; then set -- lockf -k -n ~/.mac-heavy.lock; fi; \"\$@\" sbt --error -J-Xmx8G \"publish; platforms/publish\"'" >"$work/mac-build.log" 2>&1 ||
   { tail -30 "$work/mac-build.log" >&2; fail "the Mac's build failed; the log is $work/mac-build.log"; }
 grep -E '^built ' "$work/mac-build.log" | sed 's/^/   /' || true
 
