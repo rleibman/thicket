@@ -847,12 +847,13 @@ private final class KeyboardRoom {
   }
 
   private func enclosing(_ v: UIView) -> UIScrollView? {
+    var found: UIScrollView?
     var at = v.superview
     while let u = at {
-      if let s = u as? UIScrollView, scrollers.contains(s) { return s }
+      if let s = u as? UIScrollView, scrollers.contains(s) { found = s }
       at = u.superview
     }
-    return nil
+    return found
   }
 
   private func makeRoom(_ s: UIScrollView) {
