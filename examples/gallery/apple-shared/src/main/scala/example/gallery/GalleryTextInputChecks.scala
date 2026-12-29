@@ -16,8 +16,11 @@
 
 package example.gallery
 
-import thicket.renderer.WidgetKind
+import thicket.core.*
+import thicket.core.dsl.*
+import thicket.renderer.{Orientation, WidgetKind}
 import thicket.renderer.apple.{AppleApp, AppleInspect, Shim}
+import thicket.signals.{Owner, Var}
 
 /** The Text input section on Apple: what each field tells the platform it is for, read back from the view; Return by
   * the way the key takes; and the focus as the platform has it.
@@ -260,10 +263,56 @@ object GalleryTextInputChecks {
         AppleApp.postToUiAfter(600) { () =>
           val after = screen.fold(0.0)(bottom)
           check("the keyboard goes: so does the room", after == room && after < 500, s"$room, then $after")
-          next()
+          sideways(check, screen)(next)
         }
       }
     }
   }
+
+  /** A field inside a sideways Scroll at the end of the screen, put there for this check: it is the screen's own Scroll
+    * that has the room and has to move, not the one next to the field.
+    */
+  private def sideways(
+    check:  Check,
+    screen: Option[Shim.Handle]
+  )(
+    next: () => Unit
+  ): Unit =
+    screen.flatMap(AppleInspect.children(_).headOption) match {
+      case None =>
+        check("the screen has a Scroll with something in it", false, "")
+        next()
+      case Some(column) =>
+        val renderer = AppleApp.renderer
+        val owner = Owner()
+        given Owner = owner
+        val focus = Var(false)
+        val row = Reconciler.mount(
+          renderer,
+          Scroll(axis = Orientation.Horizontal)(TextField(Var(""))(_ => ()).focused(focus)(focus.set))
+        )
+        renderer.insertAfter(column, row.handle, AppleInspect.children(column).lastOption)
+        val field = AppleInspect.all(row.handle).find(h => renderer.kindOf(h).contains(WidgetKind.TextField))
+        AppleApp.postToUiAfter(300) { () =>
+          focus.set(true)
+          AppleApp.postToUiAfter(600) { () =>
+            AppleInspect.keyboard(500)
+            AppleApp.postToUiAfter(100) { () =>
+              val covered = field.fold(99.0)(AppleInspect.keyboardCovers)
+              check(
+                "a field in a sideways Scroll inside the screen's is above the keyboard too",
+                covered == 0 && field.exists(AppleInspect.isFocused),
+                s"$covered of it covered; focused ${field.map(AppleInspect.isFocused)}"
+              )
+              focus.set(false)
+              AppleInspect.keyboard(0)
+              renderer.removeChild(column, row.handle)
+              row.dispose()
+              owner.dispose()
+              AppleApp.postToUiAfter(300)(next)
+            }
+          }
+        }
+    }
 
 }

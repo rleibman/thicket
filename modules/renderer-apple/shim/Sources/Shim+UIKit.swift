@@ -847,13 +847,15 @@ private final class KeyboardRoom {
     return min(max(0, f.maxY - k.minY), f.height)
   }
 
+  /// The outermost scroller around `v` that goes up and down: the one that has the room, so the one to move.
   private func enclosing(_ v: UIView) -> UIScrollView? {
+    var found: UIScrollView?
     var at = v.superview
     while let u = at {
-      if let s = u as? UIScrollView, scrollers.contains(s) { return s }
+      if let s = u as? UIScrollView, scrollers.contains(s), !isHorizontalScroller(s) { found = s }
       at = u.superview
     }
-    return nil
+    return found
   }
 
   private func makeRoom(_ s: UIScrollView) {
