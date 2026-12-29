@@ -358,7 +358,7 @@ someone who did not write the framework, running on all three targets.
 
 | Target | Tests |
 |---|---|
-| `coreJVM` / `coreNative` | 207 — the signals' 30 among them |
+| `coreJVM` / `coreNative` | 208 — the signals' 31 among them |
 | `coreJS` | 205 — no `ThreadGuardSpec`, JS has no threads |
 | `effectZioJVM` / `effectZioNative` | 25 |
 | `servicesJVM` / `servicesNative` | 36 — storage 14, device 8, share 5, pickers 4, secrets 2, haptics 2, clipboard 1. The fakes and the shared logic; the real services are checked in the galleries |

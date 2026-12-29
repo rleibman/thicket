@@ -32,7 +32,7 @@ object ThreadGuardSpec extends ZIOSpecDefault {
         ThreadGuard.install(ThreadGuard.owningThread)
         try {
           val a = Var(0)
-          a.set(1) // binds the guard to this thread
+          a.set(1)
           chk.eq(a.now, 1)
 
           @volatile var caught: Option[Throwable] = None
@@ -47,6 +47,22 @@ object ThreadGuardSpec extends ZIOSpecDefault {
               chk.yes(false, s"expected IllegalStateException, got $other")
           }
           chk.eq(a.now, 1, "the rejected write must not have taken effect")
+        } finally ThreadGuard.install(ThreadGuard.off)
+        chk.result
+      },
+      test("the owner is the thread that made the guard, even if another one touches the graph first") {
+        val chk = Checks()
+        ThreadGuard.install(ThreadGuard.owningThread)
+        try {
+          val a = Var(0)
+          @volatile var caught: Option[Throwable] = None
+          val t = new Thread(() => caught = scala.util.Try(a.set(1)).failed.toOption)
+          t.start()
+          t.join()
+
+          chk.yes(caught.exists(_.isInstanceOf[IllegalStateException]), s"the other thread's first write: $caught")
+          chk.eq(scala.util.Try(a.set(2)).isSuccess, true, "the owner's own write")
+          chk.eq(a.now, 2)
         } finally ThreadGuard.install(ThreadGuard.off)
         chk.result
       },

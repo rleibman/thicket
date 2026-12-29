@@ -33,8 +33,8 @@ object ThreadGuard {
   /** Allows everything. The default, and the only sensible guard on Scala.js. */
   val off: ThreadGuard = _ => ()
 
-  /** A fresh guard that binds to the first thread which touches it and rejects every other one. On Scala.js this is
-    * [[off]], since there are no other threads.
+  /** A fresh guard that belongs to the thread calling this and rejects every other one. On Scala.js this is [[off]],
+    * since there are no other threads.
     */
   def owningThread: ThreadGuard = ThreadGuardPlatform.owningThread
 
