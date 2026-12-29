@@ -44,9 +44,9 @@ int32_t sui_image_decodes(const uint8_t *data, int32_t length);
       0 Column             TapView()                      StackView()
       1 Row                TapView()                      StackView()
       2 Label              LabelField(labelWithString:)   TextLabel()       an NSTextField / UILabel that keeps its Alignment
-      3 Button             NSButton(title:)               UIButton(type:)
+      3 Button             NSButton(title:)               titleButton()     UIKit: a UIButton whose title wraps, at least 44 pt high
       4 TextField          PlainField(string:)            EditField()       an NSTextField / a UITextField that takes the focus once shown
-      5 Checkbox           NSButton(checkboxWithTitle:)   CheckboxView()    UIKit has no checkbox: a UISwitch captioned by a UILabel
+      5 Checkbox           NSButton(checkboxWithTitle:)   CheckboxView()    UIKit has no checkbox: a control with a box and its words
       6 Scroll             ScrollView()                   ScrollView()      vertical
       7 Divider            NSBox()                        UIView()          the shims' default: branch
       8 Image              ImageView()                    ImageView()
@@ -59,7 +59,7 @@ int32_t sui_image_decodes(const uint8_t *data, int32_t length);
      15 ScrollHorizontal   ScrollView()                   ScrollView()      the axis is read at create
      16 Alert              AlertView()                    AlertView()       a placeholder; NSAlert / UIAlertController at present
      17 Sheet              SheetView()                    SheetView()       a container; a sheet window / a presented controller
-     18 Picker             NSPopUpButton()                UIButton()        UIKit: a menu-backed button, not UIPickerView — that is a wheel, wrong for a short list
+     18 Picker             NSPopUpButton()                titleButton()     UIKit: a menu-backed button, not UIPickerView — that is a wheel, wrong for a short list
      19 ZStack             ZStackView()                   ZStackView()      a plain view that pins each child by constraints; later subviews draw on top
      20 SegmentedControl   NSSegmentedControl()           UISegmentedControl()  the picker's options/selection functions drive it; native on both Apple platforms
      21 DatePicker         NSDatePicker()                 UIDatePicker()    compact on both: a text field with a calendar / .compact; the date is an epoch day at UTC
@@ -359,6 +359,15 @@ void sui_get_insets(sui_handle h, double *outTop, double *outLeft,
 /* A view's `safeAreaInsets`, as the platform reports them now. */
 void sui_get_safe_area(sui_handle h, double *outTop, double *outLeft,
                        double *outBottom, double *outRight);
+/* Test only, UIKit: says a keyboard `height` high has come up at the bottom of the screen, as the
+   system says it, or with 0 that it has gone. A simulator with the Mac's keyboard shows none. */
+void sui_set_keyboard(double height);
+/* How much of a view's lower end the keyboard is over. 0 on AppKit. */
+double sui_keyboard_covers(sui_handle h);
+/* Test only, UIKit: the app's window at the largest accessibility text size (1), or at the user's own (0). */
+void sui_set_text_size(int32_t largest);
+/* How much taller a button's title is than the button; 0 or less when all of it shows. 0 on AppKit. */
+double sui_title_cut(sui_handle h);
 /* Test only: adds safe area to the root — `additionalSafeAreaInsets` on the root view
    (AppKit) or its view controller (UIKit) — so a self-test can watch the insets arrive. */
 void sui_set_extra_safe_area(double top, double left, double bottom, double right);

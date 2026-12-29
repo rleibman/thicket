@@ -135,6 +135,9 @@ object Gallery {
   /** On the object so the self-tests can name it. */
   val inputSection: String = "Text input — what a field is for, Return, and the focus"
 
+  /** One line on a desktop; more on a phone when the user has chosen large text. */
+  val longTitle: String = "A button whose title is long enough to need a second line"
+
   val areaSection: String = "TextArea — several lines, scrolling past its height"
 
   /** What "Long note" writes: more lines than the area is tall. */
@@ -252,7 +255,8 @@ object Gallery {
               Button("Accent")(()),
               Button("Danger", role = ColorRole.Danger)(()),
               Button("Disabled", enabled = false)(())
-            )
+            ),
+            Button(Gallery.longTitle)(())
           ),
           section("TextField and SecureField")(
             TextField(model.text, placeholder = "Type here")(model.text.set),

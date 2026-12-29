@@ -115,7 +115,7 @@ object GalleryTextInputChecks {
                 controls.forall(AppleInspect.isEnabled),
                 controls.map(AppleInspect.isEnabled).toString
               )
-              area(check, button)(next)
+              area(check, button)(() => if uikit then phone(check, button)(next) else next())
             }
           }
         }
@@ -186,6 +186,83 @@ object GalleryTextInputChecks {
             }
           }
         }
+    }
+  }
+
+  /** What a phone needs of a form: room for the keyboard, a box to tick, and buttons a finger can hit (#180). */
+  private def phone(
+    check:  Check,
+    button: String => Option[Shim.Handle]
+  )(
+    next: () => Unit
+  ): Unit = {
+    def all = AppleInspect.all(AppleApp.rootHandle)
+    def ofKind(k: WidgetKind) = all.filter(h => AppleApp.renderer.kindOf(h).contains(k))
+    def tall(h:   Shim.Handle) = AppleInspect.frame(h)._4
+
+    val boxes = ofKind(WidgetKind.Checkbox)
+    val classes = boxes.flatMap(AppleInspect.all).map(AppleInspect.className)
+    check(
+      "a Checkbox is a box to tick, not a switch, and high enough for a finger",
+      boxes.nonEmpty && !classes.contains("UISwitch") && boxes.forall(tall(_) >= 43.9),
+      s"$classes; ${boxes.map(tall)}"
+    )
+
+    // 43.9: a layout's sums come out a hair under.
+    val pressed = ofKind(WidgetKind.Button) ++ ofKind(WidgetKind.Picker)
+    val small = pressed.filter(h => tall(h) < 43.9 || AppleInspect.frame(h)._3 < 43.9)
+    check(
+      "every Button and Picker is at least 44 points each way",
+      pressed.length > 5 && small.isEmpty,
+      s"${pressed.length} of them; too small: ${small.map(h => AppleInspect.text(h) -> AppleInspect.frame(h))}"
+    )
+    val long = button(Gallery.longTitle)
+    val before = long.fold(0.0)(tall)
+    AppleInspect.largestText(true)
+    AppleApp.postToUiAfter(300) { () =>
+      val (large, cut) = (long.fold(0.0)(tall), long.fold(99.0)(AppleInspect.titleCut))
+      check(
+        "at the largest text size a long title takes the lines it needs, none of it cut",
+        large > 2 * before && cut <= 0.5,
+        s"$before tall, then $large; $cut cut"
+      )
+      AppleInspect.largestText(false)
+      AppleApp.postToUiAfter(300)(() => keyboard(check, button)(next))
+    }
+  }
+
+  private def keyboard(
+    check:  Check,
+    button: String => Option[Shim.Handle]
+  )(
+    next: () => Unit
+  ): Unit = {
+    def bottom(h: Shim.Handle) = AppleInspect.insets(h)._3
+    val screen =
+      AppleInspect.all(AppleApp.rootHandle).find(h => AppleApp.renderer.kindOf(h).contains(WidgetKind.Scroll))
+    val area =
+      AppleInspect.all(AppleApp.rootHandle).find(h => AppleApp.renderer.kindOf(h).contains(WidgetKind.TextArea))
+    AppleInspect.keyboard(0)
+    val room = screen.fold(0.0)(bottom)
+    button("Write a note").foreach(AppleInspect.click)
+    AppleApp.postToUiAfter(600) { () =>
+      // Taller than any iPhone's, so that the note is under it wherever the screen was.
+      AppleInspect.keyboard(500)
+      AppleApp.postToUiAfter(100) { () =>
+        val (covered, made) = (area.fold(99.0)(AppleInspect.keyboardCovers), screen.fold(0.0)(bottom))
+        check(
+          "the keyboard comes up: the screen makes room for it, and the field being typed in is above it",
+          covered == 0 && made >= 500 && area.exists(AppleInspect.isFocused),
+          s"$covered of the note covered; room at the end $room, then $made"
+        )
+        button("Let go").foreach(AppleInspect.click)
+        AppleInspect.keyboard(0)
+        AppleApp.postToUiAfter(600) { () =>
+          val after = screen.fold(0.0)(bottom)
+          check("the keyboard goes: so does the room", after == room && after < 500, s"$room, then $after")
+          next()
+        }
+      }
     }
   }
 

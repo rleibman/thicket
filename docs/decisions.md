@@ -72,6 +72,16 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-29 — **The keyboard is the framework's job; a Checkbox on iPhone is a box.** From Sanulejo's
+  iPhone host and #180.
+  - **iOS: each scroller makes its own room,** not the window's safe area: it works in a sheet, and
+    without `.safeArea()`. A screen with no scroller gets nothing, as in any iOS app.
+  - **Android: the content ends at the keyboard,** in `ThicketActivity`. From targetSdk 35 Android draws
+    apps edge to edge and no longer makes the window smaller. Measured: the gallery's note ended at 2400,
+    under a keyboard starting at 1517.
+  - **A Checkbox is not a `UISwitch`,** which reverses #75: a switch reads as a setting that takes effect
+    at once. UIKit has no box, so the shim draws one from SF Symbols.
+
 - 2026-12-29 — **Text fields say what they are for; Return and the focus reach the app.** From what
   Sanulejo's hosts did by hand.
   - **One `TextInput` value, not five props:** the parts are chosen together (an email address is a

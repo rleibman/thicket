@@ -1883,6 +1883,24 @@ public func sui_set_safe_area(_ h: UnsafeMutableRawPointer, _ edges: Int32) {
 
 /// Test only: extra safe area on the root view, as a full-size content view's title bar would
 /// add, so a self-test can see the insets arrive and change on a Mac whose safe area is zero.
+@_cdecl("sui_set_keyboard")
+public func sui_set_keyboard(_ height: Double) {
+}
+
+@_cdecl("sui_keyboard_covers")
+public func sui_keyboard_covers(_ h: UnsafeMutableRawPointer) -> Double {
+  0
+}
+
+@_cdecl("sui_set_text_size")
+public func sui_set_text_size(_ largest: Int32) {
+}
+
+@_cdecl("sui_title_cut")
+public func sui_title_cut(_ h: UnsafeMutableRawPointer) -> Double {
+  0
+}
+
 @_cdecl("sui_set_extra_safe_area")
 public func sui_set_extra_safe_area(_ top: Double, _ left: Double, _ bottom: Double, _ right: Double) {
   rootView?.additionalSafeAreaInsets = NSEdgeInsets(
