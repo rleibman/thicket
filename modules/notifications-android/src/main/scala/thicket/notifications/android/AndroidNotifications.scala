@@ -82,12 +82,15 @@ final class AndroidNotifications(
   // A "Force stop" in the settings takes the alarms away too, and says so to nobody.
   rearm(app)
 
-  def availability: Availability =
+  def availability: Availability = {
+    val notifications = manager(app)
     if permissions.status(Permission.Notifications) != PermissionStatus.Granted then
       Availability.NeedsPermission(Permission.Notifications)
-    else if !manager(app).areNotificationsEnabled() then
-      Availability.Unavailable("notifications are turned off in the phone's settings")
+    else if !notifications.areNotificationsEnabled() ||
+      Option(notifications.getNotificationChannel(Channel)).exists(_.getImportance == NotificationManager.IMPORTANCE_NONE)
+    then Availability.Unavailable("notifications are turned off in the phone's settings")
     else Availability.Available
+  }
 
   def show(notice: Notice): Unit = {
     forget(app, notice.id)
