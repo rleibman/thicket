@@ -207,9 +207,14 @@ private[android] object Declared {
     permission: String,
     what:       String
   ): Unit =
-    if app.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED then
-      throw IllegalStateException(
-        s"$what needs a line in AndroidManifest.xml: <uses-permission android:name=\"$permission\" />"
-      )
+val requested = Option(
+  app.getPackageManager
+    .getPackageInfo(app.getPackageName, PackageManager.GET_PERMISSIONS)
+    .requestedPermissions
+).fold(Set.empty[String])(_.toSet)
+if !requested(permission) then
+  throw IllegalStateException(
+    s"$what needs a line in AndroidManifest.xml: <uses-permission android:name=\"$permission\" />"
+  )
 
 }
