@@ -37,6 +37,46 @@ var symbols: [ObjectIdentifier: String] = [:]
 
 /// Non-nil while a test is recording what links would open (`sui_record_opened_urls`).
 var openedUrls: [String]?
+/// The number of the last picture set on each image view: one decoded after another was set is dropped.
+var pictureTurns: [ObjectIdentifier: Int] = [:]
+private var pictureTurn = 0
+
+/// The largest encoded picture decoded at once, on the main thread: `ImageSource.decodedAtOnce`.
+private let decodedAtOnce = 64 * 1024
+
+/// Two at a time: a screen of photos should not take every core from the UI.
+private let pictureQueue: OperationQueue = {
+  let q = OperationQueue()
+  q.name = "thicket.pictures"
+  q.maxConcurrentOperationCount = 2
+  q.qualityOfService = .userInitiated
+  return q
+}()
+
+/// Decodes a picture of `length` bytes, on another thread when it is large, and gives it to `show` on
+/// the main one unless `view` has been given another meanwhile or is gone. A large picture that cannot
+/// be decoded leaves what was there.
+func decodePicture<Picture>(
+  for view: AnyObject, length: Int, _ decode: @escaping () -> Picture?, show: @escaping (Picture?) -> Void
+) {
+  let id = ObjectIdentifier(view)
+  pictureTurn += 1
+  let mine = pictureTurn
+  pictureTurns[id] = mine
+  guard length > decodedAtOnce else { return show(decode()) }
+  pictureQueue.addOperation {
+    let picture = decode()
+    DispatchQueue.main.async {
+      guard pictureTurns[id] == mine, let picture else { return }
+      show(picture)
+    }
+  }
+}
+
+func fileLength(_ path: String) -> Int {
+  ((try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? Int) ?? 0
+}
+
 var edits: [ObjectIdentifier: TextEdit] = [:]
 /// Return in a text field, and its focus coming and going.
 var submits: [ObjectIdentifier: Tap] = [:]
