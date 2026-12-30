@@ -21,7 +21,7 @@ import zio.test.*
 
 object LeavingSpec extends ZIOSpecDefault {
 
-  final private class Platform(gives: Boolean = true) {
+  final private class Platform(var gives: Boolean = true) {
 
     val heard = mutable.ArrayBuffer.empty[String]
     val turns = mutable.ArrayBuffer.empty[() => Unit]
@@ -68,6 +68,31 @@ object LeavingSpec extends ZIOSpecDefault {
           before == List("start a"),
           p.heard.toList == List("start a", "a expired", "start b", "stop")
         )
+      },
+      test("no time to give: everything begun before that is heard is told") {
+        val p = Platform(gives = false)
+        val _ = p.work.begin("a")(() => p.heard += "a expired")
+        val _ = p.work.begin("b")(() => p.heard += "b expired")
+        p.turn()
+        assertTrue(p.heard.toList == List("start a", "a expired", "b expired"), p.work.size == 0)
+      },
+      test("a refusal heard late does not end the work a newer request was given time for") {
+        val p = Platform(gives = false)
+        p.work.begin("a")(() => p.heard += "a expired").dispose()
+        p.gives = true
+        val _ = p.work.begin("b")(() => p.heard += "b expired")
+        p.turn()
+        assertTrue(p.heard.toList == List("start a", "stop", "start b"), p.work.size == 1)
+      },
+      test("a platform that throws leaves nothing behind, and nothing is told") {
+        val heard = mutable.ArrayBuffer.empty[String]
+        var broken = true
+        val work = WorkHolds(_ => if broken then throw IllegalStateException("no manifest") else true, () => (), _())
+        val thrown = scala.util.Try(work.begin("a")(() => heard += "a expired"))
+        val left = work.size
+        broken = false
+        val _ = work.begin("b")(() => ())
+        assertTrue(thrown.isFailure, left == 0, heard.isEmpty, work.size == 1)
       },
       test("work begun after the time was up asks again") {
         val p = Platform()

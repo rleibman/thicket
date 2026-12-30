@@ -86,13 +86,11 @@ object AndroidBackgroundWork {
       try Some(Option(c.startService(intent(c))))
       catch { case _: IllegalStateException => None }
     component.exists { found =>
-      if found.isEmpty then {
-        holds.expire()
+      if found.isEmpty then
         throw IllegalStateException(
           "finishing work in the background needs Thicket's service in AndroidManifest.xml: " +
             """<service android:name="thicket.device.android.ThicketWorkService" android:exported="false" />"""
         )
-      }
       true
     }
   }
