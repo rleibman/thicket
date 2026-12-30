@@ -72,6 +72,12 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-30 — **The renderers' internals are private, and self-tests have a door of their own.** Everything public
+  has to stay compatible from 1.0, so what no app needs is `private[thicket]`.
+  - **The self-tests are why it was public.** They are in `example`, outside `thicket`, and reached for `Shim`,
+    `Handles` and the renderers directly. They now ask `GtkInspect`, `AppleInspect` or `AndroidInspect`, each in its
+    renderer's `testing` package, which the promise leaves out: it names the toolkit's own widgets, and those change.
+
 - 2026-12-30 — **The renderer contract is the package `thicket.renderer.spi`.** The owner's split (2026-12-29)
   needs a line that a person and a compatibility check can both see.
   - **The contract moved, not the app's types.** Every app imports `TextRole` or `Emphasis` from

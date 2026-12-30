@@ -19,7 +19,8 @@ package example
 import scala.scalanative.unsafe.*
 import thicket.core.AppRoot
 import thicket.core.dsl.*
-import thicket.renderer.apple.{AppleApp, Handles}
+import thicket.renderer.apple.AppleApp
+import thicket.renderer.apple.testing.AppleInspect
 
 /** A `postToUi` loop and nothing else, for #22.
   *
@@ -27,10 +28,10 @@ import thicket.renderer.apple.{AppleApp, Handles}
   * posts the next, with no widgets involved beyond one label.
   *
   * Every hop checks a **canary**: a counter in a heap object captured by the posted closure, which must equal the hop
-  * number. A closure that is still pending is reachable only through `Handles`' table, so if the collector does not
-  * treat that table as live, the counter's memory is freed and reused and the canary stops matching — before anything
-  * necessarily crashes. Every `step` hops it also prints the main thread's stack position (a stack leak would show as a
-  * value that keeps falling) and the size of the handle table.
+  * number. A closure that is still pending is reachable only through the renderer's callback table, so if the collector
+  * does not treat that table as live, the counter's memory is freed and reused and the canary stops matching — before
+  * anything necessarily crashes. Every `step` hops it also prints the main thread's stack position (a stack leak would
+  * show as a value that keeps falling) and the size of the handle table.
   *
   * Modes (`THICKET_POSTTEST=`):
   *   - `chain` — post, and nothing else;
@@ -108,7 +109,7 @@ object PostProbe {
       if n % step == 0 then
         println(
           s"[posttest] hop=$n ms=${(System.nanoTime() - t0) / 1000000} sp-drift=${sp0 - stackPosition()} " +
-            s"handles=${Handles.count} mismatches=$mismatches"
+            s"handles=${AppleInspect.liveCallbacks} mismatches=$mismatches"
         )
       if n >= hops then report(t0, n)
       else AppleApp.postToUi(() => hop(n + 1, c))

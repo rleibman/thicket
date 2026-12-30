@@ -26,7 +26,7 @@ import thicket.renderer.spi.{MaterialSymbols, SvgPath}
   * The path is parsed once; drawing scales it from the symbols' `0 -960 960 960` view box into whatever bounds the view
   * gives it, so it is sharp at every density. 24dp intrinsic, the size Material uses for an icon.
   */
-final class IconDrawable(
+final private[thicket] class IconDrawable(
   pathData: String,
   sizePx:   Int,
   colour:   Int

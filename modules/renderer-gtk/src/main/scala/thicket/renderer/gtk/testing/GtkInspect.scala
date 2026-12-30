@@ -14,12 +14,14 @@
  * limitations under the License.
  */
 
-package thicket.renderer.gtk
+package thicket.renderer.gtk.testing
 
 import scala.scalanative.unsafe.*
 import scala.scalanative.unsigned.*
 import sn.gnome.gtk4.internal.*
 import sn.gnome.gobject.internal.{GType, GTypeInstance, g_type_check_instance_is_a}
+import thicket.renderer.Icon
+import thicket.renderer.gtk.*
 
 /** Reads the widget tree back out of GTK.
   *
@@ -30,6 +32,61 @@ import sn.gnome.gobject.internal.{GType, GTypeInstance, g_type_check_instance_is
   * `gtk_widget_get_css_name`, which is a presentation detail and does not reliably identify a widget class.
   */
 object GtkInspect {
+
+  /** The top page's content, once the window exists; the pages below it are in [[pageHandles]]. */
+  def rootHandle: Ptr[GtkWidget] = GtkApp.rootHandle
+
+  /** The header bar alone. "What chrome does this screen have" must be asked of it: the whole window also holds the
+    * pages below the top one.
+    */
+  def headerHandle: Ptr[GtkWidget] = GtkApp.headerHandle
+
+  /** The whole window, header bar included. */
+  def windowHandle: Ptr[GtkWidget] = GtkApp.windowHandle
+
+  /** Every mounted page's content, bottom first. */
+  def pageHandles: Seq[Ptr[GtkWidget]] = GtkApp.pageHandles
+
+  /** How many pages the navigation container itself holds. */
+  def containerDepth: Int = GtkApp.containerDepth
+
+  /** The title of the page the container shows, asked of the container. */
+  def visiblePageTitle: String = GtkApp.visiblePageTitle
+
+  /** Click a header-bar action by label. For self-tests: a real `clicked` emission on the real button, not a call to
+    * the handler behind it.
+    */
+  def clickHeaderAction(label: String): Boolean =
+    GtkApp.actionIds.keys
+      .find(b => labelTexts(b).contains(label) || allTexts(b).contains(label))
+      .exists { b => click(b); true }
+
+  /** Activate a context-menu item by label, inside the given popover.
+    *
+    * Emits `clicked` on the real `GtkButton` the renderer built, so the item's own closure runs through the handle
+    * table exactly as a user's click would — rather than the test reaching past the renderer and calling the callback
+    * directly, which would prove nothing about the wiring.
+    */
+  def clickMenuItem(
+    popover: Ptr[GtkWidget],
+    label:   String
+  ): Boolean =
+    findAll(popover)(w => allTexts(w).contains(label) && isButton(w)).headOption
+      .exists { b => click(b); true }
+
+  /** Goes back through the container, as a swipe or its own button does. */
+  def popByGesture(): Boolean = GtkApp.popByGesture()
+
+  /** Turns the push and pop animations on or off. A popped page is freed when its animation ends, which never happens
+    * while the window is not drawn.
+    */
+  def animateTransitions(on: Boolean): Unit = GtkApp.animateTransitions(on)
+
+  /** The icon-theme name an [[Icon]] is drawn with. */
+  def iconName(icon: Icon): String = GtkIcons.name(icon)
+
+  /** A renderer of its own, for mounting a tree beside the app's. */
+  def newRenderer(): GtkRenderer = GtkRenderer()
 
   private def isA(
     widget: Ptr[GtkWidget],

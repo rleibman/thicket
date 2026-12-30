@@ -17,6 +17,14 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 - **Gone:** `Renderer.layoutMode`, `measure` and `setFrame` with their types, which the framework never called, and
   `thicket.renderer.Rgb`, a second copy of `thicket.core.Rgb`.
 - **No longer public:** the cases of `Element`, and `Attr`. Build elements with the `dsl`.
+- **No longer public: the renderers' own parts** (`GtkRenderer`, `AndroidRenderer`, `AppleRenderer`, `Shim`,
+  `Handles` and the like), the classes behind `AndroidSqlite.driver`, and `PickedFiles`, `SharedFiles`,
+  `StringPreferences`, `AndroidPreferences`, `AppleDirs` and `XdgDirs`. An app starts from `GtkApp`, `AppleApp` or
+  `ThicketActivity`, as before.
+- **For self-tests:** `GtkInspect` and `AppleInspect` are in `thicket.renderer.gtk.testing` and
+  `thicket.renderer.apple.testing`, with a new `AndroidInspect` in `thicket.renderer.android.testing`. What only tests
+  used on `GtkApp`, `AppleApp` and `ThicketActivity` (`rootHandle`, `pageHandles`, `topPage`, …) is there too. These
+  three packages may change in a minor release.
 
 ### Text fields
 

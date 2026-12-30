@@ -21,6 +21,7 @@ import thicket.device.apple.{AppleDevice, AppleLifecycle, ApplePermissions}
 import thicket.location.{Accuracy, Fix, Location, LocationProvider}
 import thicket.location.apple.AppleLocationProvider
 import thicket.renderer.apple.AppleApp
+import thicket.renderer.apple.testing.AppleInspect
 import thicket.signals.{Disposable, Owner, Signal}
 
 /** The Location section on AppKit and UIKit (#118): the Android gallery's `locationSteps` on iOS, and the GTK host's
@@ -41,7 +42,7 @@ object GalleryLocationChecks {
     */
   val noLocation: String = "no location service on the desktop yet"
 
-  private def ios: Boolean = AppleApp.renderer.platform == "uikit"
+  private def ios: Boolean = AppleInspect.renderer.platform == "uikit"
 
   private def drive(action: String): Unit = {
     println(s"[gallery] DRIVE $action")

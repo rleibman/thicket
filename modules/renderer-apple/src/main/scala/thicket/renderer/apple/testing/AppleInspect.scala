@@ -14,9 +14,11 @@
  * limitations under the License.
  */
 
-package thicket.renderer.apple
+package thicket.renderer.apple.testing
 
 import scala.scalanative.unsafe.*
+import thicket.renderer.Icon
+import thicket.renderer.apple.*
 
 /** Reads the view tree back out of AppKit.
   *
@@ -25,6 +27,51 @@ import scala.scalanative.unsafe.*
   * same job `GtkInspect` does.
   */
 object AppleInspect {
+
+  /** A native view, as the shim hands it over. */
+  type Handle = Shim.Handle
+
+  /** The mounted root view, once the window exists. */
+  def rootHandle: Handle = AppleApp.rootHandle
+
+  /** The mounted root of each page on the stack, bottom first. */
+  def pageHandles: List[Handle] = AppleApp.pageHandles
+
+  /** The renderer that mounted the tree: what each view was made as, and how full its tables are. */
+  def renderer: AppleRenderer = AppleApp.renderer
+
+  /** The SF Symbol an [[Icon]] is drawn with. */
+  def iconName(icon: Icon): String = AppleIcons.name(icon)
+
+  /** Every callback registered and not yet released, `postToUi` one-shots included. */
+  def liveCallbacks: Int = Handles.count
+
+  /** The row callbacks among them: one for each mounted virtual list. */
+  def liveRowCallbacks: Int = Handles.rowCount
+
+  /** Virtual lists the shim still holds. */
+  def liveTables: Int = Shim.sui_table_live()
+
+  def scrollToRow(
+    table: Handle,
+    row:   Int
+  ): Unit = Shim.sui_table_scroll_to(table, row)
+
+  /** Sends the app the system's memory warning; false where the platform has none (macOS). */
+  def postMemoryWarning(): Boolean = Shim.sui_post_memory_warning() != 0
+
+  def setText(
+    h:    Handle,
+    text: String
+  ): Unit = Zone(Shim.sui_set_text(h, toCString(text)))
+
+  /** A label, field, button or switch that is in no tree; [[destroy]] it. */
+  def newLabel():     Handle = Shim.sui_create(ShimKind.Label)
+  def newTextField(): Handle = Shim.sui_create(ShimKind.TextField)
+  def newButton():    Handle = Shim.sui_create(ShimKind.Button)
+  def newToggle():    Handle = Shim.sui_create(ShimKind.Toggle)
+
+  def destroy(h: Handle): Unit = Shim.sui_destroy(h)
 
   def children(h: Shim.Handle): List[Shim.Handle] = {
     val n = Shim.sui_child_count(h)

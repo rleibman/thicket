@@ -7,7 +7,7 @@ The system's photo picker, document picker and save dialog. The plan is in
 
 | Module | Platform | From |
 |---|---|---|
-| `thicket-services` | JVM, Native | the API: `Photos`, `Documents`; `PickedFiles`; `testing.FakePhotos`, `FakeDocuments` |
+| `thicket-services` | JVM, Native | the API: `Photos`, `Documents`; `testing.FakePhotos`, `FakeDocuments` |
 | `thicket-services-gtk` | Scala Native | `GtkFileDialog`, over `GtkApp`'s window |
 | `thicket-services-android` | Android | the photo picker and the Storage Access Framework, from `ThicketActivity` |
 | `thicket-services-apple` | Scala Native, macOS and iOS | `PHPickerViewController` and `UIDocumentPickerViewController` on iOS, `NSOpenPanel` and `NSSavePanel` sheets on macOS, through its own Swift library (`libthicketpickers.a`, #125) |

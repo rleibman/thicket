@@ -26,7 +26,7 @@ import thicket.renderer.Icon
   * had to choose, so did this one: Share is the system share symbol, `square.and.arrow.up`, which is what both Apple
   * platforms show for it.
   */
-object AppleIcons {
+private[thicket] object AppleIcons {
 
   def name(icon: Icon): String =
     icon match {

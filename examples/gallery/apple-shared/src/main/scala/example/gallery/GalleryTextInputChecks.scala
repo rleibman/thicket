@@ -21,7 +21,8 @@ import thicket.core.dsl.*
 import thicket.renderer.spi.Reconciler
 import thicket.renderer.Orientation
 import thicket.renderer.spi.WidgetKind
-import thicket.renderer.apple.{AppleApp, AppleInspect, Shim}
+import thicket.renderer.apple.AppleApp
+import thicket.renderer.apple.testing.AppleInspect
 import thicket.signals.{Owner, Var}
 
 /** The Text input section on Apple: what each field tells the platform it is for, read back from the view; Return by
@@ -41,17 +42,19 @@ object GalleryTextInputChecks {
 
   def run(
     check:  Check,
-    button: String => Option[Shim.Handle]
+    button: String => Option[AppleInspect.Handle]
   )(
     next: () => Unit
   ): Unit = {
-    val uikit = AppleApp.renderer.platform == "uikit"
-    val texts = () => AppleInspect.allTexts(AppleApp.rootHandle)
+    val uikit = AppleInspect.renderer.platform == "uikit"
+    val texts = () => AppleInspect.allTexts(AppleInspect.rootHandle)
     def text(prefix: String) = texts().find(_.startsWith(prefix)).getOrElse("")
     // In order on the screen: the TextField of the section before, then this section's three.
     val fields =
       AppleInspect
-        .all(AppleApp.rootHandle).filter(h => AppleApp.renderer.kindOf(h).contains(WidgetKind.TextField)).slice(1, 4)
+        .all(AppleInspect.rootHandle).filter(h => AppleInspect.renderer.kindOf(h).contains(WidgetKind.TextField)).slice(
+          1, 4
+        )
     def focused = fields.map(AppleInspect.isFocused)
     def state = s"$focused; ${text("Focus:")}; ${text("Sent")}"
     def press(label: String) = button(label).foreach(AppleInspect.click)
@@ -133,13 +136,14 @@ object GalleryTextInputChecks {
   /** The TextArea section: three lines tall, whatever it holds. */
   private def area(
     check:  Check,
-    button: String => Option[Shim.Handle]
+    button: String => Option[AppleInspect.Handle]
   )(
     next: () => Unit
   ): Unit = {
-    def text(prefix: String) = AppleInspect.allTexts(AppleApp.rootHandle).find(_.startsWith(prefix)).getOrElse("")
+    def text(prefix: String) = AppleInspect.allTexts(AppleInspect.rootHandle).find(_.startsWith(prefix)).getOrElse("")
     def press(label: String) = button(label).foreach(AppleInspect.click)
-    AppleInspect.all(AppleApp.rootHandle).find(h => AppleApp.renderer.kindOf(h).contains(WidgetKind.TextArea)) match {
+    AppleInspect
+      .all(AppleInspect.rootHandle).find(h => AppleInspect.renderer.kindOf(h).contains(WidgetKind.TextArea)) match {
       case None =>
         check("text area: it is on screen", false, "no TextArea")
         next()
@@ -199,13 +203,13 @@ object GalleryTextInputChecks {
   /** What a phone needs of a form: room for the keyboard, a box to tick, and buttons a finger can hit (#180). */
   private def phone(
     check:  Check,
-    button: String => Option[Shim.Handle]
+    button: String => Option[AppleInspect.Handle]
   )(
     next: () => Unit
   ): Unit = {
-    def all = AppleInspect.all(AppleApp.rootHandle)
-    def ofKind(k: WidgetKind) = all.filter(h => AppleApp.renderer.kindOf(h).contains(k))
-    def tall(h:   Shim.Handle) = AppleInspect.frame(h)._4
+    def all = AppleInspect.all(AppleInspect.rootHandle)
+    def ofKind(k: WidgetKind) = all.filter(h => AppleInspect.renderer.kindOf(h).contains(k))
+    def tall(h:   AppleInspect.Handle) = AppleInspect.frame(h)._4
 
     val boxes = ofKind(WidgetKind.Checkbox)
     val classes = boxes.flatMap(AppleInspect.all).map(AppleInspect.className)
@@ -240,15 +244,15 @@ object GalleryTextInputChecks {
 
   private def keyboard(
     check:  Check,
-    button: String => Option[Shim.Handle]
+    button: String => Option[AppleInspect.Handle]
   )(
     next: () => Unit
   ): Unit = {
-    def bottom(h: Shim.Handle) = AppleInspect.insets(h)._3
+    def bottom(h: AppleInspect.Handle) = AppleInspect.insets(h)._3
     val screen =
-      AppleInspect.all(AppleApp.rootHandle).find(h => AppleApp.renderer.kindOf(h).contains(WidgetKind.Scroll))
+      AppleInspect.all(AppleInspect.rootHandle).find(h => AppleInspect.renderer.kindOf(h).contains(WidgetKind.Scroll))
     val area =
-      AppleInspect.all(AppleApp.rootHandle).find(h => AppleApp.renderer.kindOf(h).contains(WidgetKind.TextArea))
+      AppleInspect.all(AppleInspect.rootHandle).find(h => AppleInspect.renderer.kindOf(h).contains(WidgetKind.TextArea))
     AppleInspect.keyboard(0)
     val room = screen.fold(0.0)(bottom)
     button("Write a note").foreach(AppleInspect.click)
@@ -278,7 +282,7 @@ object GalleryTextInputChecks {
     */
   private def sideways(
     check:  Check,
-    screen: Option[Shim.Handle]
+    screen: Option[AppleInspect.Handle]
   )(
     next: () => Unit
   ): Unit =
@@ -287,7 +291,7 @@ object GalleryTextInputChecks {
         check("the screen has a Scroll with something in it", false, "")
         next()
       case Some(column) =>
-        val renderer = AppleApp.renderer
+        val renderer = AppleInspect.renderer
         val owner = Owner()
         given Owner = owner
         val focus = Var(false)
@@ -322,14 +326,14 @@ object GalleryTextInputChecks {
   /** A 9 MB picture: not there when the button returns, which is what decoding it elsewhere means, and there soon. */
   private def largePicture(
     check:  Check,
-    button: String => Option[Shim.Handle]
+    button: String => Option[AppleInspect.Handle]
   )(
     next: () => Unit
   ): Unit = {
     def press(label: String) = button(label).foreach(AppleInspect.click)
     def images =
       AppleInspect
-        .all(AppleApp.rootHandle).filter(h => AppleApp.renderer.kindOf(h).contains(WidgetKind.Image))
+        .all(AppleInspect.rootHandle).filter(h => AppleInspect.renderer.kindOf(h).contains(WidgetKind.Image))
         .map(h => AppleInspect.hasImage(h).contains(true))
     val before = images
     press("Large picture")

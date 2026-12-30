@@ -12,7 +12,7 @@ import scala.scalanative.unsafe.*
   * because Scala Native gets that silently wrong on both x86-64 and arm64 (S4, S3).
   */
 @extern
-object Shim {
+private[thicket] object Shim {
 
   type Handle = Ptr[Byte]
   type VoidCb = CFuncPtr1[Long, Unit]
@@ -183,7 +183,7 @@ object Shim {
 /** `sui_create` kind codes, from Abi.kinds. A code whose view is "-" on a toolkit is
   * reserved and not built there; see the table in `thicket_apple.h`.
   */
-object ShimKind {
+private[thicket] object ShimKind {
   inline val Column = 0
   inline val Row = 1
   inline val Label = 2

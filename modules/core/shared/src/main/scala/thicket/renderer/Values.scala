@@ -38,7 +38,7 @@ object ImageSource {
     * from the first frame. A larger one is decoded on another thread and shown when it is ready; until then the widget
     * keeps the picture it had. Only the last picture set is ever shown.
     */
-  val decodedAtOnce: Int = 64 * 1024
+  private[thicket] val decodedAtOnce: Int = 64 * 1024
 
 }
 

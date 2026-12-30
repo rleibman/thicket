@@ -20,7 +20,7 @@ package thicket.storage
   * back as the type it was written as on every platform. The file implementation and Android's both use it, so a value
   * means the same thing on each.
   */
-abstract class StringPreferences extends Preferences {
+private[thicket] abstract class StringPreferences extends Preferences {
 
   /** The raw, tagged value. */
   protected def read(key: String): Option[String]

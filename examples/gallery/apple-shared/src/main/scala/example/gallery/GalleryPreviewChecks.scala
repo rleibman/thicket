@@ -23,7 +23,8 @@ import thicket.camera.preview.apple.AppleCameraPreview
 import thicket.device.{AppState, Availability, Permission, PermissionStatus}
 import thicket.device.apple.{AppleDevice, AppleLifecycle, ApplePermissions}
 import thicket.renderer.ContentFit
-import thicket.renderer.apple.{AppleApp, AppleInspect}
+import thicket.renderer.apple.AppleApp
+import thicket.renderer.apple.testing.AppleInspect
 
 /** The Camera preview section on AppKit and UIKit (#148, `docs/17` §17.6): `AVCaptureSession` in the library's own
   * view, through the embedding point.
@@ -46,7 +47,7 @@ object GalleryPreviewChecks {
 
   type Check = (String, Boolean, String) => Unit
 
-  private def ios: Boolean = AppleApp.renderer.platform == "uikit"
+  private def ios: Boolean = AppleInspect.renderer.platform == "uikit"
 
   private def drive(action: String): Unit = {
     println(s"[gallery] DRIVE $action")

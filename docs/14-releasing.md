@@ -48,10 +48,13 @@ The line between the two is a package:
 | Package | Promise from 1.0 |
 |---|---|
 | `thicket.renderer.spi`: `Prop`, `WidgetKind`, `Renderer`, `Reconciler`, `Host` and the renderers' helpers | may change in a minor release |
+| `thicket.renderer.{gtk,apple,android}.testing`: what a self-test reads back from the toolkit | may change in a minor release |
 | everything else that is public | stays compatible through 1.x |
 
 What an app passes to the `dsl` (`Icon`, `TextRole`, `TextInput`, `ImageSource`, …) is in
 `thicket.renderer`, on the stable side. An app that imports nothing from `spi` is covered.
+The renderers' own classes are `private[thicket]`: an app starts from `GtkApp`, `AppleApp` or
+`ThicketActivity`, and never names one.
 
 Neither is an accident — that pressure is what stops a widget silently doing nothing on one
 platform — but it does mean "we only added something" is not automatically compatible.

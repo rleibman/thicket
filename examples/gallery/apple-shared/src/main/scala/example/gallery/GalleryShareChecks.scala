@@ -20,6 +20,7 @@ import java.nio.file.{Files, Path}
 import thicket.clipboard.apple.AppleClipboard
 import thicket.device.Availability
 import thicket.renderer.apple.AppleApp
+import thicket.renderer.apple.testing.AppleInspect
 import thicket.share.apple.AppleShare
 
 /** The Share section on AppKit and UIKit (#134). The share sheet is the system's, and neither platform says what the
@@ -39,7 +40,7 @@ object GalleryShareChecks {
 
   type Check = (String, Boolean, String) => Unit
 
-  private def ios: Boolean = AppleApp.renderer.platform == "uikit"
+  private def ios: Boolean = AppleInspect.renderer.platform == "uikit"
 
   private def drive(action: String): Unit = {
     println(s"[gallery] DRIVE $action")

@@ -27,9 +27,9 @@ import sn.gnome.glib.internal.{GError, g_error_free, gpointer}
   * handler — the default browser for `https:`, the mail client for `mailto:`.
   *
   * Replaceable, for one reason: a self-test that clicks a link must not launch a browser on the machine it runs on.
-  * [[GtkInspect.interceptUrls]] swaps the opener for one that records instead; nothing else should.
+  * `testing.GtkInspect.interceptUrls` swaps the opener for one that records instead; nothing else should.
   */
-object UrlOpener {
+private[thicket] object UrlOpener {
 
   @volatile private var opener: (String, Ptr[GtkWidget]) => Unit = launch
 

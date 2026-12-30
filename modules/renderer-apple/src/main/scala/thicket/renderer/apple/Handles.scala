@@ -28,7 +28,7 @@ import thicket.core.GcState
   * JVM — throws `IllegalMonitorStateException` on Scala Native under real load, and leaks main-thread stack until the
   * process dies. See `spikes/s9-zio-bridge-ios/REPORT.md`.
   */
-object Handles {
+private[thicket] object Handles {
 
   private val nextId = new AtomicLong(1L)
 

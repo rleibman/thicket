@@ -19,7 +19,8 @@ package example
 import thicket.core.{ColorRole, Rgb, Theme}
 import thicket.renderer.spi.Reconciler
 import thicket.core.dsl.*
-import thicket.renderer.gtk.{GtkApp, GtkInspect, GtkRenderer}
+import thicket.renderer.gtk.GtkApp
+import thicket.renderer.gtk.testing.GtkInspect
 
 /** The GTK host for [[TodoApp]] — which knows nothing about GTK.
   *
@@ -51,7 +52,7 @@ object Todo {
 
   /** Every piece of text in the mounted screen, in tree order. */
   private def screenTexts: List[String] =
-    GtkInspect.allTexts(GtkApp.rootHandle)
+    GtkInspect.allTexts(GtkInspect.rootHandle)
 
   private var failures = 0
 
@@ -132,7 +133,7 @@ object Todo {
     // The two Scrolls in this screen are the outer vertical one and the button row's
     // horizontal one; the second in tree order is the horizontal one.
     val row = GtkInspect
-      .findScroller(GtkApp.rootHandle)
+      .findScroller(GtkInspect.rootHandle)
       .flatMap(outer => GtkInspect.children(outer).flatMap(GtkInspect.findScroller).headOption)
     check("the button row has its own scroller", row.isDefined)
     row.foreach { sw =>
@@ -156,7 +157,7 @@ object Todo {
     }
 
     // --- the widgets phase 2 added, read back out of GTK ---
-    val switches = GtkInspect.findAll(GtkApp.rootHandle)(GtkInspect.isSwitch)
+    val switches = GtkInspect.findAll(GtkInspect.rootHandle)(GtkInspect.isSwitch)
     check("the settings row has a GtkSwitch", switches.length == 1, switches.length.toString)
     switches.headOption.foreach { sw =>
       check("the switch starts off", !GtkInspect.switchActive(sw))
@@ -173,7 +174,7 @@ object Todo {
       check("showing them again restores it", screenTexts.contains("Structural reconciliation"))
     }
 
-    val bars = GtkInspect.findAll(GtkApp.rootHandle)(GtkInspect.isProgressBar)
+    val bars = GtkInspect.findAll(GtkInspect.rootHandle)(GtkInspect.isProgressBar)
     check("there is a GtkProgressBar", bars.length == 1, bars.length.toString)
     bars.headOption.foreach { bar =>
       // Everything is done by this point, and 1.0-against-1.0 would also pass if the
@@ -206,17 +207,17 @@ object Todo {
     // A Spinner has no "running" prop: Show is what starts and stops it.
     check(
       "no spinner while the app is idle",
-      GtkInspect.findAll(GtkApp.rootHandle)(GtkInspect.isSpinner).isEmpty
+      GtkInspect.findAll(GtkInspect.rootHandle)(GtkInspect.isSpinner).isEmpty
     )
     model.busy.set(true)
     check(
       "a spinner appears when busy",
-      GtkInspect.findAll(GtkApp.rootHandle)(GtkInspect.isSpinner).length == 1
+      GtkInspect.findAll(GtkInspect.rootHandle)(GtkInspect.isSpinner).length == 1
     )
     // The same question the Android self-test asks: the spinner is in the ZStack over the
     // logo, last (so painted on top) and centred. Mounted after the picture, so this is the
     // insert that has to land above it rather than wherever GTK appends.
-    val overlays = GtkInspect.findAll(GtkApp.rootHandle)(GtkInspect.isOverlay)
+    val overlays = GtkInspect.findAll(GtkInspect.rootHandle)(GtkInspect.isOverlay)
     val onTop = overlays.flatMap(o => GtkInspect.children(o).lastOption).filter(GtkInspect.isSpinner)
     check(
       "the spinner is the ZStack's last child, so drawn on top",
@@ -229,9 +230,12 @@ object Todo {
       onTop.map(GtkInspect.placement).toString
     )
     model.busy.set(false)
-    check("and is gone again when not", GtkInspect.findAll(GtkApp.rootHandle)(GtkInspect.isSpinner).isEmpty)
+    check(
+      "and is gone again when not",
+      GtkInspect.findAll(GtkInspect.rootHandle)(GtkInspect.isSpinner).isEmpty
+    )
 
-    val scales = GtkInspect.findAll(GtkApp.rootHandle)(GtkInspect.isScale)
+    val scales = GtkInspect.findAll(GtkInspect.rootHandle)(GtkInspect.isScale)
     check("there is a GtkScale", scales.length == 1, scales.length.toString)
     scales.headOption.foreach { sc =>
       // The app's units reach the widget unchanged: 7 of 0..11, not 0.636.
@@ -252,7 +256,7 @@ object Todo {
     // A SecureField holds its value like any other bound field; GTK simply does not draw
     // the characters. Two entries exist by now — the draft field and this one — and only
     // the secure one is invisible.
-    val entries = GtkInspect.findAll(GtkApp.rootHandle)(GtkInspect.isEntry)
+    val entries = GtkInspect.findAll(GtkInspect.rootHandle)(GtkInspect.isEntry)
     val invisible = entries.filterNot(GtkInspect.entryVisible)
     check(
       "exactly one entry hides its characters",
@@ -262,7 +266,7 @@ object Todo {
     model.secret.set("hunter2")
     check(
       "the secure field still holds its value",
-      model.secret.now == "hunter2" && GtkInspect.allTexts(GtkApp.rootHandle).contains("hunter2"),
+      model.secret.now == "hunter2" && GtkInspect.allTexts(GtkInspect.rootHandle).contains("hunter2"),
       "the value must round-trip even though it is not drawn"
     )
 
@@ -273,7 +277,7 @@ object Todo {
     // The header bar, not the whole window: with the navigation stack kept alive a window
     // walk also finds the pages below the top one, so a button on a dormant screen could
     // answer a question about this screen's chrome.
-    val chrome = GtkInspect.allTexts(GtkApp.headerHandle)
+    val chrome = GtkInspect.allTexts(GtkInspect.headerHandle)
     check(
       "the screen's actions are in the header bar",
       chrome.contains("Add") && chrome.contains("About"),
@@ -281,18 +285,18 @@ object Todo {
     )
 
     val sizeBeforeAction = model.items.now.size
-    GtkApp.clickHeaderAction("Add")
+    GtkInspect.clickHeaderAction("Add")
     check("tapping a header action runs it", model.items.now.size == sizeBeforeAction + 1)
     // Actions are per screen, so navigating swaps them. The detail screen declares none.
     app.push(TodoApp.Route.Detail(1))
-    val onDetail2 = GtkInspect.allTexts(GtkApp.headerHandle)
+    val onDetail2 = GtkInspect.allTexts(GtkInspect.headerHandle)
     check(
       "a screen with no actions has none in the header bar",
       !onDetail2.contains("About"),
       onDetail2.toString
     )
     val _ = app.back()
-    check("and they come back on return", GtkInspect.allTexts(GtkApp.headerHandle).contains("About"))
+    check("and they come back on return", GtkInspect.allTexts(GtkInspect.headerHandle).contains("About"))
 
     // Every stylesheet this renderer wrote parsed. Worth a check of its own rather than
     // trusting stderr: the renderer emitted CSS GTK could not parse from the day theming
@@ -319,7 +323,7 @@ object Todo {
         // the same question whichever instance registered, and this needs no new public
         // surface on GtkApp.
         Reconciler.mount(
-          GtkRenderer(),
+          GtkInspect.newRenderer(),
           Column()(
             Button("probe")(()),
             Slider(0.5, min = 0, max = 1)(_ => ()),
@@ -340,17 +344,17 @@ object Todo {
     // The reason for a native container rather than swapping one subtree. Before this, a
     // push unmounted the screen below and a pop rebuilt it from scratch, losing its scroll
     // position and anything in flight.
-    val rowsBefore = GtkInspect.allTexts(GtkApp.rootHandle).count(_ == "Toggle done")
+    val rowsBefore = GtkInspect.allTexts(GtkInspect.rootHandle).count(_ == "Toggle done")
     app.push(TodoApp.Route.Detail(1))
     check(
       "a push adds a page without removing the one below",
-      GtkApp.pageHandles.length == 2,
-      s"${GtkApp.pageHandles.length} live pages"
+      GtkInspect.pageHandles.length == 2,
+      s"${GtkInspect.pageHandles.length} live pages"
     )
     check(
       "the screen below a push keeps its widgets",
-      GtkInspect.allTexts(GtkApp.pageHandles.head).count(_ == "Toggle done") == rowsBefore,
-      s"had $rowsBefore rows, now ${GtkInspect.allTexts(GtkApp.pageHandles.head).count(_ == "Toggle done")}"
+      GtkInspect.allTexts(GtkInspect.pageHandles.head).count(_ == "Toggle done") == rowsBefore,
+      s"had $rowsBefore rows, now ${GtkInspect.allTexts(GtkInspect.pageHandles.head).count(_ == "Toggle done")}"
     )
 
     // The container moved first; Nav has to follow. This is the half that rots silently —
@@ -363,11 +367,11 @@ object Todo {
     val depthBefore = app.navigator.stack.now.length
     check(
       "three pages, so an extra pop would show",
-      depthBefore == 3 && GtkApp.pageHandles.length == 3,
-      s"stack $depthBefore, ${GtkApp.pageHandles.length} pages"
+      depthBefore == 3 && GtkInspect.pageHandles.length == 3,
+      s"stack $depthBefore, ${GtkInspect.pageHandles.length} pages"
     )
 
-    val _ = GtkApp.popByGesture()
+    val _ = GtkInspect.popByGesture()
     check(
       "a back gesture through the container pops Nav too",
       app.navigator.stack.now.length == depthBefore - 1,
@@ -378,27 +382,27 @@ object Todo {
     // — so this must read what AdwNavigationView is actually showing.
     check(
       "and it pops exactly one page, not two",
-      GtkApp.visiblePageTitle == "Item",
-      s"container shows '${GtkApp.visiblePageTitle}', expected 'Item': one gesture must not pop twice"
+      GtkInspect.visiblePageTitle == "Item",
+      s"container shows '${GtkInspect.visiblePageTitle}', expected 'Item': one gesture must not pop twice"
     )
     check(
       "our bookkeeping agrees with the container",
-      GtkApp.pageHandles.length == 2,
-      s"${GtkApp.pageHandles.length} live pages"
+      GtkInspect.pageHandles.length == 2,
+      s"${GtkInspect.pageHandles.length} live pages"
     )
 
     val _ = app.back()
     check(
       "the stack is back to the list screen",
-      app.navigator.stack.now.length == 1 && GtkApp.pageHandles.length == 1,
-      s"stack ${app.navigator.stack.now.length}, ${GtkApp.pageHandles.length} pages"
+      app.navigator.stack.now.length == 1 && GtkInspect.pageHandles.length == 1,
+      s"stack ${app.navigator.stack.now.length}, ${GtkInspect.pageHandles.length} pages"
     )
 
     // --- context menu: a property of a row, not a widget in the tree ---
     // A popover is parented to its widget rather than placed in the box, so the row's
     // child count is unchanged — that is the observable difference between a menu and a
     // presented widget, and the reason ContextMenu is a prop.
-    val menuPopovers = GtkInspect.findAll(GtkApp.rootHandle)(GtkInspect.isPopover)
+    val menuPopovers = GtkInspect.findAll(GtkInspect.rootHandle)(GtkInspect.isPopover)
     check(
       "every list row carries a popover",
       menuPopovers.length >= model.visibleItems.now.size,
@@ -424,7 +428,7 @@ object Todo {
     val popoverFor = menuPopovers.find(p => GtkInspect.allTexts(p).contains("Delete"))
     check(
       "a menu item can be activated",
-      popoverFor.exists(p => GtkApp.clickMenuItem(p, "Delete")),
+      popoverFor.exists(p => GtkInspect.clickMenuItem(p, "Delete")),
       "no Delete button found inside any popover"
     )
     check(
@@ -436,7 +440,7 @@ object Todo {
     // --- Sheet: a presented *container*, with a live subtree inside it ---
     check(
       "no sheet window before it is asked for",
-      GtkInspect.findAll(GtkApp.windowHandle)(GtkInspect.isEntry).length == 2,
+      GtkInspect.findAll(GtkInspect.windowHandle)(GtkInspect.isEntry).length == 2,
       "the screen's own two entries and no more"
     )
 
@@ -446,7 +450,7 @@ object Todo {
     // third entry now exists inside the sheet.
     check(
       "the screen behind is untouched",
-      GtkInspect.allTexts(GtkApp.rootHandle).contains("Hide completed")
+      GtkInspect.allTexts(GtkInspect.rootHandle).contains("Hide completed")
     )
 
     val sizeBeforeSheet = model.items.now.size
@@ -467,7 +471,7 @@ object Todo {
     model.editing.set(false)
     check(
       "unmounting takes the sheet down and leaves the screen",
-      GtkInspect.allTexts(GtkApp.rootHandle).contains("Hide completed")
+      GtkInspect.allTexts(GtkInspect.rootHandle).contains("Hide completed")
     )
 
     // --- Alert: presented by a signal, dismissed by unmounting ---

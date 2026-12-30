@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicLong
 /** Where picked files are copied: a fresh directory per file under `<cache>/picked`, so two picks of files with the
   * same name never overwrite each other. Platform modules use it; an app sees only the paths.
   */
-final class PickedFiles(cache: Path) {
+final private[thicket] class PickedFiles(cache: Path) {
 
   private val counter = AtomicLong(0)
 
@@ -42,7 +42,7 @@ final class PickedFiles(cache: Path) {
 
 }
 
-object PickedFiles {
+private[thicket] object PickedFiles {
 
   /** `name` with path separators and control characters replaced, never empty, never `.` or `..`. */
   def safeName(name: String): String = {
