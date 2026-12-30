@@ -56,7 +56,7 @@ final class AndroidStorage(
   * Writes use `apply()`: visible to the next read at once, written to disk in the background, as Android recommends for
   * the UI thread.
   */
-final class AndroidPreferences(prefs: SharedPreferences) extends StringPreferences {
+final private[thicket] class AndroidPreferences(prefs: SharedPreferences) extends StringPreferences {
 
   protected def read(key: String): Option[String] =
     // A value some other code stored as another type is absent here rather than a ClassCastException.

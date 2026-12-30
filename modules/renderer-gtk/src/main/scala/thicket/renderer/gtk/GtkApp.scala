@@ -24,7 +24,7 @@ import thicket.signals.{Disposable, Owner, Signal, Tracking}
 import sn.gnome.gtk4.internal.*
 import sn.gnome.gobject.internal.*
 import sn.gnome.gio.internal.*
-import sn.gnome.glib.internal.{gchar, gpointer}
+import sn.gnome.glib.internal.gpointer
 import sn.gnome.adwaita.internal.*
 
 /** Hosts an [[Element]] tree in a GTK application window.
@@ -47,7 +47,7 @@ object GtkApp {
   /** Callback ids for the header-bar action buttons, so rebuilding the bar releases them rather than leaking one
     * handle-table entry per navigation.
     */
-  private val actionIds = scala.collection.mutable.Map.empty[Ptr[GtkWidget], Long]
+  private[gtk] val actionIds = scala.collection.mutable.Map.empty[Ptr[GtkWidget], Long]
   private[gtk] def window: Ptr[GtkWindow] = mainWindow
 
   /** The header bar, once the window exists.
@@ -58,53 +58,14 @@ object GtkApp {
     */
   private var headerBar: Ptr[GtkWidget] = null
 
-  def headerHandle: Ptr[GtkWidget] = headerBar
+  private[thicket] def headerHandle: Ptr[GtkWidget] = headerBar
 
   /** The whole window, chrome included — the header bar is not part of `rootHandle`.
     *
     * Demos and self-tests use this to check that toolbar actions really are native widgets in the platform's own
     * chrome, rather than trusting that they were asked for.
     */
-  def windowHandle: Ptr[GtkWidget] = mainWindow.asInstanceOf[Ptr[GtkWidget]]
-
-  /** Click a header-bar action by label. For self-tests: a real `clicked` emission on the real button, not a call to
-    * the handler behind it.
-    */
-  def clickHeaderAction(label: String): Boolean =
-    actionIds.keys
-      .find(b => GtkInspect.labelTexts(b).contains(label) || GtkInspect.allTexts(b).contains(label))
-      .exists { b =>
-        Zone {
-          g_signal_emit_by_name(b.asInstanceOf[gpointer], toCString("clicked").asInstanceOf[Ptr[gchar]])
-        }
-        true
-      }
-
-  /** Activate a context-menu item by label, inside the given popover.
-    *
-    * Emits `clicked` on the real `GtkButton` the renderer built, so the item's own closure runs through the handle
-    * table exactly as a user's click would — rather than the test reaching past the renderer and calling the callback
-    * directly, which would prove nothing about the wiring.
-    */
-  def clickMenuItem(
-    popover: Ptr[GtkWidget],
-    label:   String
-  ): Boolean =
-    GtkInspect
-      .findAll(popover)(w => GtkInspect.allTexts(w).contains(label) && isButton(w))
-      .headOption
-      .exists { b =>
-        Zone {
-          g_signal_emit_by_name(b.asInstanceOf[gpointer], toCString("clicked").asInstanceOf[Ptr[gchar]])
-        }
-        true
-      }
-
-  private def isButton(w: Ptr[GtkWidget]): Boolean =
-    g_type_check_instance_is_a(
-      w.asInstanceOf[Ptr[GTypeInstance]],
-      gtk_button_get_type()
-    ).asInstanceOf[CInt] != 0
+  private[thicket] def windowHandle: Ptr[GtkWidget] = mainWindow.asInstanceOf[Ptr[GtkWidget]]
 
   private var build: Owner ?=> AppRoot =
     (_: Owner) ?=> throw IllegalStateException("GtkApp.run was not given a UI")
@@ -113,13 +74,13 @@ object GtkApp {
   private var backHandler: () => Boolean = () => false
   private val rootOwner:   Owner = Owner()
 
-  /** The mounted root widget, available once the window has been built. Demos and tests use it with [[GtkInspect]] to
-    * read the tree back out of GTK.
+  /** The mounted root widget, available once the window has been built. Demos and tests use it with
+    * `testing.GtkInspect` to read the tree back out of GTK.
     *
     * With a navigation container this is the **top** page's content, which is what a test asking "what is on screen"
     * means. The pages below it stay mounted and inspectable through [[pageHandles]].
     */
-  var rootHandle: Ptr[GtkWidget] = null
+  private[thicket] var rootHandle: Ptr[GtkWidget] = null
 
   /** The `AdwNavigationView`, once the window exists. */
   private var navView: Ptr[AdwNavigationView] = null
@@ -134,7 +95,7 @@ object GtkApp {
   /** Every mounted page's content, bottom first. The point of a native container is that these stay alive, so a test
     * can prove the screen below a push kept its state.
     */
-  def pageHandles: Seq[Ptr[GtkWidget]] = livePages.valuesIterator.map(_._2.handle).toSeq
+  private[thicket] def pageHandles: Seq[Ptr[GtkWidget]] = livePages.valuesIterator.map(_._2.handle).toSeq
 
   /** Turns the navigation container's push and pop animations on or off.
     *
@@ -142,13 +103,13 @@ object GtkApp {
     * clock — which can stall when the window is not being drawn, so a test waiting for a page to be released can wait
     * forever. Without the animation the pop, and the release, are immediate.
     */
-  def animateTransitions(on: Boolean): Unit =
+  private[thicket] def animateTransitions(on: Boolean): Unit =
     if navView != null then adw_navigation_view_set_animate_transitions(navView, Handles.gbool(on))
 
   /** How many pages `AdwNavigationView` itself holds — asked of the container, not of `livePages`, so a test can see
     * the two disagree.
     */
-  def containerDepth: Int =
+  private[thicket] def containerDepth: Int =
     if navView == null then 0
     else {
       val stack = adw_navigation_view_get_navigation_stack(navView)
@@ -392,7 +353,7 @@ object GtkApp {
     * cannot see the container and us disagreeing, which is the entire failure mode worth testing here — and the first
     * version of that check did exactly that, so a deliberately broken sync passed it.
     */
-  def visiblePageTitle: String =
+  private[thicket] def visiblePageTitle: String =
     if navView == null then ""
     else {
       val page = adw_navigation_view_get_visible_page(navView)
@@ -406,7 +367,7 @@ object GtkApp {
     * button, so the two-way sync is what is under test: the container moved first and `Nav` has to follow. Calling
     * `nav.pop()` instead would prove nothing about the wiring, which is the half that can silently rot.
     */
-  def popByGesture(): Boolean =
+  private[thicket] def popByGesture(): Boolean =
     navView != null && {
       adw_navigation_view_pop(navView)
       true
@@ -562,7 +523,7 @@ object GtkApp {
         GcState.guarded(updateShown())
     }
 
-  /** The app's renderer, once the window exists. For [[GtkInspect]]. */
+  /** The app's renderer, once the window exists. For `testing.GtkInspect`. */
   private[gtk] var liveRenderer: GtkRenderer = scala.compiletime.uninitialized
   private var exitStatus:        Option[Int] = None
 

@@ -21,6 +21,7 @@ import example.TodoApp
 import thicket.core.{AppRoot, ColorRole, NavHost, Rgb, Theme}
 import thicket.renderer.ImageSource
 import thicket.renderer.android.ThicketActivity
+import thicket.renderer.android.testing.AndroidInspect
 import thicket.signals.Owner
 
 /** The Android host for [[TodoApp]] — the same app the GTK host mounts.
@@ -54,7 +55,12 @@ class MainActivity extends ThicketActivity {
     if getIntent != null && getIntent.getBooleanExtra("selftest", false) then
       // A thunk: "the screen" is whichever page is on top when a check runs, and the stack
       // changes underneath the test.
-      SelfTest.run(model, app, () => topPage.getOrElse(container), () => container)
+      SelfTest.run(
+        model,
+        app,
+        () => AndroidInspect.topPage(this).getOrElse(AndroidInspect.container(this)),
+        () => AndroidInspect.container(this)
+      )
 
   override def onSaveInstanceState(out: Bundle): Unit = {
     super.onSaveInstanceState(out)

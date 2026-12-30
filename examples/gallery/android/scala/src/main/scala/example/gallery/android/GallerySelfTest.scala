@@ -49,6 +49,7 @@ import thicket.device.android.{
   ThicketWorkService
 }
 import thicket.renderer.android.ThicketActivity
+import thicket.renderer.android.testing.AndroidInspect
 import thicket.secrets.android.AndroidSecrets
 import thicket.secrets.testing.SecretsConformance
 import thicket.signals.{Disposable, ErrorSink, Owner, Signal}
@@ -148,7 +149,7 @@ object GallerySelfTest {
     }
 
   def run(activity: GalleryActivity): Unit = {
-    def screen: View = activity.topPage.getOrElse(activity.getWindow.getDecorView)
+    def screen: View = AndroidInspect.topPage(activity).getOrElse(activity.getWindow.getDecorView)
     def texts = allTexts(screen)
     def text(prefix: String) = texts.find(_.startsWith(prefix)).getOrElse("")
     def button(label: String) =
@@ -471,7 +472,7 @@ object GallerySelfTest {
             texts.contains(nowhere),
             texts.filter(_.contains("not available")).toString
           )
-          platformEntries = activity.renderer0.tableEntries
+          platformEntries = AndroidInspect.renderer(activity).tableEntries
           click("Make the native view again")
         },
         () => {
@@ -491,8 +492,8 @@ object GallerySelfTest {
           )
           check(
             "Platform: replacing the view leaves the renderer's tables as they were",
-            activity.renderer0.tableEntries == platformEntries,
-            s"$platformEntries before, ${activity.renderer0.tableEntries} after"
+            AndroidInspect.renderer(activity).tableEntries == platformEntries,
+            s"$platformEntries before, ${AndroidInspect.renderer(activity).tableEntries} after"
           )
         },
         // Device services (docs/16): SharedPreferences, the app's internal directories, and SQLite through
@@ -693,7 +694,8 @@ object GallerySelfTest {
             val o = Owner()
             given Owner = o
             val t0 = SystemClock.elapsedRealtimeNanos()
-            val m = Reconciler.mount(activity.renderer0, Column(spacing = 4)(Seq.tabulate(n)(i => Label(s"r$i"))*))
+            val m = Reconciler
+              .mount(AndroidInspect.renderer(activity), Column(spacing = 4)(Seq.tabulate(n)(i => Label(s"r$i"))*))
             val ms = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6
             m.dispose()
             o.dispose()
@@ -708,11 +710,15 @@ object GallerySelfTest {
             large < small * 3,
             f"$small%.1f -> $large%.1f ms"
           )
-          entriesBefore = activity.renderer0.tableEntries
+          entriesBefore = AndroidInspect.renderer(activity).tableEntries
           Gallery.currentNav.foreach(_.push(Gallery.Route.Big))
         },
         () => {
-          check("the big list is on top", activity.pageCount == 2, activity.pageCount.toString)
+          check(
+            "the big list is on top",
+            AndroidInspect.pageCount(activity) == 2,
+            AndroidInspect.pageCount(activity).toString
+          )
           check(
             "its first row is Row 0",
             texts.contains("Row 0"),
@@ -741,11 +747,15 @@ object GallerySelfTest {
           Gallery.currentNav.foreach(_.pop())
         },
         () => {
-          check("back pops to the catalogue", activity.pageCount == 1, activity.pageCount.toString)
+          check(
+            "back pops to the catalogue",
+            AndroidInspect.pageCount(activity) == 1,
+            AndroidInspect.pageCount(activity).toString
+          )
           check(
             "and the popped page's widgets leave nothing in the renderer's tables",
-            activity.renderer0.tableEntries == entriesBefore,
-            s"$entriesBefore before the push, ${activity.renderer0.tableEntries} after the pop"
+            AndroidInspect.renderer(activity).tableEntries == entriesBefore,
+            s"$entriesBefore before the push, ${AndroidInspect.renderer(activity).tableEntries} after the pop"
           )
         }
       ) ++ deviceSteps(activity, () => texts, click) ++ locationSteps(activity, () => texts) ++ motionSteps(

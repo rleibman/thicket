@@ -38,7 +38,7 @@ import thicket.renderer.PlatformView
   * A `null` from [[create]] means the platform cannot make the view: the host shows the view's description and "not
   * available", as for a view that is not an `ApplePlatformView` at all, and [[release]] is not called. One trait for
   * both toolkits, as one `AppleRenderer` serves both: a module built for both makes an `NSView` under AppKit and a
-  * `UIView` under UIKit (`AppleRenderer.platform` says which).
+  * `UIView` under UIKit (its Swift library knows which it is built for).
   */
 trait ApplePlatformView extends PlatformView {
 

@@ -47,7 +47,7 @@ final class AppleStorage(bundleId: String) extends Storage {
 }
 
 /** Apple's per-user directories, as a function of the home and temporary directories so they can be tested anywhere. */
-object AppleDirs {
+private[thicket] object AppleDirs {
 
   def resolve(
     home:     String,

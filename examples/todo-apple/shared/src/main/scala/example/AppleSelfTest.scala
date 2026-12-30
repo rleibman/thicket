@@ -16,7 +16,8 @@
 
 package example
 
-import thicket.renderer.apple.{AppleApp, AppleInspect, Shim}
+import thicket.renderer.apple.AppleApp
+import thicket.renderer.apple.testing.AppleInspect
 
 /** The part of the Apple example that is the same on both platforms — which is all of it except the entry point.
   *
@@ -39,15 +40,15 @@ object AppleSelfTest {
   }
 
   /** Every piece of text in the mounted screen, in tree order. */
-  private def screenTexts: List[String] = AppleInspect.allTexts(AppleApp.rootHandle)
+  private def screenTexts: List[String] = AppleInspect.allTexts(AppleInspect.rootHandle)
 
   /** The horizontal scroller in the mounted screen, depth-first.
     *
     * GTK's equivalent test takes "the second scroller in tree order"; here the renderer is asked outright, because it
     * is the thing that decided the axis at `create`.
     */
-  private def findHorizontalScroll(h: Shim.Handle): Option[Shim.Handle] =
-    if AppleApp.renderer.isHorizontalScroll(h) then Some(h)
+  private def findHorizontalScroll(h: AppleInspect.Handle): Option[AppleInspect.Handle] =
+    if AppleInspect.renderer.isHorizontalScroll(h) then Some(h)
     else AppleInspect.children(h).flatMap(findHorizontalScroll).headOption
 
   private var failures = 0
@@ -70,7 +71,7 @@ object AppleSelfTest {
     // The items screen is a vertical Scroll taller than the window. It must open at its top:
     // on AppKit an unflipped document view starts with its bottom edge in view, which hid the
     // first row under the title bar (#28).
-    val opening = AppleInspect.scrollOffset(AppleApp.rootHandle)
+    val opening = AppleInspect.scrollOffset(AppleInspect.rootHandle)
     println(s"[selftest]   items screen opens ${opening}pt from its top")
     check("a vertical Scroll opens at its top", opening == 0.0, s"${opening}pt from the top")
     val onItems = screenTexts
@@ -136,7 +137,7 @@ object AppleSelfTest {
       List("Add", "Rotate", "Drop", "About", "10 000 rows").forall(actionTexts.contains),
       actionTexts.toString
     )
-    val horizontal = findHorizontalScroll(AppleApp.rootHandle)
+    val horizontal = findHorizontalScroll(AppleInspect.rootHandle)
     check("the button row has its own horizontal scroller", horizontal.isDefined)
     horizontal.foreach { sw =>
       val viewport: Double = AppleInspect.naturalSize(sw)._1
@@ -180,11 +181,11 @@ object AppleSelfTest {
     // Reading the tree back proves the renderer made the right calls; it does not prove
     // AppKit laid anything out. Measuring does: a view with a zero natural size has been
     // created and attached but never given geometry.
-    val (rootW, rootH) = AppleInspect.naturalSize(AppleApp.rootHandle)
+    val (rootW, rootH) = AppleInspect.naturalSize(AppleInspect.rootHandle)
     check("the mounted tree has a real size", rootW > 0 && rootH > 0, s"$rootW x $rootH")
     println(s"[selftest]   root measured ${rootW.toInt} x ${rootH.toInt}")
 
-    val texts = AppleInspect.children(AppleApp.rootHandle)
+    val texts = AppleInspect.children(AppleInspect.rootHandle)
     check("the root has laid-out children", texts.nonEmpty, s"${texts.size} children")
     texts.headOption.foreach { first =>
       val (w, h) = AppleInspect.naturalSize(first)
@@ -205,8 +206,8 @@ object AppleSelfTest {
     )
 
   /** Every view in the mounted screen whose platform class is one of `classes`. */
-  private def viewsOf(classes: String*): List[Shim.Handle] =
-    AppleInspect.all(AppleApp.rootHandle).filter(h => classes.contains(AppleInspect.className(h)))
+  private def viewsOf(classes: String*): List[AppleInspect.Handle] =
+    AppleInspect.all(AppleInspect.rootHandle).filter(h => classes.contains(AppleInspect.className(h)))
 
   /** The same checks the GTK and Android hosts run, against what the platform built.
     *
@@ -218,7 +219,7 @@ object AppleSelfTest {
   private def phase2Widgets(): Unit = {
     // Toggle. On UIKit the draft form's Checkbox is a UISwitch too, so the settings switch is
     // found through its row rather than by counting switches.
-    val settingsRow = AppleInspect.all(AppleApp.rootHandle).find { h =>
+    val settingsRow = AppleInspect.all(AppleInspect.rootHandle).find { h =>
       AppleInspect.children(h).exists(c => AppleInspect.text(c).contains("Hide completed"))
     }
     val switch = settingsRow.toList.flatMap(AppleInspect.children).find { h =>
@@ -230,9 +231,9 @@ object AppleSelfTest {
       settingsRow.map(r => AppleInspect.children(r).map(AppleInspect.className).toString).getOrElse("no row")
     )
     switch.foreach { sw =>
-      check("the switch starts off", Shim.sui_get_checked(sw) == 0)
+      check("the switch starts off", !AppleInspect.checked(sw))
       model.hideDone.set(true)
-      check("writing the signal flips the switch", Shim.sui_get_checked(sw) == 1)
+      check("writing the signal flips the switch", AppleInspect.checked(sw))
       check(
         "hiding completed items shrinks the list",
         !screenTexts.contains("Structural reconciliation"),
@@ -286,7 +287,7 @@ object AppleSelfTest {
     }
 
     // SecureField: exactly one field masks its input, and it still holds its value.
-    val masked = AppleInspect.all(AppleApp.rootHandle).filter(AppleInspect.isSecure)
+    val masked = AppleInspect.all(AppleInspect.rootHandle).filter(AppleInspect.isSecure)
     check("exactly one field masks its input", masked.length == 1, masked.map(AppleInspect.className).toString)
     model.secret.set("hunter2")
     check(
@@ -325,7 +326,7 @@ object AppleSelfTest {
     * platform to settle before checking; on AppKit the waits resolve at once.
     */
   private def presentedWidgets(done: () => Unit): Unit = {
-    val renderer = AppleApp.renderer
+    val renderer = AppleInspect.renderer
     def presentedOf(kind: thicket.renderer.spi.WidgetKind) = renderer.presented.collect { case (h, `kind`) => h }
     def settled(n:        Int)(k: Boolean => Unit): Unit = eventually(3000)(AppleInspect.presentedCount == n)(k)
 
@@ -343,7 +344,10 @@ object AppleSelfTest {
           AppleInspect.presentedTitle(sheet).contains("Quick note"),
           s"showing ${AppleInspect.presentedTitle(sheet)}"
         )
-        check("the sheet is not in the screen's tree", !AppleInspect.all(AppleApp.rootHandle).contains(sheet))
+        check(
+          "the sheet is not in the screen's tree",
+          !AppleInspect.all(AppleInspect.rootHandle).contains(sheet)
+        )
         check("the screen behind is untouched", screenTexts.contains("Hide completed"), screenTexts.toString)
 
         model.draft.set("From the sheet")
@@ -374,7 +378,7 @@ object AppleSelfTest {
   }
 
   private def alertChecks(done: () => Unit): Unit = {
-    val renderer = AppleApp.renderer
+    val renderer = AppleInspect.renderer
     def alerts = renderer.presented.collect { case (h, thicket.renderer.spi.WidgetKind.Alert) => h }
     def settled(n: Int)(k: Boolean => Unit): Unit = eventually(3000)(AppleInspect.presentedCount == n)(k)
 
@@ -445,7 +449,7 @@ object AppleSelfTest {
     * its popover's labels *do* appear in a tree walk; that is checked here rather than assumed either way.
     */
   private def contextMenus(done: () => Unit): Unit = {
-    val withMenus = AppleInspect.all(AppleApp.rootHandle).filter(h => AppleInspect.menuItems(h).nonEmpty)
+    val withMenus = AppleInspect.all(AppleInspect.rootHandle).filter(h => AppleInspect.menuItems(h).nonEmpty)
     val visible = model.visibleItems.now
     check(
       "every list row has a context menu",
@@ -484,7 +488,7 @@ object AppleSelfTest {
     */
   private def deleteFromMenu(
     visible:   Seq[TodoApp.Item],
-    withMenus: List[Shim.Handle],
+    withMenus: List[AppleInspect.Handle],
     done:      () => Unit
   ): Unit = {
     def caption = screenTexts.find(_.matches("""\d+ of \d+ done"""))
@@ -532,7 +536,7 @@ object AppleSelfTest {
 
     check("one page to begin with", AppleInspect.pagesDepth == 1, AppleInspect.pagesDepth.toString)
     check("and nothing to go back to", !AppleInspect.backOffered)
-    val bottomBefore = AppleApp.pageHandles.headOption
+    val bottomBefore = AppleInspect.pageHandles.headOption
 
     app.push(TodoApp.Route.Detail(1))
     settled(AppleInspect.pagesDepth == 2 && AppleInspect.pageShown == 1) { pushed =>
@@ -543,7 +547,7 @@ object AppleSelfTest {
         AppleInspect.pageTitles.toString
       )
       check("the platform offers going back", AppleInspect.backOffered)
-      val bottom = AppleApp.pageHandles.headOption
+      val bottom = AppleInspect.pageHandles.headOption
       check(
         "the page below is the same mounted view, not a rebuilt one",
         bottom.isDefined && bottom == bottomBefore
@@ -566,7 +570,7 @@ object AppleSelfTest {
         check("and back is no longer offered", !AppleInspect.backOffered)
         check(
           "the page left on screen is the bottom one",
-          AppleInspect.pageShown == 0 && AppleApp.pageHandles.headOption == bottomBefore
+          AppleInspect.pageShown == 0 && AppleInspect.pageHandles.headOption == bottomBefore
         )
         done()
       }

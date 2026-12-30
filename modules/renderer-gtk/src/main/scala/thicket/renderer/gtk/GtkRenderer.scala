@@ -29,7 +29,7 @@ import sn.gnome.glib.internal.{GSourceFunc, g_idle_add}
 import sn.gnome.gio.internal.{GAsyncReadyCallback, GCancellable, g_cancellable_cancel, g_cancellable_new}
 
 /** GTK4 implementation of [[Renderer]]. */
-final class GtkRenderer extends Renderer {
+final private[thicket] class GtkRenderer extends Renderer {
 
   type Handle = Ptr[GtkWidget]
 

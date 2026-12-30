@@ -18,7 +18,6 @@ package example.gallery
 
 import java.util.concurrent.atomic.AtomicBoolean
 import scala.collection.mutable
-import scala.scalanative.unsafe.{Zone, toCString}
 import thicket.clipboard.apple.AppleClipboard
 import thicket.core.{Element, GcState}
 import thicket.renderer.spi.Reconciler
@@ -26,7 +25,8 @@ import thicket.device.Availability
 import thicket.core.dsl.*
 import thicket.renderer.{Alignment, CalendarDate, ContentFit, Icon}
 import thicket.renderer.spi.{Prop, WidgetKind}
-import thicket.renderer.apple.{AppleApp, AppleIcons, AppleInspect, Handles, Shim, ShimKind}
+import thicket.renderer.apple.AppleApp
+import thicket.renderer.apple.testing.AppleInspect
 import thicket.motion.{MotionProvider, Sensor}
 import thicket.pickers.apple.ApplePickers
 import thicket.secrets.apple.AppleSecrets
@@ -116,7 +116,7 @@ object GallerySelfTest {
     // The camera preview stays unmounted until its own checks (#148): one camera user at a time, and the camera
     // screen's checks (#129) come first. Unmounted, its session never starts.
     Gallery.currentPreview.foreach(_.shown.set(false))
-    eventually(5000)(AppleInspect.allTexts(AppleApp.rootHandle).contains(Gallery.effectResult))(_ => catalogue())
+    eventually(5000)(AppleInspect.allTexts(AppleInspect.rootHandle).contains(Gallery.effectResult))(_ => catalogue())
   }
 
   private def verdict(): Unit =
@@ -132,7 +132,7 @@ object GallerySelfTest {
     GalleryDeviceChecks.terminate(checker, () => verdict())
 
   private def catalogue(): Unit = {
-    val root = AppleApp.rootHandle
+    val root = AppleInspect.rootHandle
     val all = AppleInspect.all(root)
     val texts = AppleInspect.allTexts(root)
 
@@ -262,7 +262,7 @@ object GallerySelfTest {
       s"${AppleInspect.presentedCount} presented"
     )
 
-    GalleryTextInputChecks.run(checker, buttonIn(AppleInspect.all(AppleApp.rootHandle), _))(() =>
+    GalleryTextInputChecks.run(checker, buttonIn(AppleInspect.all(AppleInspect.rootHandle), _))(() =>
       platformChecks(() =>
         storageChecks(() =>
           deviceChecks(() =>
@@ -296,35 +296,35 @@ object GallerySelfTest {
   private def platformChecks(next: () => Unit): Unit =
     GalleryPlatformChecks.run(
       checker,
-      label => buttonIn(AppleInspect.all(AppleApp.rootHandle), label).exists(AppleInspect.click)
+      label => buttonIn(AppleInspect.all(AppleInspect.rootHandle), label).exists(AppleInspect.click)
     )(next)
 
   /** Lifecycle and permissions (#114), in [[GalleryDeviceChecks]]. */
   private def deviceChecks(next: () => Unit): Unit =
     GalleryDeviceChecks.run(
       checker,
-      label => buttonIn(AppleInspect.all(AppleApp.rootHandle), label).exists(AppleInspect.click),
-      () => AppleInspect.allTexts(AppleApp.rootHandle)
+      label => buttonIn(AppleInspect.all(AppleInspect.rootHandle), label).exists(AppleInspect.click),
+      () => AppleInspect.allTexts(AppleInspect.rootHandle)
     )(next)
 
   /** The device's position (#118), in [[GalleryLocationChecks]]. */
   private def locationChecks(next: () => Unit): Unit =
     GalleryLocationChecks.run(
       checker,
-      label => buttonIn(AppleInspect.all(AppleApp.rootHandle), label).exists(AppleInspect.click),
-      () => AppleInspect.allTexts(AppleApp.rootHandle)
+      label => buttonIn(AppleInspect.all(AppleInspect.rootHandle), label).exists(AppleInspect.click),
+      () => AppleInspect.allTexts(AppleInspect.rootHandle)
     )(next)
 
   /** The motion sensors (#120), in [[GalleryMotionChecks]]. */
   private def motionChecks(next: () => Unit): Unit =
-    GalleryMotionChecks.run(checker, () => AppleInspect.allTexts(AppleApp.rootHandle), motion)(next)
+    GalleryMotionChecks.run(checker, () => AppleInspect.allTexts(AppleInspect.rootHandle), motion)(next)
 
   /** The camera (#129), in [[GalleryCameraChecks]]. */
   private def cameraChecks(next: () => Unit): Unit =
     GalleryCameraChecks.run(
       checker,
-      label => buttonIn(AppleInspect.all(AppleApp.rootHandle), label).exists(AppleInspect.click),
-      () => AppleInspect.allTexts(AppleApp.rootHandle),
+      label => buttonIn(AppleInspect.all(AppleInspect.rootHandle), label).exists(AppleInspect.click),
+      () => AppleInspect.allTexts(AppleInspect.rootHandle),
       camera
     )(next)
 
@@ -332,8 +332,8 @@ object GallerySelfTest {
   private def previewChecks(next: () => Unit): Unit =
     GalleryPreviewChecks.run(
       checker,
-      label => buttonIn(AppleInspect.all(AppleApp.rootHandle), label).exists(AppleInspect.click),
-      () => AppleInspect.allTexts(AppleApp.rootHandle)
+      label => buttonIn(AppleInspect.all(AppleInspect.rootHandle), label).exists(AppleInspect.click),
+      () => AppleInspect.allTexts(AppleInspect.rootHandle)
     )(next)
 
   /** The pickers (#125), in [[GalleryPickerChecks]]. */
@@ -344,7 +344,7 @@ object GallerySelfTest {
           if ios then Paths.get(AppleApp.resourcePath(Gallery.logo)) else Paths.get(Gallery.logo).toAbsolutePath
         GalleryPickerChecks.run(
           checker,
-          label => buttonIn(AppleInspect.all(AppleApp.rootHandle), label).exists(AppleInspect.click),
+          label => buttonIn(AppleInspect.all(AppleInspect.rootHandle), label).exists(AppleInspect.click),
           p,
           s.dirs.cache,
           logo,
@@ -361,8 +361,8 @@ object GallerySelfTest {
   private def shareChecks(next: () => Unit): Unit =
     GalleryShareChecks.run(
       checker,
-      label => buttonIn(AppleInspect.all(AppleApp.rootHandle), label).exists(AppleInspect.click),
-      () => AppleInspect.allTexts(AppleApp.rootHandle),
+      label => buttonIn(AppleInspect.all(AppleInspect.rootHandle), label).exists(AppleInspect.click),
+      () => AppleInspect.allTexts(AppleInspect.rootHandle),
       storage.map(_.dirs.cache)
     )(next)
 
@@ -378,7 +378,7 @@ object GallerySelfTest {
         check("the host provides a clipboard", false, "Gallery.currentClipboard is None")
         next()
       case Some(demo) =>
-        def press(label: String) = buttonIn(AppleInspect.all(AppleApp.rootHandle), label).exists(AppleInspect.click)
+        def press(label: String) = buttonIn(AppleInspect.all(AppleInspect.rootHandle), label).exists(AppleInspect.click)
         def round(n: Int)(andThen: => Unit): Unit = {
           val before = demo.pasted.now
           val count = AppleClipboard.changeCount
@@ -396,7 +396,7 @@ object GallerySelfTest {
             check(
               s"copy $n, then paste: the pasteboard gives back that copy",
               clicked && demo.lastCopied.exists(_.endsWith(s"copy $n")) &&
-                AppleInspect.allTexts(AppleApp.rootHandle).contains(expected),
+                AppleInspect.allTexts(AppleInspect.rootHandle).contains(expected),
               s"pasted $clicked; copied ${demo.lastCopied}; ${demo.pasted.now}; change count $count -> $raised"
             )
             andThen
@@ -409,7 +409,7 @@ object GallerySelfTest {
             val tapped = press("Tap")
             check(
               "haptics are available, and \"Tap\" returns",
-              tapped && AppleInspect.allTexts(AppleApp.rootHandle).contains(label),
+              tapped && AppleInspect.allTexts(AppleInspect.rootHandle).contains(label),
               s"tapped $tapped; ${demo.hapticsLabel}"
             )
             next()
@@ -424,7 +424,7 @@ object GallerySelfTest {
   private def storageChecks(next: () => Unit): Unit =
     (Gallery.currentStorage, storage) match {
       case (Some(demo), Some(store)) =>
-        val root = AppleApp.rootHandle
+        val root = AppleInspect.rootHandle
         val dirs = store.dirs
         val texts = AppleInspect.allTexts(root)
         check(
@@ -473,10 +473,10 @@ object GallerySelfTest {
             check(
               "\"Add a note\" writes a row on the worker and the count reaches the screen",
               clicked && before >= 0 &&
-                AppleInspect.allTexts(AppleApp.rootHandle).contains(StorageDemo.notesLabel(before + 1)) &&
+                AppleInspect.allTexts(AppleInspect.rootHandle).contains(StorageDemo.notesLabel(before + 1)) &&
                 Files.exists(dirs.data.resolve("gallery.db")),
               s"clicked $clicked, before $before, now ${demo.notes.now}, " +
-                AppleInspect.allTexts(AppleApp.rootHandle).filter(_.contains("SQLite"))
+                AppleInspect.allTexts(AppleInspect.rootHandle).filter(_.contains("SQLite"))
             )
             // The gallery asks the store on a thread of its own; wait for its answer first.
             eventually(10000)(demo.secret.now != StorageDemo.secretPending)(_ => secretChecks(demo)(next))
@@ -494,7 +494,7 @@ object GallerySelfTest {
     */
   private def secretChecks(demo: StorageDemo)(next: () => Unit): Unit = {
     val shown = demo.secret.now
-    val texts = AppleInspect.allTexts(AppleApp.rootHandle)
+    val texts = AppleInspect.allTexts(AppleInspect.rootHandle)
     // Kept or stored: a second run of the same build should turn stored into kept.
     println(s"[gallery]      this run: $shown")
     val worker = new Thread(
@@ -535,14 +535,14 @@ object GallerySelfTest {
   }
 
   private def kind(
-    h: Shim.Handle,
+    h: AppleInspect.Handle,
     k: WidgetKind
-  ): Boolean = AppleApp.renderer.kindOf(h).contains(k)
+  ): Boolean = AppleInspect.renderer.kindOf(h).contains(k)
 
   private def buttonIn(
-    all:   List[Shim.Handle],
+    all:   List[AppleInspect.Handle],
     label: String
-  ): Option[Shim.Handle] = all.find(h => kind(h, WidgetKind.Button) && AppleInspect.text(h).contains(label))
+  ): Option[AppleInspect.Handle] = all.find(h => kind(h, WidgetKind.Button) && AppleInspect.text(h).contains(label))
 
   /** The Image section's Row of three pictures, one per fit (#104), from the frames and pixels the platform drew.
     * "Holds an image" is true of a view squeezed to 0 pt: on UIKit the Row kept the first at 342 pt and gave the Cover
@@ -550,7 +550,7 @@ object GallerySelfTest {
     * each at least a point in both directions and in its picture's shape (the same picture, so the same width), and
     * each paints. The three are the Images on the Fill picture's line; the ZStack's Image is elsewhere.
     */
-  private def contentFitRow(imageWidgets: Seq[Shim.Handle]): Unit = {
+  private def contentFitRow(imageWidgets: Seq[AppleInspect.Handle]): Unit = {
     val fill = imageWidgets.find(h => AppleInspect.contentFit(h).contains(ContentFit.Fill))
     val row = fill.toList.flatMap { f =>
       val y = AppleInspect.frame(f)._2
@@ -588,7 +588,7 @@ object GallerySelfTest {
     * which covers its whole view, is partly painted from the SVG and wholly from the PNG. The Fill picture is the
     * bytes-backed one, so both the file and the bytes are read.
     */
-  private def logoFormat(imageWidgets: Seq[Shim.Handle]): Unit = {
+  private def logoFormat(imageWidgets: Seq[AppleInspect.Handle]): Unit = {
     val svgFile = Gallery.currentLogoFile.endsWith(".svg")
     val (sw, sh) = Gallery.logoSvgSize
     def isSvg(s:    (Double, Double)) = math.abs(s._1 - sw) < 0.01 && math.abs(s._2 - sh) < 0.01
@@ -637,7 +637,7 @@ object GallerySelfTest {
     * Known failures, each with its issue: AppKit's Row takes its natural width and its aligned labels hug their text,
     * and UIKit's Grow and Spacer-in-Column do nothing (#87); the Scroll's padding is dropped on both (#76).
     */
-  private def layout(all: List[Shim.Handle]): Unit = {
+  private def layout(all: List[AppleInspect.Handle]): Unit = {
     def near(
       a: Double,
       b: Double
@@ -676,7 +676,7 @@ object GallerySelfTest {
     )
 
     // The scroller is where the section puts it; its padding insets the content inside it.
-    val hscroll = all.filter(AppleApp.renderer.isHorizontalScroll)
+    val hscroll = all.filter(AppleInspect.renderer.isHorizontalScroll)
     check("one horizontal Scroll", hscroll.length == 1, hscroll.length.toString)
     hscroll.headOption.foreach { s =>
       val (sx, sy, _, _) = AppleInspect.frame(s)
@@ -690,7 +690,7 @@ object GallerySelfTest {
   }
 
   /** Host → Scala entry points under stress (review 2026-10-20, P0-2 and P0-3), as the GTK gallery asks them. */
-  private def robustness(all: List[Shim.Handle]): Unit = {
+  private def robustness(all: List[AppleInspect.Handle]): Unit = {
     // The self-test runs in a `postToUiAfter` callback, one level into Scala.
     check("the self-test runs one level into Scala", GcState.scalaDepth == 1, GcState.scalaDepth.toString)
 
@@ -722,7 +722,7 @@ object GallerySelfTest {
       var unmanaged = 0
       var i = 0
       while System.nanoTime() < deadline do {
-        Zone(Shim.sui_set_text(e, toCString(s"gc $i")))
+        AppleInspect.setText(e, s"gc $i")
         if !GcState.managed then unmanaged += 1
         AppleInspect.click(b)
         deepest = deepest max GcState.scalaDepth
@@ -759,7 +759,7 @@ object GallerySelfTest {
         AppleInspect.text(e).contains(s"gc ${i - 1}"),
         AppleInspect.text(e).toString
       )
-      Zone(Shim.sui_set_text(e, toCString("")))
+      AppleInspect.setText(e, "")
     }
 
     // A handler that throws: reported, not unwound through Swift, and the app carries on.
@@ -782,25 +782,25 @@ object GallerySelfTest {
     buttonIn(all, "Select first").foreach(AppleInspect.click)
     check(
       "and the next click still works",
-      AppleInspect.allTexts(AppleApp.rootHandle).contains("Showing a Day"),
-      AppleInspect.allTexts(AppleApp.rootHandle).filter(_.startsWith("Showing")).toString
+      AppleInspect.allTexts(AppleInspect.rootHandle).contains("Showing a Day"),
+      AppleInspect.allTexts(AppleInspect.rootHandle).filter(_.startsWith("Showing")).toString
     )
   }
 
   /** A sheet opened and closed from inside: every per-handle table entry and every callback its widgets registered is
     * let go (review 2026-10-20, P2-5, P3-1). Counted against a baseline taken just before, in the same state.
     */
-  private def sheet(all: List[Shim.Handle])(done: () => Unit): Unit = {
-    val renderer = AppleApp.renderer
+  private def sheet(all: List[AppleInspect.Handle])(done: () => Unit): Unit = {
+    val renderer = AppleInspect.renderer
     val entries = renderer.tableEntries
-    val callbacks = Handles.count
+    val callbacks = AppleInspect.liveCallbacks
     buttonIn(all, "Open sheet").foreach(AppleInspect.click)
     val sheets = renderer.presented.collect { case (h, WidgetKind.Sheet) => h }
     check("opening the sheet presents one", sheets.length == 1, sheets.length.toString)
     check(
       "and its widgets are in the renderer's tables while it is up",
-      renderer.tableEntries > entries && Handles.count > callbacks,
-      s"entries $entries -> ${renderer.tableEntries}, callbacks $callbacks -> ${Handles.count}"
+      renderer.tableEntries > entries && AppleInspect.liveCallbacks > callbacks,
+      s"entries $entries -> ${renderer.tableEntries}, callbacks $callbacks -> ${AppleInspect.liveCallbacks}"
     )
     eventually(3000)(AppleInspect.presentedCount == 1) { up =>
       check("the platform shows it", up, s"${AppleInspect.presentedCount} presented")
@@ -816,8 +816,8 @@ object GallerySelfTest {
         )
         check(
           "and every callback they registered",
-          Handles.count == callbacks,
-          s"$callbacks before, ${Handles.count} after"
+          AppleInspect.liveCallbacks == callbacks,
+          s"$callbacks before, ${AppleInspect.liveCallbacks} after"
         )
         done()
       }
@@ -828,20 +828,20 @@ object GallerySelfTest {
     * rows it is showing. Read from the rows the platform's table holds, by position.
     */
   private def bigList(done: () => Unit): Unit = {
-    val rowsBefore = Handles.rowCount
-    val tablesBefore = Shim.sui_table_live()
+    val rowsBefore = AppleInspect.liveRowCallbacks
+    val tablesBefore = AppleInspect.liveTables
     Gallery.currentNav.foreach(_.push(Gallery.Route.Big))
-    def tableOf(h: Shim.Handle): Option[Shim.Handle] =
-      if AppleApp.renderer.materialisedRows(h) > 0 then Some(h)
+    def tableOf(h: AppleInspect.Handle): Option[AppleInspect.Handle] =
+      if AppleInspect.renderer.materialisedRows(h) > 0 then Some(h)
       else AppleInspect.children(h).flatMap(tableOf).headOption
-    def table = tableOf(AppleApp.rootHandle)
+    def table = tableOf(AppleInspect.rootHandle)
     def row(i: Int) = table.flatMap(t => AppleInspect.rowView(t, i)).map(AppleInspect.allTexts).getOrElse(Nil)
     def first2 = List(row(0), row(1))
-    def click(label: String) = buttonIn(AppleInspect.all(AppleApp.rootHandle), label).foreach(AppleInspect.click)
+    def click(label: String) = buttonIn(AppleInspect.all(AppleInspect.rootHandle), label).foreach(AppleInspect.click)
 
     eventually(3000)(row(0).nonEmpty) { _ =>
       check("the list shows its first rows", first2 == List(List("Row 0"), List("Row 1")), first2.toString)
-      val built = table.map(AppleApp.renderer.materialisedRows).getOrElse(0)
+      val built = table.map(AppleInspect.renderer.materialisedRows).getOrElse(0)
       check("and only a bounded set of them", built > 0 && built < 1000, s"$built row views built")
       click("Delete the first row")
       eventually(3000)(row(0) == List("Row 1")) { _ =>
@@ -858,11 +858,11 @@ object GallerySelfTest {
             first2.toString
           )
           Gallery.currentNav.foreach(_.pop())
-          eventually(3000)(AppleInspect.pagesDepth == 1 && Handles.rowCount == rowsBefore) { _ =>
+          eventually(3000)(AppleInspect.pagesDepth == 1 && AppleInspect.liveRowCallbacks == rowsBefore) { _ =>
             check(
               "leaving the list releases its row callback and its table",
-              Handles.rowCount == rowsBefore && Shim.sui_table_live() == tablesBefore,
-              s"row callbacks $rowsBefore -> ${Handles.rowCount}, tables $tablesBefore -> ${Shim.sui_table_live()}"
+              AppleInspect.liveRowCallbacks == rowsBefore && AppleInspect.liveTables == tablesBefore,
+              s"row callbacks $rowsBefore -> ${AppleInspect.liveRowCallbacks}, tables $tablesBefore -> ${AppleInspect.liveTables}"
             )
             done()
           }
@@ -871,7 +871,7 @@ object GallerySelfTest {
     }
   }
 
-  private type H = thicket.renderer.apple.Shim.Handle
+  private type H = AppleInspect.Handle
 
   /** The button labelled `label` in the same section as `control`: the gallery has two "Clear"s. The nearest ancestor
     * holding such a button is the last one in a pre-order walk, which visits ancestors before descendants.
@@ -884,7 +884,7 @@ object GallerySelfTest {
     def button(h: H) =
       AppleInspect
         .all(h).find(b =>
-          AppleApp.renderer.kindOf(b).contains(WidgetKind.Button) && AppleInspect.text(b).contains(label)
+          AppleInspect.renderer.kindOf(b).contains(WidgetKind.Button) && AppleInspect.text(b).contains(label)
         )
     all.filter(h => h != control && AppleInspect.all(h).contains(control)).flatMap(button).lastOption
   }
@@ -897,7 +897,7 @@ object GallerySelfTest {
     all: List[H],
     p:   H
   ): Unit = {
-    def texts = AppleInspect.allTexts(AppleApp.rootHandle)
+    def texts = AppleInspect.allTexts(AppleInspect.rootHandle)
     def reports = texts.find(_.startsWith("The picker reported")).getOrElse("")
     def chose = texts.filter(t => t.startsWith("Chose") || t == "(nothing selected)").toString
     def shows =
@@ -954,21 +954,21 @@ object GallerySelfTest {
     all: List[H],
     s:   H
   ): Unit = {
-    def texts = AppleInspect.allTexts(AppleApp.rootHandle)
+    def texts = AppleInspect.allTexts(AppleInspect.rootHandle)
     def showing = texts.filter(t => t.startsWith("Showing a ") || t == "(no span)")
     def shows =
       s"shows '${AppleInspect.shownOption(s)}', selected ${AppleInspect.selected(s)}, options ${AppleInspect.options(s)}"
     val before = AppleInspect.selected(s)
     val appBefore = showing
     val renamed = Gallery.spans.map(_.toUpperCase)
-    AppleApp.renderer.update(s, Seq(Prop.Options(renamed)))
+    AppleInspect.renderer.update(s, Seq(Prop.Options(renamed)))
     check(
       "new segments keep the selected index",
       AppleInspect.options(s) == renamed && AppleInspect.selected(s) == before &&
         AppleInspect.shownOption(s) == renamed.lift(before).getOrElse(""),
       shows
     )
-    AppleApp.renderer.update(s, Seq(Prop.Options(Gallery.spans)))
+    AppleInspect.renderer.update(s, Seq(Prop.Options(Gallery.spans)))
     check(
       "and so do the old ones, put back",
       AppleInspect.selected(s) == before && AppleInspect.shownOption(s) == Gallery.spans.lift(before).getOrElse(""),
@@ -995,12 +995,12 @@ object GallerySelfTest {
     * `THICKET_FRAME_DUMP=1` also prints every widget's kind, text and frame, so a layout change can be compared across
     * the whole screen before and after.
     */
-  private def crossAxis(all: List[thicket.renderer.apple.Shim.Handle]): Unit = {
-    type H = thicket.renderer.apple.Shim.Handle
+  private def crossAxis(all: List[AppleInspect.Handle]): Unit = {
+    type H = AppleInspect.Handle
     def kind(
       h: H,
       k: WidgetKind
-    ) = AppleApp.renderer.kindOf(h).contains(k)
+    ) = AppleInspect.renderer.kindOf(h).contains(k)
     def near(
       a: Double,
       b: Double
@@ -1105,7 +1105,7 @@ object GallerySelfTest {
 
     if sys.env.get("THICKET_FRAME_DUMP").contains("1") then
       all.foreach { h =>
-        val k = AppleApp.renderer.kindOf(h).map(_.toString).getOrElse("-")
+        val k = AppleInspect.renderer.kindOf(h).map(_.toString).getOrElse("-")
         val t = AppleInspect.text(h).map(_.take(24)).getOrElse("")
         println(s"[frames] $k|$t|${fr(AppleInspect.frame(h))}")
       }
@@ -1135,17 +1135,21 @@ object GallerySelfTest {
   private def shimStrings(): Unit = {
     val long = "long text — ü → 文字 " * 300
     val longBytes = long.getBytes("UTF-8").length
-    List(ShimKind.Label -> "Label", ShimKind.TextField -> "TextField", ShimKind.Button -> "Button").foreach {
+    List[(() => AppleInspect.Handle, String)](
+      (() => AppleInspect.newLabel(), "Label"),
+      (() => AppleInspect.newTextField(), "TextField"),
+      (() => AppleInspect.newButton(), "Button")
+    ).foreach {
       (
-        code,
+        make,
         name
       ) =>
-        val h = Shim.sui_create(code)
-        Zone(Shim.sui_set_text(h, toCString(long)))
+        val h = make()
+        AppleInspect.setText(h, long)
         val back = AppleInspect.text(h)
-        Zone(Shim.sui_set_text(h, toCString("short")))
+        AppleInspect.setText(h, "short")
         val short = AppleInspect.text(h)
-        Shim.sui_destroy(h)
+        AppleInspect.destroy(h)
         check(
           s"a $longBytes-byte text round-trips through the shim on a $name, and a short one after it",
           back.contains(long) && short.contains("short"),
@@ -1153,20 +1157,20 @@ object GallerySelfTest {
         )
     }
 
-    val toggle = Shim.sui_create(ShimKind.Toggle)
+    val toggle = AppleInspect.newToggle()
     val switchClass = AppleInspect.className(toggle)
-    Shim.sui_destroy(toggle)
+    AppleInspect.destroy(toggle)
     val expected = switchClass match {
       case "NSSwitch" => "appkit"
       case "UISwitch" => "uikit"
       case other      => s"(unknown: $other)"
     }
-    val platform = AppleApp.renderer.platform
+    val platform = AppleInspect.renderer.platform
     check(s"the renderer names its toolkit: $platform", platform == expected, s"a Toggle is a $switchClass")
   }
 
   private def mountScaling(): Unit = {
-    val renderer = AppleApp.renderer
+    val renderer = AppleInspect.renderer
     def once(
       n:    Int,
       make: Seq[Element] => Element
@@ -1219,8 +1223,8 @@ object GallerySelfTest {
     * index survives new options, and `-1` shows none chosen.
     */
   private def radioStepperChecks(all: List[H]): Unit = {
-    def ofKind(k: WidgetKind) = all.filter(h => AppleApp.renderer.kindOf(h).contains(k))
-    def texts = AppleInspect.allTexts(AppleApp.rootHandle)
+    def ofKind(k: WidgetKind) = all.filter(h => AppleInspect.renderer.kindOf(h).contains(k))
+    def texts = AppleInspect.allTexts(AppleInspect.rootHandle)
     def sizeTexts = texts.filter(t => t.startsWith("Size") || t == "(no size)")
 
     val groups = ofKind(WidgetKind.RadioGroup)
@@ -1249,40 +1253,40 @@ object GallerySelfTest {
           sizeTexts == List(Gallery.sizeLabel(2)),
         s"clicked $clicked; $shows; $sizeTexts"
       )
-      AppleApp.renderer.update(g, Seq(Prop.Selected(0)))
+      AppleInspect.renderer.update(g, Seq(Prop.Selected(0)))
       check(
         "RadioGroup: the app's own Selected shows, and is not reported back as a choice",
         chosen == List(true, false, false) && sizeTexts == List(Gallery.sizeLabel(2)),
         s"$shows; $sizeTexts"
       )
-      AppleApp.renderer.update(g, Seq(Prop.Selected(2)))
+      AppleInspect.renderer.update(g, Seq(Prop.Selected(2)))
       val renamed = Gallery.sizes.map(_.toUpperCase)
-      AppleApp.renderer.update(g, Seq(Prop.Options(renamed)))
+      AppleInspect.renderer.update(g, Seq(Prop.Options(renamed)))
       check(
         "RadioGroup: new options keep the chosen index",
         AppleInspect.options(g) == renamed && chosen == List(false, false, true) &&
           AppleInspect.shownOption(g) == "LARGE" && sizeTexts == List(Gallery.sizeLabel(2)),
         s"options ${AppleInspect.options(g)}; $shows; $sizeTexts"
       )
-      AppleApp.renderer.update(g, Seq(Prop.Options(Gallery.sizes)))
-      AppleApp.renderer.update(g, Seq(Prop.Selected(-1)))
+      AppleInspect.renderer.update(g, Seq(Prop.Options(Gallery.sizes)))
+      AppleInspect.renderer.update(g, Seq(Prop.Selected(-1)))
       check(
         "RadioGroup: Selected(-1) shows none chosen",
         chosen == List(false, false, false) && AppleInspect.shownOption(g) == "" && AppleInspect.selected(g) == -1,
         shows
       )
-      AppleApp.renderer.update(g, Seq(Prop.Selected(2)))
+      AppleInspect.renderer.update(g, Seq(Prop.Selected(2)))
       // The app writes each choice back, and that write alone would leave one chosen. So, last, a handler that only
       // records: what stays chosen now is the platform's grouping (AppKit's) or the construction's (the list's).
       val heard = mutable.ListBuffer.empty[Int]
-      AppleApp.renderer.update(g, Seq(Prop.OnSelect(i => heard += i)))
+      AppleInspect.renderer.update(g, Seq(Prop.OnSelect(i => heard += i)))
       val clickedSmall = radios.headOption.exists(AppleInspect.click)
       check(
         "RadioGroup: with nothing written back, the group itself leaves only the clicked one chosen",
         clickedSmall && heard.toList == List(0) && chosen == List(true, false, false),
         s"clicked $clickedSmall; heard ${heard.toList}; $shows"
       )
-      AppleApp.renderer.update(g, Seq(Prop.Selected(2)))
+      AppleInspect.renderer.update(g, Seq(Prop.Selected(2)))
     }
 
     val steppers = ofKind(WidgetKind.Stepper)
@@ -1317,13 +1321,13 @@ object GallerySelfTest {
         AppleInspect.value(s) == 5.0 && shown.headOption.contains("5") && counts.headOption.contains("Count: 5"),
         s"value ${AppleInspect.value(s)}; shows $shown; $counts"
       )
-      AppleApp.renderer.update(s, Seq(Prop.Value(1.0)))
+      AppleInspect.renderer.update(s, Seq(Prop.Value(1.0)))
       check(
         "Stepper: the app's own Value shows, and is not reported back as a change",
         AppleInspect.value(s) == 1.0 && shown.headOption.contains("1") && counts.headOption.contains("Count: 5"),
         s"value ${AppleInspect.value(s)}; shows $shown; $counts"
       )
-      AppleApp.renderer.update(s, Seq(Prop.Value(5.0)))
+      AppleInspect.renderer.update(s, Seq(Prop.Value(5.0)))
     }
   }
 
@@ -1334,16 +1338,17 @@ object GallerySelfTest {
     * Choices are made through the control's own action, the path a user's click takes; where UIKit offers no way to do
     * that from code — a `UIAction` cannot be performed — the check says so instead of passing.
     */
-  private def newControls(all: List[thicket.renderer.apple.Shim.Handle]): Unit = {
+  private def newControls(all: List[AppleInspect.Handle]): Unit = {
     // D9: under a self-test an unbuilt kind throws, so this is reached with placeholders only when
     // THICKET_ALLOW_UNBUILT was set for a local run. Say so, so "all passed" is not misread.
-    val stand = AppleApp.renderer.placeholderHandles.flatMap(AppleApp.renderer.kindOf).map(_.toString).toList.sorted
+    val stand =
+      AppleInspect.renderer.placeholderHandles.flatMap(AppleInspect.renderer.kindOf).map(_.toString).toList.sorted
     if stand.nonEmpty then
       println(
         s"[gallery]   (placeholders, allowed by THICKET_ALLOW_UNBUILT: ${stand.distinct.mkString(", ")} not built)"
       )
-    def ofKind(k: WidgetKind) = all.filter(h => AppleApp.renderer.kindOf(h).contains(k))
-    def texts = AppleInspect.allTexts(AppleApp.rootHandle)
+    def ofKind(k: WidgetKind) = all.filter(h => AppleInspect.renderer.kindOf(h).contains(k))
+    def texts = AppleInspect.allTexts(AppleInspect.rootHandle)
 
     // --- Picker ---
     val pickers = ofKind(WidgetKind.Picker)
@@ -1470,7 +1475,7 @@ object GallerySelfTest {
       val (sx, sy, sw, sh) = AppleInspect.frame(centred)
       val spinnerCentred = kids.lift(1).exists { k =>
         val (x, y, w, h) = AppleInspect.frame(k)
-        AppleApp.renderer.kindOf(k).contains(WidgetKind.ActivityIndicator) &&
+        AppleInspect.renderer.kindOf(k).contains(WidgetKind.ActivityIndicator) &&
         near(x + w / 2, sx + sw / 2) && near(y + h / 2, sy + sh / 2)
       }
       check(
@@ -1582,11 +1587,11 @@ object GallerySelfTest {
     // Every mapped name is first asked of the SDK, because a symbol it lacks draws nothing
     // and would otherwise pass as a blank button. Then each button: its symbol, its label as
     // VoiceOver's and as the tooltip, and the pixels the platform actually paints for it.
-    val missing = Icon.curated.filterNot(i => AppleInspect.symbolExists(AppleIcons.name(i)))
+    val missing = Icon.curated.filterNot(i => AppleInspect.symbolExists(AppleInspect.iconName(i)))
     check(
       "the SDK has an SF Symbol for every curated icon",
       missing.isEmpty,
-      missing.map(i => s"$i -> ${AppleIcons.name(i)}").toString
+      missing.map(i => s"$i -> ${AppleInspect.iconName(i)}").toString
     )
     val ourLabels = Icon.curated.map(_.toString).toSet + "Delete (disabled)"
     val iconButtons = ofKind(WidgetKind.IconButton).filter(b => AppleInspect.accessibleLabel(b).exists(ourLabels))
@@ -1597,7 +1602,7 @@ object GallerySelfTest {
       iconButtons.map(b => s"${AppleInspect.symbol(b)}[${AppleInspect.accessibleLabel(b)}]").toString
     )
     val wrongSymbol = Icon.curated.filterNot(i =>
-      byLabel.get(i.toString).exists(b => AppleInspect.symbol(b).contains(AppleIcons.name(i)))
+      byLabel.get(i.toString).exists(b => AppleInspect.symbol(b).contains(AppleInspect.iconName(i)))
     )
     check(
       "each shows its mapped symbol",
@@ -1660,10 +1665,10 @@ object GallerySelfTest {
     * which is what "kept alive" means on Apple.
     */
   private def tabView(
-    tabViews: List[thicket.renderer.apple.Shim.Handle],
-    ofKind:   WidgetKind => List[thicket.renderer.apple.Shim.Handle]
+    tabViews: List[AppleInspect.Handle],
+    ofKind:   WidgetKind => List[AppleInspect.Handle]
   ): Unit = {
-    def texts = AppleInspect.allTexts(AppleApp.rootHandle)
+    def texts = AppleInspect.allTexts(AppleInspect.rootHandle)
     def showing = texts.filter(_.startsWith("Showing")).toString
     check(
       "one TabView, with the platform's tab bar",
@@ -1690,7 +1695,7 @@ object GallerySelfTest {
         "the bar's items are the tabs, in order, with their mapped symbols",
         bar == Gallery.tabTitles &&
           AppleInspect.optionSymbols(tv) == List(Icon.Home, Icon.Mail, Icon.Settings).map(i =>
-            Some(AppleIcons.name(i))
+            Some(AppleInspect.iconName(i))
           ),
         described
       )
@@ -1760,11 +1765,11 @@ object GallerySelfTest {
 
       // Selected(-1) and an index past the end leave the visible tab alone. Sent to the renderer
       // directly, as a model would send them; the answer is read from the controller.
-      AppleApp.renderer.update(tv, Seq(Prop.Selected(-1)))
+      AppleInspect.renderer.update(tv, Seq(Prop.Selected(-1)))
       val afterNone = shownIndex
-      AppleApp.renderer.update(tv, Seq(Prop.Selected(7)))
+      AppleInspect.renderer.update(tv, Seq(Prop.Selected(7)))
       val afterPast = shownIndex
-      AppleApp.renderer.update(tv, Seq(Prop.Selected(2)))
+      AppleInspect.renderer.update(tv, Seq(Prop.Selected(2)))
       check(
         "Selected(-1) or past the end leaves the visible tab alone",
         afterNone == 2 && afterPast == 2,
@@ -1776,9 +1781,9 @@ object GallerySelfTest {
   /** #75 (review 2026-10-20 M6, M7, M9): a tap on a leaf, a UIKit Checkbox's caption, and Start/End under a
     * right-to-left layout — each answered by the platform.
     */
-  private def tapsCheckboxAndDirection(all: List[thicket.renderer.apple.Shim.Handle]): Unit = {
-    def ofKind(k: WidgetKind) = all.filter(h => AppleApp.renderer.kindOf(h).contains(k))
-    def texts = AppleInspect.allTexts(AppleApp.rootHandle)
+  private def tapsCheckboxAndDirection(all: List[AppleInspect.Handle]): Unit = {
+    def ofKind(k: WidgetKind) = all.filter(h => AppleInspect.renderer.kindOf(h).contains(k))
+    def texts = AppleInspect.allTexts(AppleInspect.rootHandle)
     val labels = ofKind(WidgetKind.Label)
 
     // --- A tap on a leaf: a Label, which has no action of its own on either toolkit. Tapped
@@ -1917,9 +1922,9 @@ object GallerySelfTest {
     */
   private def insetsAndTaps(): Unit = {
     type Edges = (Double, Double, Double, Double)
-    def all = AppleInspect.all(AppleApp.rootHandle)
-    def ofKind(k: WidgetKind) = all.filter(h => AppleApp.renderer.kindOf(h).contains(k))
-    def texts = AppleInspect.allTexts(AppleApp.rootHandle)
+    def all = AppleInspect.all(AppleInspect.rootHandle)
+    def ofKind(k: WidgetKind) = all.filter(h => AppleInspect.renderer.kindOf(h).contains(k))
+    def texts = AppleInspect.allTexts(AppleInspect.rootHandle)
     def near(
       a: Double,
       b: Double
@@ -1934,10 +1939,10 @@ object GallerySelfTest {
       e: Edges
     ): Edges = (p + e._1, p + e._2, p + e._3, p + e._4)
     // The renderer's own child of a scroller: UIKit's scroll indicators are subviews too.
-    def content(s: thicket.renderer.apple.Shim.Handle) =
-      AppleInspect.children(s).find(c => AppleApp.renderer.kindOf(c).isDefined)
+    def content(s: AppleInspect.Handle) =
+      AppleInspect.children(s).find(c => AppleInspect.renderer.kindOf(c).isDefined)
     // Where a scroller's content sits within it, and both heights: (dx, dy, scroller h, content h).
-    def placed(s: thicket.renderer.apple.Shim.Handle) =
+    def placed(s: AppleInspect.Handle) =
       content(s).map { c =>
         val (sx, sy, _, sh) = AppleInspect.frame(s)
         val (cx, cy, _, ch) = AppleInspect.frame(c)

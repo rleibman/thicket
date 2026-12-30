@@ -45,7 +45,7 @@ final class GtkStorage(appId: String) extends Storage {
 /** The XDG Base Directory rules (https://specifications.freedesktop.org/basedir-spec/latest/), as a function of the
   * environment so they can be tested without changing it.
   */
-object XdgDirs {
+private[thicket] object XdgDirs {
 
   def resolve(
     env:   Map[String, String],

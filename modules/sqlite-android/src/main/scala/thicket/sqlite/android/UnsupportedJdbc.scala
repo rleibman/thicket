@@ -23,7 +23,7 @@ import java.sql.SQLFeatureNotSupportedException
 private def unsupported(what: String): Nothing =
   throw new SQLFeatureNotSupportedException(s"$what is not supported by the Android SQLite driver")
 
-abstract class UnsupportedDriver extends java.sql.Driver {
+private[thicket] abstract class UnsupportedDriver extends java.sql.Driver {
 
   def connect(
     p0: String,
@@ -41,7 +41,7 @@ abstract class UnsupportedDriver extends java.sql.Driver {
 
 }
 
-abstract class UnsupportedConnection extends java.sql.Connection {
+private[thicket] abstract class UnsupportedConnection extends java.sql.Connection {
 
   def createStatement():             _root_.java.sql.Statement = unsupported("Connection.createStatement")
   def prepareStatement(p0: String):  _root_.java.sql.PreparedStatement = unsupported("Connection.prepareStatement")
@@ -146,7 +146,7 @@ abstract class UnsupportedConnection extends java.sql.Connection {
 
 }
 
-abstract class UnsupportedStatement extends java.sql.Statement {
+private[thicket] abstract class UnsupportedStatement extends java.sql.Statement {
 
   def executeQuery(p0:        String):  _root_.java.sql.ResultSet = unsupported("Statement.executeQuery")
   def executeUpdate(p0:       String):  Int = unsupported("Statement.executeUpdate")
@@ -213,7 +213,8 @@ abstract class UnsupportedStatement extends java.sql.Statement {
 
 }
 
-abstract class UnsupportedPreparedStatement extends UnsupportedStatement with java.sql.PreparedStatement {
+private[thicket] abstract class UnsupportedPreparedStatement
+    extends UnsupportedStatement with java.sql.PreparedStatement {
 
   def executeQuery():  _root_.java.sql.ResultSet = unsupported("PreparedStatement.executeQuery")
   def executeUpdate(): Int = unsupported("PreparedStatement.executeUpdate")
@@ -435,7 +436,7 @@ abstract class UnsupportedPreparedStatement extends UnsupportedStatement with ja
 
 }
 
-abstract class UnsupportedResultSet extends java.sql.ResultSet {
+private[thicket] abstract class UnsupportedResultSet extends java.sql.ResultSet {
 
   def next():              Boolean = unsupported("ResultSet.next")
   def close():             Unit = unsupported("ResultSet.close")
@@ -929,7 +930,7 @@ abstract class UnsupportedResultSet extends java.sql.ResultSet {
 
 }
 
-abstract class UnsupportedResultSetMetaData extends java.sql.ResultSetMetaData {
+private[thicket] abstract class UnsupportedResultSetMetaData extends java.sql.ResultSetMetaData {
 
   def getColumnCount():                   Int = unsupported("ResultSetMetaData.getColumnCount")
   def isAutoIncrement(p0:      Int):      Boolean = unsupported("ResultSetMetaData.isAutoIncrement")

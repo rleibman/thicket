@@ -63,7 +63,7 @@ import thicket.signals.ErrorSink
   * Runs on the JVM: Scala compiles to bytecode, R8 dexes it, ART runs it (S2). Nothing here is Android-specific beyond
   * the widget calls — the reconciler above is the same code the GTK renderer drives.
   */
-final class AndroidRenderer(context: Context) extends Renderer {
+final private[thicket] class AndroidRenderer(context: Context) extends Renderer {
 
   type Handle = View
 
@@ -1318,7 +1318,7 @@ final class AndroidRenderer(context: Context) extends Renderer {
 
 }
 
-object AndroidRenderer {
+private[thicket] object AndroidRenderer {
 
   /** The date dialog on screen, if any. A dialog is not in any view tree, so this is the only way a self-test can find
     * the one a field opened and choose a date in it — which is the user's own path, through the platform's buttons. Set

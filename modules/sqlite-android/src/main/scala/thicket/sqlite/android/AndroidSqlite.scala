@@ -48,7 +48,7 @@ private def jdbc[A](body: => A): A =
     case e: IllegalArgumentException      => throw new SQLException(e.getMessage, e)
   }
 
-final class AndroidSqliteDriver extends UnsupportedDriver {
+final private[thicket] class AndroidSqliteDriver extends UnsupportedDriver {
 
   private val prefix = "jdbc:sqlite:"
 
@@ -74,7 +74,7 @@ final class AndroidSqliteDriver extends UnsupportedDriver {
 
 }
 
-final class AndroidConnection(private[android] val db: SQLiteDatabase) extends UnsupportedConnection {
+final private[thicket] class AndroidConnection(private[android] val db: SQLiteDatabase) extends UnsupportedConnection {
 
   private var autoCommit = true
 
@@ -216,7 +216,7 @@ private[android] object Param {
 
 }
 
-class AndroidStatement(conn: AndroidConnection) extends UnsupportedStatement {
+private[thicket] class AndroidStatement(conn: AndroidConnection) extends UnsupportedStatement {
 
   private var closed = false
   private var current: ResultSet = null
@@ -295,7 +295,7 @@ class AndroidStatement(conn: AndroidConnection) extends UnsupportedStatement {
 /** Compiled when it is created, so invalid SQL fails at `prepareStatement` and a parameter index that does not exist
   * fails at the `set` call, as JDBC drivers do.
   */
-final class AndroidPreparedStatement(
+final private[thicket] class AndroidPreparedStatement(
   conn:          AndroidConnection,
   sql:           String,
   generatedKeys: Boolean
@@ -460,7 +460,7 @@ final class AndroidPreparedStatement(
 }
 
 /** A `Cursor` read the JDBC way: 1-based columns, labels matched ignoring case, `wasNull` after each get. */
-final class AndroidResultSet(cursor: Cursor) extends UnsupportedResultSet {
+final private[thicket] class AndroidResultSet(cursor: Cursor) extends UnsupportedResultSet {
 
   private var lastNull = false
 

@@ -29,7 +29,7 @@ import thicket.renderer.spi.*
   * Swift side is split per *file* rather than by `#if` inside function bodies, and this Scala side should not need to
   * change at all for UIKit.
   */
-final class AppleRenderer extends Renderer {
+final private[thicket] class AppleRenderer extends Renderer {
 
   type Handle = Shim.Handle
 

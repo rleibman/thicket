@@ -60,21 +60,18 @@ abstract class ThicketActivity extends Activity {
   protected val rootOwner: Owner = Owner()
 
   // Set once in onCreate; read by everything after.
-  protected var root:      AppRoot = scala.compiletime.uninitialized
-  protected var renderer:  AndroidRenderer = scala.compiletime.uninitialized
-  protected var container: FrameLayout = scala.compiletime.uninitialized
+  private[thicket] var root:      AppRoot = scala.compiletime.uninitialized
+  private[thicket] var renderer:  AndroidRenderer = scala.compiletime.uninitialized
+  private[thicket] var container: FrameLayout = scala.compiletime.uninitialized
 
   /** One mounted page per entry id, in stack order. */
   private val livePages = scala.collection.mutable.LinkedHashMap.empty[Long, (View, Mounted[View], Owner)]
 
   /** The view of the page on top, once there is one. */
-  def topPage: Option[View] = livePages.lastOption.map(_._2._1)
+  private[thicket] def topPage: Option[View] = livePages.lastOption.map(_._2._1)
 
   /** How many pages are mounted, for tests. */
-  def pageCount: Int = livePages.size
-
-  /** The renderer, for a self-test that mounts something of its own. */
-  def renderer0: AndroidRenderer = renderer
+  private[thicket] def pageCount: Int = livePages.size
 
   override def onCreate(saved: Bundle): Unit = {
     super.onCreate(saved)

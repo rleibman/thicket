@@ -38,7 +38,8 @@ import sn.gnome.gtk4.internal.{GtkWidget, gtk_label_new}
 import thicket.core.GcState
 import thicket.renderer.Icon
 import thicket.notifications.gtk.GtkNotifications
-import thicket.renderer.gtk.{GtkApp, GtkIcons, GtkInspect, GtkPlatformView}
+import thicket.renderer.gtk.{GtkApp, GtkPlatformView}
+import thicket.renderer.gtk.testing.GtkInspect
 import thicket.signals.ErrorSink
 
 /** The gallery on GTK4.
@@ -218,7 +219,7 @@ object GalleryGtk {
   }
 
   private def selfTest(): Unit = {
-    val root = GtkApp.rootHandle
+    val root = GtkInspect.rootHandle
     val texts = GtkInspect.allTexts(root)
 
     // Every section heading, so nothing silently failed to mount.
@@ -469,13 +470,13 @@ object GalleryGtk {
     val wrong = Icon.curated.filterNot { i =>
       byLabel
         .get(i.toString).exists(b =>
-          GtkInspect.buttonIconName(b) == GtkIcons.name(i) && GtkInspect.themeHasIcon(b, GtkIcons.name(i))
+          GtkInspect.buttonIconName(b) == GtkInspect.iconName(i) && GtkInspect.themeHasIcon(b, GtkInspect.iconName(i))
         )
     }
     check(
       "each shows its mapped icon, and the theme can draw every one",
       wrong.isEmpty,
-      wrong.map(i => s"$i -> ${GtkIcons.name(i)}").toString
+      wrong.map(i => s"$i -> ${GtkInspect.iconName(i)}").toString
     )
     byLabel.get("Share").foreach(GtkInspect.click)
     check(
@@ -498,7 +499,7 @@ object GalleryGtk {
       check(
         "the pages are the tabs, in order, with their mapped icons",
         pages.map(_._1) == Gallery.tabTitles &&
-          pages.map(_._2) == List(Icon.Home, Icon.Mail, Icon.Settings).map(GtkIcons.name),
+          pages.map(_._2) == List(Icon.Home, Icon.Mail, Icon.Settings).map(GtkInspect.iconName),
         pages.map(p => s"${p._1}/${p._2}").toString
       )
       check(
@@ -911,7 +912,7 @@ object GalleryGtk {
         leavingChecks(root)
         accessChecks(root)
         import sn.gnome.gtk4.internal.{GtkWindow, gtk_widget_set_visible, gtk_window_present}
-        val window = GtkApp.windowHandle
+        val window = GtkInspect.windowHandle
         def onScreen(t: String) = GtkInspect.allTexts(root).contains(t)
         check(
           "the app is in the foreground while its window is shown, and the section says so",
@@ -1305,7 +1306,7 @@ object GalleryGtk {
     else GtkApp.postToUiAfter(20)(() => when(tries - 1)(cond)(next))
 
   private def listTexts: List[String] =
-    GtkInspect.allTexts(GtkApp.rootHandle).filter(t => t.startsWith("Row ") || t.startsWith("Renamed "))
+    GtkInspect.allTexts(GtkInspect.rootHandle).filter(t => t.startsWith("Row ") || t.startsWith("Renamed "))
 
   /** The 10 000-row LazyColumn after its data changes under it (review 2026-10-20, P1-3, P2-2). */
   private def lazyList(
@@ -1314,7 +1315,7 @@ object GalleryGtk {
   ): Unit = {
     def click(label: String) =
       GtkInspect
-        .findAll(GtkApp.rootHandle)(w => GtkInspect.isButton(w) && GtkInspect.allTexts(w) == List(label))
+        .findAll(GtkInspect.rootHandle)(w => GtkInspect.isButton(w) && GtkInspect.allTexts(w) == List(label))
         .headOption.foreach(GtkInspect.click)
     check("the list shows its first rows", listTexts.headOption.contains("Row 0"), listTexts.take(3).toString)
     check("and only a bounded set of them", listTexts.nonEmpty && listTexts.size < 1000, listTexts.size.toString)
@@ -1338,7 +1339,7 @@ object GalleryGtk {
         // of it, and after a frame has been drawn that is later than the pop (a ~200 ms pause before the reset was
         // enough to make the count below read one too many, then settle).
         when(200)(
-          GtkApp.containerDepth == 1 && GtkInspect.liveListBinders == 0 && GtkInspect.liveCssProviders == providers
+          GtkInspect.containerDepth == 1 && GtkInspect.liveListBinders == 0 && GtkInspect.liveCssProviders == providers
         ) {
           check(
             "leaving the list releases its list-view callbacks",
@@ -1370,7 +1371,7 @@ object GalleryGtk {
     * anyway, and the check below reports what it saw.
     */
   private def afterEffect(tries: Int)(next: => Unit): Unit =
-    if tries <= 0 || GtkInspect.allTexts(GtkApp.rootHandle).contains(Gallery.effectResult) then next
+    if tries <= 0 || GtkInspect.allTexts(GtkInspect.rootHandle).contains(Gallery.effectResult) then next
     else GtkApp.postToUi(() => afterEffect(tries - 1)(next))
 
   /** A sheet closed by its own window's close button, then the navigation stack reset from one page deep (review
@@ -1418,29 +1419,29 @@ object GalleryGtk {
 
     // The page releases below wait for pages to be freed, which happens when their transition
     // ends; without transitions that is at once, whatever the compositor is doing.
-    GtkApp.animateTransitions(false)
+    GtkInspect.animateTransitions(false)
     val providersBefore = GtkInspect.liveCssProviders
 
     // Reset from one page deep. AdwNavigationView will not pop its root, so the old root
     // used to stay underneath the new one.
-    check("the stack starts one page deep", GtkApp.containerDepth == 1, GtkApp.containerDepth.toString)
+    check("the stack starts one page deep", GtkInspect.containerDepth == 1, GtkInspect.containerDepth.toString)
     Gallery.currentNav.foreach(_.reset(Gallery.Route.Catalogue))
     check(
       "resetting replaces the root rather than stacking a second one on it",
-      GtkApp.containerDepth == 1 && GtkApp.pageHandles.length == 1,
-      s"container ${GtkApp.containerDepth}, live ${GtkApp.pageHandles.length}"
+      GtkInspect.containerDepth == 1 && GtkInspect.pageHandles.length == 1,
+      s"container ${GtkInspect.containerDepth}, live ${GtkInspect.pageHandles.length}"
     )
     check(
       "and the new root is the one on screen",
-      GtkApp.visiblePageTitle == "Thicket gallery",
-      GtkApp.visiblePageTitle
+      GtkInspect.visiblePageTitle == "Thicket gallery",
+      GtkInspect.visiblePageTitle
     )
     val beforeList = GtkInspect.liveCallbacks
     Gallery.currentNav.foreach(_.push(Gallery.Route.Big))
     check(
       "a push after the reset goes on top of it",
-      GtkApp.containerDepth == 2,
-      GtkApp.containerDepth.toString
+      GtkInspect.containerDepth == 2,
+      GtkInspect.containerDepth.toString
     )
     when(50)(listTexts.nonEmpty) {
       check("the mounted list holds bind, unbind and teardown callbacks", GtkInspect.liveListBinders == 3)

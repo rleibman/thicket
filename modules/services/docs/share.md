@@ -7,7 +7,7 @@ Handing text or a file to another app through the platform's share sheet. The pl
 
 | Module | Platform | From |
 |---|---|---|
-| `thicket-services` | JVM, Native | the API: `Share`; `Share.unavailable(reason)`; `SharedFiles`; `testing.RecordingShare` |
+| `thicket-services` | JVM, Native | the API: `Share`; `Share.unavailable(reason)`; `testing.RecordingShare` |
 | `thicket-services-android` | Android | `ACTION_SEND` through the chooser; `ThicketFileProvider` serves files |
 | `thicket-services-apple` | Scala Native, macOS and iOS | `NSSharingServicePicker`, `UIActivityViewController`; a C helper, no Swift (#134) |
 

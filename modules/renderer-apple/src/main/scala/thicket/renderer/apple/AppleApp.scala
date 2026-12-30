@@ -34,14 +34,14 @@ object AppleApp {
   private val rootOwner = Owner()
 
   /** The mounted root view, available once the window has been built. The demo reads the tree back out of it with
-    * [[AppleInspect]].
+    * `testing.AppleInspect`.
     */
-  var rootHandle: Shim.Handle = null
+  private[thicket] var rootHandle: Shim.Handle = null
 
   /** The renderer that mounted the tree. The demo's self-test asks it what a handle was created as; nothing in the
     * framework needs it.
     */
-  var renderer: AppleRenderer = null
+  private[thicket] var renderer: AppleRenderer = null
 
   /** Runs `f` on the main thread. Safe from any thread the platform permits — which on Apple means the main thread or a
     * Scala-created thread, never a GCD worker (S1).
@@ -115,7 +115,7 @@ object AppleApp {
   private val pageMounts = scala.collection.mutable.LinkedHashMap.empty[Long, (Owner, Mounted[Shim.Handle])]
 
   /** The mounted root of each page on the stack, bottom first. */
-  def pageHandles: List[Shim.Handle] = pageMounts.values.map(_._2.handle).toList
+  private[thicket] def pageHandles: List[Shim.Handle] = pageMounts.values.map(_._2.handle).toList
 
   private def showPages(ps: Seq[NavPage]): Unit = {
     ps.foreach { p =>

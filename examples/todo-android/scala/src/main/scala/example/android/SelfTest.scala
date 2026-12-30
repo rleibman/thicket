@@ -35,7 +35,7 @@ import android.widget.{
 import example.TodoApp
 import thicket.core.NavHost
 import thicket.renderer.CalendarDate
-import thicket.renderer.android.AndroidRenderer
+import thicket.renderer.android.testing.AndroidInspect
 import android.content.DialogInterface
 import scala.collection.mutable
 
@@ -309,7 +309,7 @@ object SelfTest {
     )
     dateFields.headOption.foreach { field =>
       field.performClick()
-      val dialog = AndroidRenderer.dateDialog
+      val dialog = AndroidInspect.dateDialog
       check("clicking it opens a DatePickerDialog", dialog.exists(_.isShowing))
       dialog.foreach { d =>
         val p = d.getDatePicker
@@ -495,11 +495,6 @@ object SelfTest {
     // swapped for a recorder so the self-test does not leave for a browser half-way through.
     // That the intent then opens a browser is measured separately, by tapping it from adb.
     val opened = mutable.Buffer.empty[String]
-    val realOpener = AndroidRenderer.urlOpener
-    AndroidRenderer.urlOpener = (
-      _,
-      url
-    ) => opened += url
     val links = findAll(root()) {
       case b: _root_.android.widget.Button => b.getText.toString == "thicket on GitHub"
       case _ => false
@@ -512,10 +507,9 @@ object SelfTest {
           b.getTextColors.getDefaultColor == linkColour(b),
         f"flags 0x${b.getPaintFlags}%x, colour 0x${b.getTextColors.getDefaultColor}%08x, theme link 0x${linkColour(b)}%08x"
       )
-      b.performClick()
+      AndroidInspect.interceptingUrls(opened += _)(b.performClick())
       check("clicking it opens its URL", opened.toList == List(TodoApp.repoUrl), opened.toString)
     }
-    AndroidRenderer.urlOpener = realOpener
 
     // --- ZStack: the spinner is drawn over the logo, in a FrameLayout ---
     // Mounted after the picture, so this is the insert that must land on top. Child index is

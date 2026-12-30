@@ -29,7 +29,8 @@ import thicket.device.apple.{
 }
 import thicket.notifications.Notice
 import thicket.notifications.apple.AppleNotifications
-import thicket.renderer.apple.{AppleApp, AppleInspect}
+import thicket.renderer.apple.AppleApp
+import thicket.renderer.apple.testing.AppleInspect
 import thicket.signals.{Owner, Signal}
 
 /** The Device section on AppKit and UIKit (#114): the questions the GTK host's `deviceChecks` and the Android
@@ -47,7 +48,7 @@ object GalleryDeviceChecks {
 
   type Check = (String, Boolean, String) => Unit
 
-  private def ios: Boolean = AppleApp.renderer.platform == "uikit"
+  private def ios: Boolean = AppleInspect.renderer.platform == "uikit"
 
   private def drive(action: String): Unit = {
     println(s"[gallery] DRIVE $action")
@@ -197,7 +198,7 @@ object GalleryDeviceChecks {
     */
   def notices(): Unit = {
     var failures = 0
-    def texts = AppleInspect.allTexts(AppleApp.rootHandle)
+    def texts = AppleInspect.allTexts(AppleInspect.rootHandle)
     def says(t: String) = texts.contains(t)
     def seen = texts.filter(t => t.startsWith("Notifying:") || t.startsWith("Opened:")).toString
     def check(

@@ -105,6 +105,6 @@ for cls, iface, parent, extra in classes:
             tps = f"[{tp}]" if tp else ""
             body.append(f'  def {name}{tps}({params}): {ret} = unsupported("{iface.split(".")[-1]}.{name}")')
     ext = f"{parent} with {iface}" if parent else iface
-    lines += ["", f"abstract class {cls} extends {ext} {{", ""] + body + ["", "}"]
+    lines += ["", f"abstract private[thicket] class {cls} extends {ext} {{", ""] + body + ["", "}"]
 out.write_text("\n".join(lines) + "\n")
 print(f"wrote {out}")

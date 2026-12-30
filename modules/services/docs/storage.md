@@ -22,8 +22,8 @@ java.nio.file.Files.writeString(storage.dirs.data.resolve("notes.txt"), "…")
 - **Files:** read and write them with `java.nio.file`, which works on every platform.
   Thicket only says *where*.
 - **Types:** a preference reads back as the type it was written as, and as `None` when read
-  as another type, on every platform. Each value is stored as a tagged string
-  (`StringPreferences`), so Android keeps a `Double` at full precision.
+  as another type, on every platform. Each value is stored as a tagged string,
+  so Android keeps a `Double` at full precision.
 - **Size:** preferences are for small values. Anything structured belongs in a file or in
   SQLite (`modules/sqlite`).
 - **Tests:** `testing.MemoryStorage` is a `Storage` with memory preferences and fresh

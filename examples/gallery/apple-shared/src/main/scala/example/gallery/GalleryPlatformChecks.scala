@@ -18,7 +18,8 @@ package example.gallery
 
 import scala.collection.mutable
 import scala.scalanative.unsafe.*
-import thicket.renderer.apple.{AppleApp, AppleInspect, ApplePlatformView}
+import thicket.renderer.apple.{AppleApp, ApplePlatformView}
+import thicket.renderer.apple.testing.AppleInspect
 
 /** `thicket_gallery_native_label.c`: a native label made outside the renderer, and what the checks ask of it. */
 @extern
@@ -98,7 +99,7 @@ object GalleryPlatformChecks {
 
   type Check = (String, Boolean, String) => Unit
 
-  private def toolkit: String = if AppleApp.renderer.platform == "uikit" then "UIKit" else "AppKit"
+  private def toolkit: String = if AppleInspect.renderer.platform == "uikit" then "UIKit" else "AppKit"
 
   private def eventually(timeoutMs: Long)(cond: => Boolean)(k: Long => Unit): Unit = {
     val start = System.nanoTime()
@@ -115,7 +116,7 @@ object GalleryPlatformChecks {
   )(
     next: () => Unit
   ): Unit = {
-    def root = AppleApp.rootHandle
+    def root = AppleInspect.rootHandle
     def all = AppleInspect.all(root)
     def texts = AppleInspect.allTexts(root)
     def parentOf(v: Ptr[Byte]) = all.find(h => AppleInspect.children(h).contains(v))
@@ -144,7 +145,7 @@ object GalleryPlatformChecks {
       texts.contains(nowhere),
       texts.filter(_.contains("not available")).toString
     )
-    val entries = AppleApp.renderer.tableEntries
+    val entries = AppleInspect.renderer.tableEntries
     val clicked = click("Make the native view again")
     eventually(2000)(NativeLabel.made.length >= 2) { _ =>
       val second = NativeLabel.made.lift(1)
@@ -168,8 +169,8 @@ object GalleryPlatformChecks {
         )
         check(
           "Platform: replacing the view leaves the renderer's tables as they were",
-          AppleApp.renderer.tableEntries == entries,
-          s"$entries before, ${AppleApp.renderer.tableEntries} after"
+          AppleInspect.renderer.tableEntries == entries,
+          s"$entries before, ${AppleInspect.renderer.tableEntries} after"
         )
         println(
           s"[gallery]   Platform: the first label was ${firstSize.getOrElse("-")}; " +

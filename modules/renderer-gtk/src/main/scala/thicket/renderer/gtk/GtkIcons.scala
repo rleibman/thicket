@@ -25,7 +25,7 @@ import thicket.renderer.Icon
   * theme for each at runtime. Two needed a choice: Adwaita has no `share` icon, so Share is `send-to`; and it has no
   * heart, which is why the curated set has no Favorite — GNOME uses a star for that.
   */
-object GtkIcons {
+private[thicket] object GtkIcons {
 
   def name(icon: Icon): String =
     icon match {

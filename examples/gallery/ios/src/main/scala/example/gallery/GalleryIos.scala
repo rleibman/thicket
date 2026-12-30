@@ -31,7 +31,7 @@ import thicket.renderer.apple.AppleApp
 import thicket.secrets.apple.AppleSecrets
 import thicket.share.apple.AppleShare
 import thicket.sqlite.NativeSqlite
-import thicket.storage.apple.{AppleDirs, AppleStorage}
+import thicket.storage.apple.AppleStorage
 
 /** The gallery on iOS (UIKit) — the same tree, the same renderer, a different entry shape.
   *
@@ -82,7 +82,7 @@ object GalleryIos {
                     storage.dirs.cache,
                     // Where the library writes its JPEG: NSTemporaryDirectory(), the container's tmp.
                     () => {
-                      val tmp = java.nio.file.Paths.get(AppleDirs.userTemp())
+                      val tmp = java.nio.file.Paths.get(storage.dirs.temp.getParent.toString)
                       if !java.nio.file.Files.isDirectory(tmp) then Nil
                       else {
                         val s = java.nio.file.Files.list(tmp)

@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicLong
 /** Where shared files wait for the app they were shared with: a copy per share, at `<dir>/<id>/<name>`, so the app can
   * change or delete the original at once. A platform module serves them from here, and only from here.
   */
-final class SharedFiles(dir: Path) {
+final private[thicket] class SharedFiles(dir: Path) {
 
   private val counter = AtomicLong(0)
 
@@ -78,7 +78,7 @@ final class SharedFiles(dir: Path) {
 
 }
 
-object SharedFiles {
+private[thicket] object SharedFiles {
 
   /** Beside each copy, its MIME type. */
   val TypeFile: String = ".type"
