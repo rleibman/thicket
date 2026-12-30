@@ -114,12 +114,7 @@ object AndroidPermissions {
     p:     Permission,
     names: List[String]
   ): List[String] = {
-    val requested =
-      Option(
-        app.getPackageManager.getPackageInfo(app.getPackageName, PackageManager.GET_PERMISSIONS).requestedPermissions
-      )
-        .fold(Set.empty[String])(_.toSet)
-    names.filter(requested) match {
+    names.filter(Declared.names(app)) match {
       case Nil =>
         throw IllegalStateException(
           s"$p needs <uses-permission android:name=\"${names.head}\"/> in the app's AndroidManifest.xml: " +
