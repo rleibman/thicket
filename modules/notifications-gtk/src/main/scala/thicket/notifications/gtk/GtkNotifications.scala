@@ -150,7 +150,10 @@ object GtkNotifications extends Notifications {
     sent.toList.foreach(cancel)
   }
 
-  def onOpen(f: String => Unit): Disposable = inbox.listen(f)
+  def onOpen(f: String => Unit): Disposable = {
+    val _ = action
+    inbox.listen(f)
+  }
 
   private def send(notice: Notice): Unit =
     Zone {
