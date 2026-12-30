@@ -18,7 +18,9 @@ package example.gallery
 
 import thicket.core.*
 import thicket.core.dsl.*
-import thicket.renderer.{Orientation, WidgetKind}
+import thicket.renderer.spi.Reconciler
+import thicket.renderer.Orientation
+import thicket.renderer.spi.WidgetKind
 import thicket.renderer.apple.{AppleApp, AppleInspect, Shim}
 import thicket.signals.{Owner, Var}
 

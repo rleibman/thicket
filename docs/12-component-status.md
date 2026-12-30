@@ -299,11 +299,9 @@ until Forgejo **#4**.
 | Win32/WinUI | — | — | — | not started |
 | DOM (dev canvas) | — | — | — | not started |
 
-No renderer uses `LayoutMode.FrameBased` yet, which means **Yoga is not wired in**: every
-container lays out its own children the platform way. S4 proved Yoga is reachable; nothing
-depends on it until `Grid` or absolute positioning does. The layout half of the `Renderer`
-contract (`measure`, `setFrame`, `layoutMode`) has no caller for the same reason; it stays,
-dormant, until a frame-based renderer needs it (decision log 2026-10-20, D11).
+**Yoga is not wired in**: every container lays out its own children the platform way, which is what
+"ToolkitManaged" says in the table. S4 proved Yoga is reachable; nothing depends on it. The unused
+layout half of the `Renderer` contract was removed on 2026-12-30 (decision log).
 
 ## 12.6 What this list is for
 

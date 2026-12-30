@@ -18,6 +18,7 @@ package thicket.core
 
 import scala.collection.mutable
 import thicket.renderer.*
+import thicket.renderer.spi.*
 
 /** An in-memory renderer, so the reconciler can be tested without a toolkit.
   *
@@ -143,8 +144,7 @@ final class TestRenderer extends Renderer {
   /** Handles currently materialised, in row order. */
   def visibleRows: Seq[Int] = shown.toSeq.sortBy(_._1).map(_._2)
 
-  def liveRowCount:                 Int = shown.size + spare.size
-  def layoutMode(kind: WidgetKind): LayoutMode = LayoutMode.ToolkitManaged
+  def liveRowCount: Int = shown.size + spare.size
 
   def create(
     kind:  WidgetKind,
@@ -297,18 +297,6 @@ final class TestRenderer extends Renderer {
     val _ = nodes.remove(handle)
   }
 
-  def measure(
-    handle: Handle,
-    c:      Constraints
-  ): Measurement = {
-    val len = nodes(handle).props.getOrElse("text", "").length.toFloat
-    Measurement(minW = len, minH = 10f, natW = len * 8f, natH = 18f)
-  }
-
-  def setFrame(
-    handle: Handle,
-    frame:  Frame
-  ):                                Unit = ()
   def runOnUiThread(f: () => Unit): Unit = f()
 
   // -- test helpers ---------------------------------------------------------

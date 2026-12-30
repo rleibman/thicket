@@ -17,7 +17,8 @@
 package thicket.core
 
 import thicket.core.dsl.*
-import thicket.renderer.{PlatformView, WidgetKind}
+import thicket.renderer.PlatformView
+import thicket.renderer.spi.{Reconciler, WidgetKind}
 import thicket.signals.{Checks, Owner, Var}
 import zio.test.*
 

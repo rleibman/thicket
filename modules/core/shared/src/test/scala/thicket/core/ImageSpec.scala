@@ -16,6 +16,7 @@
 
 package thicket.core
 
+import thicket.renderer.spi.Reconciler
 import zio.test.*
 import thicket.signals.Checks
 
@@ -99,7 +100,7 @@ object ImageSpec extends ZIOSpecDefault {
 
         state.set(RemoteData.Done(ImageSource.FromBytes(Array[Byte](9, 9))))
         chk.eq(r.nodes(only).props("picture"), "bytes:2")
-        chk.eq(r.kind(only), thicket.renderer.WidgetKind.Image)
+        chk.eq(r.kind(only), thicket.renderer.spi.WidgetKind.Image)
         o.dispose()
         chk.result
       }

@@ -20,7 +20,7 @@ import zio.test.*
 import thicket.signals.Checks
 
 import thicket.core.dsl.*
-import thicket.renderer.WidgetKind
+import thicket.renderer.spi.{Reconciler, WidgetKind}
 import thicket.signals.{Owner, Var}
 
 /** The widgets added as the catalogue widens, and the one rule that keeps them honest: a widget is done when it is

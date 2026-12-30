@@ -17,7 +17,7 @@
 package example
 
 import thicket.core.{ColorRole, Rgb, Theme}
-import thicket.core.Reconciler
+import thicket.renderer.spi.Reconciler
 import thicket.core.dsl.*
 import thicket.renderer.gtk.{GtkApp, GtkInspect, GtkRenderer}
 

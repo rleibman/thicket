@@ -17,7 +17,7 @@
 package thicket.core
 
 import zio.test.*
-import thicket.renderer.TabSelection
+import thicket.renderer.spi.TabSelection
 import thicket.signals.Checks
 
 /** The tab-selection rules both renderers follow, without a display (review 2026-10-20, P3-4). */

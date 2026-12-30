@@ -472,7 +472,7 @@ object Abi {
         p("outNatH", OutF64)
       ),
       doc = "Out-parameters, not a returned NSSize: see the header comment. maxW/maxH are\n" +
-        "   NaN for \"unconstrained\", matching Constraints."
+        "   NaN for \"unconstrained\"."
     ),
     Fn(
       "sui_set_frame",
@@ -600,8 +600,8 @@ object Abi {
   /** A `Stepper`'s step (#150). Its value, bounds and change callback are the slider's (`sui_set_value`,
     * `sui_set_range`, `sui_get_value`, `sui_on_value_change`), and its options-free shape is why it needs only this.
     *
-    * `digits` is `thicket.renderer.Steps.digits(by)`, computed in Scala so that the label beside the control shows the
-    * value to the precision every renderer uses, rather than a Swift copy of the rule.
+    * `digits` is `thicket.renderer.spi.Steps.digits(by)`, computed in Scala so that the label beside the control shows
+    * the value to the precision every renderer uses, rather than a Swift copy of the rule.
     */
   val stepper: List[Fn] = List(
     setter("sui_set_lines", "count" -> I32)

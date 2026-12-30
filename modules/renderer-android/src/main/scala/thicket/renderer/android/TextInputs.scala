@@ -22,6 +22,7 @@ import android.view.{Gravity, KeyEvent, MotionEvent, View, ViewTreeObserver}
 import android.view.inputmethod.{EditorInfo, InputMethodManager}
 import android.widget.{EditText, TextView}
 import thicket.renderer.*
+import thicket.renderer.spi.*
 
 /** What a text field is for, its Return key and its focus, in Android's terms. */
 private[android] object TextInputs {

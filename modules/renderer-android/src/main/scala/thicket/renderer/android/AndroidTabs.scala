@@ -21,7 +21,8 @@ import _root_.android.graphics.drawable.Drawable
 import _root_.android.view.{Gravity, View, ViewGroup}
 import _root_.android.widget.{FrameLayout, ImageView, LinearLayout, TextView}
 import scala.collection.mutable
-import thicket.renderer.{Icon, TabSelection}
+import thicket.renderer.Icon
+import thicket.renderer.spi.TabSelection
 import thicket.signals.ErrorSink
 
 /** `TabView` on Android (#61): a content area and a bottom bar, built from framework views.

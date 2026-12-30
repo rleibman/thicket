@@ -16,6 +16,7 @@
 
 package thicket.core
 
+import thicket.renderer.spi.Reconciler
 import thicket.core.dsl.*
 import thicket.renderer.Edge
 import thicket.signals.{Checks, Owner}

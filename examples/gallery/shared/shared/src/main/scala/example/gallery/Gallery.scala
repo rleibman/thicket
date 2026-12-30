@@ -32,11 +32,11 @@ import thicket.renderer.{
   MenuItem,
   Orientation,
   PlatformView,
-  Steps,
   SubmitLabel,
   TextInput,
   TextRole
 }
+import thicket.renderer.spi.Steps
 import example.gallery.buildinfo.BuildInfo
 import thicket.effect.zio.{UiRuntime, asSignal}
 import thicket.signals.{Owner, Signal, Var}

@@ -17,7 +17,8 @@
 package thicket.renderer.apple
 
 import scala.scalanative.unsafe.*
-import thicket.core.{AppRoot, GcState, Host, Mounted, NavPage, Reconciler}
+import thicket.core.{AppRoot, GcState, NavPage}
+import thicket.renderer.spi.{Host, Mounted, Reconciler}
 import thicket.signals.{Owner, Signal}
 
 /** Hosts an element tree in an AppKit window.

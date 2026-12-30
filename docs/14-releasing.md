@@ -43,6 +43,16 @@ choices:
 signals, services), and the renderer contract may change in a minor release, said in the changelog.
 A renderer outside this repository may need an update for each minor.
 
+The line between the two is a package:
+
+| Package | Promise from 1.0 |
+|---|---|
+| `thicket.renderer.spi`: `Prop`, `WidgetKind`, `Renderer`, `Reconciler`, `Host` and the renderers' helpers | may change in a minor release |
+| everything else that is public | stays compatible through 1.x |
+
+What an app passes to the `dsl` (`Icon`, `TextRole`, `TextInput`, `ImageSource`, …) is in
+`thicket.renderer`, on the stable side. An app that imports nothing from `spi` is covered.
+
 Neither is an accident — that pressure is what stops a widget silently doing nothing on one
 platform — but it does mean "we only added something" is not automatically compatible.
 

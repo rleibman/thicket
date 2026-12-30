@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-package thicket.core
+package thicket.renderer.spi
 
 import scala.collection.mutable
-import thicket.renderer.{Renderer, RowSource}
+import thicket.core.{Attr, Element, Theme}
 import thicket.signals.{Owner, Signal, Var}
 
 /** Mounts an [[Element]] tree onto a [[Renderer]] and keeps it in step with its signals.
@@ -57,7 +57,7 @@ object Reconciler {
 /** A mounted tree. Dispose it to destroy the widgets; dispose the `Owner` that mounted it to stop the effects.
   * (`dispose` does both for anything the tree created itself.)
   */
-final class Mounted[H] private[core] (private[core] val slot: Slot[H]) {
+final class Mounted[H] private[thicket] (private[thicket] val slot: Slot[H]) {
 
   /** The root handle, when the tree has exactly one. A `Fragment` root has none. */
   def handle: H =
@@ -72,7 +72,7 @@ final class Mounted[H] private[core] (private[core] val slot: Slot[H]) {
 
 // ---------------------------------------------------------------------------------------
 
-sealed private[core] trait Slot[H] {
+sealed private[thicket] trait Slot[H] {
 
   /** The handles this slot contributes to its parent *for positioning*, in order.
     *
@@ -97,7 +97,7 @@ sealed private[core] trait Slot[H] {
 
 }
 
-private[core] object Slot {
+private[thicket] object Slot {
 
   /** `anchor` is evaluated lazily: a region's insertion point depends on how many handles its preceding siblings are
     * contributing *right now*, which changes over time.
@@ -128,7 +128,7 @@ private[core] object Slot {
           build(
             renderer,
             Element.Widget(
-              thicket.renderer.WidgetKind.Column,
+              thicket.renderer.spi.WidgetKind.Column,
               l.attrs,
               Seq(Element.ForEach(l.items, l.key, l.body))
             ),
@@ -170,7 +170,7 @@ private[core] object Slot {
         // re-fire an effect whose derived value is unchanged. Deduplicating here puts the
         // cutoff exactly where it pays — at the renderer boundary — without asking app
         // code to carry an `Owner` for `Signal.computed`.
-        var last: Option[thicket.renderer.Prop] = None
+        var last: Option[thicket.renderer.spi.Prop] = None
         val _ = Signal.effect {
           val p = r.toProp(r.signal())
           if !last.contains(p) then {
@@ -364,10 +364,10 @@ final private class VirtualRows[H, A, K](
   // late data change cannot mount rows into a destroyed container. The list's *effect* is
   // owned by the enclosing `Owner`, which may outlive the slot — disposing the widgets and
   // disposing the effects are separate acts.
-  def count:                                  Int = if disposed then 0 else items.length
-  private[core] def setItems(xs: Seq[A]):     Unit = items = xs.toIndexedSeq
-  def onInvalidate(callback:     () => Unit): Unit = listeners = callback
-  private[core] def invalidate():             Unit = if !disposed then listeners()
+  def count:                                     Int = if disposed then 0 else items.length
+  private[thicket] def setItems(xs: Seq[A]):     Unit = items = xs.toIndexedSeq
+  def onInvalidate(callback:        () => Unit): Unit = listeners = callback
+  private[thicket] def invalidate():             Unit = if !disposed then listeners()
 
   def bind(
     index:    Int,
@@ -406,7 +406,7 @@ final private class VirtualRows[H, A, K](
       row.rowOwner.dispose()
     }
 
-  private[core] def disposeAll(): Unit = {
+  private[thicket] def disposeAll(): Unit = {
     disposed = true
     rows.values.foreach { row =>
       row.slot.dispose()
@@ -428,7 +428,7 @@ final private class FragmentSlot[H](val slots: Vector[Slot[H]]) extends Slot[H] 
 /** What a dynamic region contributes, erased to `Any` so one `RegionSlot` serves both `Show` and `ForEach`. The two
   * sources below do the casting.
   */
-private[core] trait RegionSource {
+private[thicket] trait RegionSource {
 
   /** The current keys and values. Read *tracked*: this is what re-triggers the region. */
   def current()(using thicket.signals.Tracking): Vector[(Any, Any)]
@@ -438,7 +438,7 @@ private[core] trait RegionSource {
 
 }
 
-final private[core] class ShowSource(s: Element.Show) extends RegionSource {
+final private[thicket] class ShowSource(s: Element.Show) extends RegionSource {
 
   def current()(using thicket.signals.Tracking): Vector[(Any, Any)] =
     if s.when() then Vector((true, ())) else Vector.empty
@@ -446,7 +446,7 @@ final private[core] class ShowSource(s: Element.Show) extends RegionSource {
 
 }
 
-final private[core] class ForEachSource[A, K](f: Element.ForEach[A, K]) extends RegionSource {
+final private[thicket] class ForEachSource[A, K](f: Element.ForEach[A, K]) extends RegionSource {
 
   def current()(using thicket.signals.Tracking): Vector[(Any, Any)] =
     f.items().iterator.map(a => (f.key(a).asInstanceOf[Any], a.asInstanceOf[Any])).toVector

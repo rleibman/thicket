@@ -19,7 +19,9 @@ package thicket.renderer.gtk
 import scala.scalanative.unsafe.*
 import scala.scalanative.unsigned.*
 import scala.collection.mutable
+import thicket.core.Rgb
 import thicket.renderer.*
+import thicket.renderer.spi.*
 import sn.gnome.gtk4.internal.*
 import sn.gnome.gobject.internal.*
 import sn.gnome.glib.internal.{gchar, gpointer}
@@ -220,11 +222,6 @@ final class GtkRenderer extends Renderer {
   private def cssClassOf(h: Ptr[GtkWidget]): String = cssClasses(h)
 
   def platform: String = "gtk4"
-
-  /** Every GTK container in the v0 vocabulary lays out its own children. Nothing here is FrameBased yet; a Yoga-driven
-    * `GtkFixed` container will be when absolute layout lands.
-    */
-  def layoutMode(kind: WidgetKind): LayoutMode = LayoutMode.ToolkitManaged
 
   private def isSwitch(handle: Handle): Boolean =
     kinds.get(handle).contains(WidgetKind.Toggle)
@@ -1265,7 +1262,7 @@ final class GtkRenderer extends Renderer {
   private def toGuint(i: Int): sn.gnome.glib.internal.guint =
     i.toUInt.asInstanceOf[sn.gnome.glib.internal.guint]
 
-  private def hex(c: thicket.renderer.Rgb): String = f"#${c.r}%02x${c.g}%02x${c.b}%02x"
+  private def hex(c: Rgb): String = f"#${c.r}%02x${c.g}%02x${c.b}%02x"
 
   /** A presented widget's handle: an Alert's placeholder, a Sheet's content box. Neither is ever inserted into a
     * parent, so nothing would sink the floating reference GTK hands out — or release it. Sinking it here makes the
@@ -1514,27 +1511,6 @@ final class GtkRenderer extends Renderer {
       .get(handle).foreach(win => gtk_widget_set_visible(win.asInstanceOf[Ptr[GtkWidget]], Handles.gbool(false)))
     sheetCloseId.remove(handle).foreach(Handles.release)
   }
-
-  def measure(
-    handle:      Handle,
-    constraints: Constraints
-  ): Measurement = {
-    val minW = stackalloc[CInt]()
-    val natW = stackalloc[CInt]()
-    val minH = stackalloc[CInt]()
-    val natH = stackalloc[CInt]()
-    val forW = if constraints.maxW.isNaN then -1 else constraints.maxW.toInt
-    val forH = if constraints.maxH.isNaN then -1 else constraints.maxH.toInt
-    gtk_widget_measure(handle, GtkOrientation.GTK_ORIENTATION_HORIZONTAL, forH, minW, natW, null, null)
-    gtk_widget_measure(handle, GtkOrientation.GTK_ORIENTATION_VERTICAL, forW, minH, natH, null, null)
-    Measurement((!minW).toFloat, (!minH).toFloat, (!natW).toFloat, (!natH).toFloat)
-  }
-
-  /** No-op: every v0 container is ToolkitManaged, so GTK positions its own children. */
-  def setFrame(
-    handle: Handle,
-    frame:  Frame
-  ): Unit = ()
 
   /** GTK4's `GtkListView` materialises only the rows on screen, the same as Android's `ListView`. This is `RowSource`'s
     * second implementation, and the contract needed no changes to accommodate it — which is the first evidence it is an
