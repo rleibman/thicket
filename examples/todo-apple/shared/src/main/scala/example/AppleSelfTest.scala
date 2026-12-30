@@ -16,8 +16,7 @@
 
 package example
 
-import thicket.renderer.apple.{AppleApp, AppleInspect, AppleRenderer, Shim}
-import thicket.renderer.Constraints
+import thicket.renderer.apple.{AppleApp, AppleInspect, Shim}
 
 /** The part of the Apple example that is the same on both platforms — which is all of it except the entry point.
   *
@@ -65,7 +64,6 @@ object AppleSelfTest {
 
   private def selfTest(): Unit = {
     println("[selftest] driving navigation and reading back out of the platform")
-    val probe = AppleRenderer()
 
     check("starts on the items screen", app.title.now == "Todo")
 
@@ -141,9 +139,9 @@ object AppleSelfTest {
     val horizontal = findHorizontalScroll(AppleApp.rootHandle)
     check("the button row has its own horizontal scroller", horizontal.isDefined)
     horizontal.foreach { sw =>
-      val viewport: Double = probe.measure(sw, Constraints.unbounded).natW.toDouble
+      val viewport: Double = AppleInspect.naturalSize(sw)._1
       val content:  Double =
-        AppleInspect.children(sw).map(probe.measure(_, Constraints.unbounded).natW.toDouble).maxOption.getOrElse(0.0)
+        AppleInspect.children(sw).map(AppleInspect.naturalSize(_)._1).maxOption.getOrElse(0.0)
       println(s"[selftest] button row: content wants ${content.toInt}px, viewport asks ${viewport.toInt}px")
 
       // The axis itself, stated so it holds whether or not the row happens to overflow on
@@ -182,16 +180,16 @@ object AppleSelfTest {
     // Reading the tree back proves the renderer made the right calls; it does not prove
     // AppKit laid anything out. Measuring does: a view with a zero natural size has been
     // created and attached but never given geometry.
-    val rootSize = probe.measure(AppleApp.rootHandle, Constraints.unbounded)
-    check("the mounted tree has a real size", rootSize.natW > 0 && rootSize.natH > 0, rootSize.toString)
-    println(s"[selftest]   root measured ${rootSize.natW.toInt} x ${rootSize.natH.toInt}")
+    val (rootW, rootH) = AppleInspect.naturalSize(AppleApp.rootHandle)
+    check("the mounted tree has a real size", rootW > 0 && rootH > 0, s"$rootW x $rootH")
+    println(s"[selftest]   root measured ${rootW.toInt} x ${rootH.toInt}")
 
     val texts = AppleInspect.children(AppleApp.rootHandle)
     check("the root has laid-out children", texts.nonEmpty, s"${texts.size} children")
     texts.headOption.foreach { first =>
-      val m = probe.measure(first, Constraints.unbounded)
-      check("the first child has a real size", m.natW > 0 && m.natH > 0, m.toString)
-      println(s"[selftest]   first child measured ${m.natW.toInt} x ${m.natH.toInt}")
+      val (w, h) = AppleInspect.naturalSize(first)
+      check("the first child has a real size", w > 0 && h > 0, s"$w x $h")
+      println(s"[selftest]   first child measured ${w.toInt} x ${h.toInt}")
     }
 
     // Presented widgets last: choosing an alert action completes asynchronously on AppKit,
@@ -328,13 +326,13 @@ object AppleSelfTest {
     */
   private def presentedWidgets(done: () => Unit): Unit = {
     val renderer = AppleApp.renderer
-    def presentedOf(kind: thicket.renderer.WidgetKind) = renderer.presented.collect { case (h, `kind`) => h }
+    def presentedOf(kind: thicket.renderer.spi.WidgetKind) = renderer.presented.collect { case (h, `kind`) => h }
     def settled(n:        Int)(k: Boolean => Unit): Unit = eventually(3000)(AppleInspect.presentedCount == n)(k)
 
     // --- Sheet: a presented container with a live subtree ---
     check("nothing is presented before it is asked for", AppleInspect.presentedCount == 0)
     model.editing.set(true)
-    val sheets = presentedOf(thicket.renderer.WidgetKind.Sheet)
+    val sheets = presentedOf(thicket.renderer.spi.WidgetKind.Sheet)
     check("opening the note presents one sheet", sheets.length == 1, sheets.length.toString)
     settled(1) { up =>
       check("the platform shows it", up, s"${AppleInspect.presentedCount} presented")
@@ -377,7 +375,7 @@ object AppleSelfTest {
 
   private def alertChecks(done: () => Unit): Unit = {
     val renderer = AppleApp.renderer
-    def alerts = renderer.presented.collect { case (h, thicket.renderer.WidgetKind.Alert) => h }
+    def alerts = renderer.presented.collect { case (h, thicket.renderer.spi.WidgetKind.Alert) => h }
     def settled(n: Int)(k: Boolean => Unit): Unit = eventually(3000)(AppleInspect.presentedCount == n)(k)
 
     check("no alert is up to begin with", model.lastAlertChoice.now.isEmpty)

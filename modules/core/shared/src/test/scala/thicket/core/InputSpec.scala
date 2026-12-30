@@ -20,7 +20,8 @@ import zio.test.*
 import thicket.signals.Checks
 
 import thicket.core.dsl.*
-import thicket.renderer.{Capitalization, ContentHint, Icon, Keyboard, SubmitLabel, TextInput, WidgetKind}
+import thicket.renderer.{Capitalization, ContentHint, Icon, Keyboard, SubmitLabel, TextInput}
+import thicket.renderer.spi.{Reconciler, WidgetKind}
 import thicket.signals.{Owner, Var}
 
 /** Input widgets: the first case where data flows from the widget back to the app.
@@ -229,7 +230,7 @@ object InputSpec extends ZIOSpecDefault {
         val o = Owner(); given Owner = o
         val r = TestRenderer()
         val m = Reconciler.mount(r, Scroll(padding = 8)(Column()(Label("a"), Label("b"))))
-        chk.eq(r.kind(m.handle), thicket.renderer.WidgetKind.Scroll)
+        chk.eq(r.kind(m.handle), thicket.renderer.spi.WidgetKind.Scroll)
         chk.eq(r.childrenOf(m.handle).length, 1)
         chk.eq(r.childrenOf(r.childrenOf(m.handle).head).map(r.text), Seq("a", "b"))
         o.dispose()

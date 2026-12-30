@@ -72,6 +72,16 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-30 — **The renderer contract is the package `thicket.renderer.spi`.** The owner's split (2026-12-29)
+  needs a line that a person and a compatibility check can both see.
+  - **The contract moved, not the app's types.** Every app imports `TextRole` or `Emphasis` from
+    `thicket.renderer`; Sanulejo, the largest one, uses no contract name at all. So no app changes.
+  - **`layoutMode`, `measure` and `setFrame` are gone.** Only one self-test called them: every toolkit lays out its own
+    children. Yoga, if it comes, can add them back in a minor release, which this split allows.
+    Supersedes D11 of 2026-10-20 where it kept them.
+  - **`Element`'s cases are private.** They hold `Prop`s, so an app that matched on them would have
+    been outside the promise without knowing it.
+
 - 2026-12-29 — **Notifications: what a phone does by itself, behind one small API.** Local ones only: no
   push, no buttons on them, no picture.
   - **Android: Thicket keeps those to come,** in the app's own preferences, because Android forgets every

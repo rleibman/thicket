@@ -19,6 +19,7 @@ package thicket.renderer.apple
 import scala.collection.mutable
 import scala.scalanative.unsafe.*
 import thicket.renderer.*
+import thicket.renderer.spi.*
 
 /** AppKit implementation of [[Renderer]].
   *
@@ -111,11 +112,6 @@ final class AppleRenderer extends Renderer {
 
   /** The kind codes this toolkit's shim does not build (D9), from `Abi.kinds` via `ShimKind`. */
   private def unbuilt: Set[Int] = if platform == "uikit" then ShimKind.unbuiltUIKit else ShimKind.unbuiltAppKit
-
-  /** Every container in the v0 vocabulary is an `NSStackView` or an `NSScrollView`, both of which lay out their own
-    * children. Nothing here is FrameBased yet, for the same reason nothing is in GTK.
-    */
-  def layoutMode(kind: WidgetKind): LayoutMode = LayoutMode.ToolkitManaged
 
   /** The axis has to be folded into the kind code because `create` reaches Swift as a single int and the axis is read
     * at create, not at update. 15 is a horizontal `Scroll`; 6 stays the vertical one. `NSScrollView` and `UIScrollView`
@@ -602,32 +598,6 @@ final class AppleRenderer extends Renderer {
     * discarded is what the table still holds.
     */
   def discardedRows(handle: Handle): Int = Shim.sui_table_discarded(handle)
-
-  def measure(
-    handle:      Handle,
-    constraints: Constraints
-  ): Measurement = {
-    val minW = stackalloc[CDouble]()
-    val minH = stackalloc[CDouble]()
-    val natW = stackalloc[CDouble]()
-    val natH = stackalloc[CDouble]()
-    Shim.sui_measure(
-      handle,
-      constraints.maxW.toDouble,
-      constraints.maxH.toDouble,
-      minW,
-      minH,
-      natW,
-      natH
-    )
-    Measurement((!minW).toFloat, (!minH).toFloat, (!natW).toFloat, (!natH).toFloat)
-  }
-
-  /** No-op: every v0 container is ToolkitManaged, so AppKit positions its own children. */
-  def setFrame(
-    handle: Handle,
-    frame:  Frame
-  ): Unit = ()
 
   def runOnUiThread(f: () => Unit): Unit = Shim.sui_run_on_main(Handles.tapTrampoline, Handles.registerOneShot(f))
 

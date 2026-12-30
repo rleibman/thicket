@@ -7,6 +7,17 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 
 ## Unreleased (1.0.0)
 
+### The API that 1.0 promises
+
+- **The renderer contract is in a package of its own,** `thicket.renderer.spi`: `Prop`, `WidgetKind`,
+  `Renderer`, `RowSource`, `Reconciler`, `Mounted`, `Host` and the renderers' helpers. It may change in a
+  minor release; everything else public stays compatible through 1.x
+  ([docs/14](docs/14-releasing.md) §14.2). An app that only builds screens changes nothing: `Icon`,
+  `TextRole`, `TextInput` and the rest of what the `dsl` takes stay in `thicket.renderer`.
+- **Gone:** `Renderer.layoutMode`, `measure` and `setFrame` with their types, which the framework never called, and
+  `thicket.renderer.Rgb`, a second copy of `thicket.core.Rgb`.
+- **No longer public:** the cases of `Element`, and `Attr`. Build elements with the `dsl`.
+
 ### Text fields
 
 - **What a field is for:** `TextField` and `SecureField` take `input = TextInput(…)`: the keyboard, what

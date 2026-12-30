@@ -16,6 +16,7 @@
 
 package thicket.core
 
+import thicket.renderer.spi.Reconciler
 import thicket.core.dsl.*
 import thicket.renderer.MenuItem
 import thicket.signals.{Checks, Owner, Var}

@@ -17,7 +17,8 @@
 package thicket.core
 
 import thicket.core.dsl.*
-import thicket.renderer.{AlertAction, WidgetKind}
+import thicket.renderer.AlertAction
+import thicket.renderer.spi.{Reconciler, WidgetKind}
 import thicket.signals.{Checks, Owner, Var}
 import zio.test.*
 

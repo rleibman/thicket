@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package thicket.renderer
+package thicket.renderer.spi
 
 /** The rules a renderer follows for a `TabView`'s selection while its tabs come and go, as pure functions.
   *

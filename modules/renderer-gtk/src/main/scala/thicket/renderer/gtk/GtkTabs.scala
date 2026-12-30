@@ -22,7 +22,8 @@ import sn.gnome.gtk4.internal.*
 import sn.gnome.gobject.internal.*
 import sn.gnome.glib.internal.gpointer
 import sn.gnome.adwaita.internal.*
-import thicket.renderer.{Icon, TabSelection}
+import thicket.renderer.Icon
+import thicket.renderer.spi.TabSelection
 
 /** `TabView` on GTK (#61): an `AdwViewStack` with an `AdwViewSwitcherBar`, libadwaita's own bottom switcher.
   *

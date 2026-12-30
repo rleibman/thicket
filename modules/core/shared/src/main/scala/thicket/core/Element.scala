@@ -28,18 +28,16 @@ import thicket.renderer.{
   MenuItem,
   Orientation,
   PlatformView,
-  Prop,
-  Rgb as RRgb,
   TextInput,
-  TextRole,
-  WidgetKind
+  TextRole
 }
+import thicket.renderer.spi.{Prop, WidgetKind}
 import thicket.signals.Signal
 
 /** A property of a widget, static or signal-driven. */
-sealed trait Attr
+sealed private[thicket] trait Attr
 
-object Attr {
+private[thicket] object Attr {
 
   final case class Static(prop: Prop) extends Attr
 
@@ -68,7 +66,7 @@ sealed trait Element
 
 object Element {
 
-  final case class Widget(
+  final private[thicket] case class Widget(
     kind:     WidgetKind,
     attrs:    Seq[Attr],
     children: Seq[Element]
@@ -77,7 +75,7 @@ object Element {
   /** Mounts `body` while `when` holds, and unmounts it — disposing its effects — when it does not. `body` is by-name
     * because it must be re-evaluated on each remount.
     */
-  final case class Show(
+  final private[thicket] case class Show(
     when: Signal[Boolean],
     body: () => Element
   ) extends Element
@@ -90,7 +88,7 @@ object Element {
     * snapshot taken at mount time, and the list would silently show stale data — which is the failure mode keying
     * otherwise introduces. With a signal, a changed field patches exactly the widget bound to it.
     */
-  final case class ForEach[A, K](
+  final private[thicket] case class ForEach[A, K](
     items: Signal[Seq[A]],
     key:   A => K,
     body:  Signal[A] => Element
@@ -98,7 +96,7 @@ object Element {
 
   /** Several elements in one slot, with no widget of their own. Lets a dynamic region produce more than one child.
     */
-  final case class Fragment(children: Seq[Element]) extends Element
+  final private[thicket] case class Fragment(children: Seq[Element]) extends Element
 
   /** A theme scoped to a subtree.
     *
@@ -106,7 +104,7 @@ object Element {
     * *built*, so this is simply the theme in effect while `child` is built — including later, when a region inside it
     * rebuilds, because a region captures the theme in scope where it was declared.
     */
-  final case class Provide(
+  final private[thicket] case class Provide(
     theme: Theme,
     child: Element
   ) extends Element
@@ -118,7 +116,7 @@ object Element {
     * every row, which is correct and simply heavier. A row must have a single root widget, the same constraint every
     * recycling container imposes.
     */
-  final case class LazyColumn[A, K](
+  final private[thicket] case class LazyColumn[A, K](
     items: Signal[Seq[A]],
     key:   A => K,
     body:  Signal[A] => Element,
@@ -138,7 +136,7 @@ object dsl {
   /** Resolve a role against the app's theme. `None` means "leave it to the platform", which is both the default and the
     * native-looking answer.
     */
-  private def tintOf(role: ColorRole): Option[RRgb] = Theme.active.get(role).map(c => RRgb(c.r, c.g, c.b))
+  private def tintOf(role: ColorRole): Option[Rgb] = Theme.active.get(role)
 
   import Attr.*
   import Element.*
@@ -295,8 +293,9 @@ object dsl {
 
   /** Text that opens `url` when activated, drawn as each platform draws a link.
     *
-    * A `Button` with [[thicket.renderer.Prop.OpenUrl]] and **without** a button's accent fill: the fill is what makes a
-    * button look like a button, and a link that looked like one would be lying about what it does — it leaves the app.
+    * A `Button` with [[thicket.renderer.spi.Prop.OpenUrl]] and **without** a button's accent fill: the fill is what
+    * makes a button look like a button, and a link that looked like one would be lying about what it does — it leaves
+    * the app.
     *
     * {{{
     * Link("Read the docs", "https://github.com/rleibman/thicket")
@@ -637,7 +636,7 @@ object dsl {
     )
 
   /** A sliding switch. Same state as [[Checkbox]], different platform idiom — see
-    * [[thicket.renderer.WidgetKind.Toggle]] for why the framework does not choose between them on the app's behalf.
+    * [[thicket.renderer.spi.WidgetKind.Toggle]] for why the framework does not choose between them on the app's behalf.
     */
   /** **No label**, unlike [[Checkbox]]. A `GtkSwitch` and a `UISwitch` have nowhere to put one; only Android's does.
     * Promising a label that two of four platforms would silently drop is worse than not having it, so the caption goes
@@ -683,13 +682,13 @@ object dsl {
   }
 
   /** A spinner. It spins while it is mounted, so `Show(loading)(Spinner())` is how it stops — see
-    * [[thicket.renderer.WidgetKind.ActivityIndicator]].
+    * [[thicket.renderer.spi.WidgetKind.ActivityIndicator]].
     */
   def Spinner(): Element = Widget(WidgetKind.ActivityIndicator, Nil, Nil)
 
   /** A scrolling viewport around one child.
     *
-    * `axis` is fixed for the widget's lifetime — see [[thicket.renderer.Prop.Axis]]. A horizontal `Scroll` around a
+    * `axis` is fixed for the widget's lifetime — see [[thicket.renderer.spi.Prop.Axis]]. A horizontal `Scroll` around a
     * `Row` is how an app handles a row too wide for the screen; `Row` on its own clips.
     */
   def Scroll(

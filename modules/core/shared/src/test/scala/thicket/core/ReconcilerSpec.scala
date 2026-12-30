@@ -20,7 +20,7 @@ import zio.test.*
 import thicket.signals.Checks
 
 import thicket.core.dsl.*
-import thicket.renderer.WidgetKind
+import thicket.renderer.spi.{Reconciler, WidgetKind}
 import thicket.signals.{Owner, Var}
 
 object ReconcilerSpec extends ZIOSpecDefault {

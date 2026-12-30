@@ -18,7 +18,8 @@ package thicket.renderer.gtk
 
 import scala.scalanative.unsafe.*
 import scala.scalanative.unsigned.*
-import thicket.core.{AppRoot, GcState, Host, Reconciler}
+import thicket.core.{AppRoot, GcState}
+import thicket.renderer.spi.{Host, Mounted, Reconciler}
 import thicket.signals.{Disposable, Owner, Signal, Tracking}
 import sn.gnome.gtk4.internal.*
 import sn.gnome.gobject.internal.*
@@ -128,7 +129,7 @@ object GtkApp {
     */
   private val livePages =
     scala.collection.mutable.LinkedHashMap
-      .empty[Long, (Ptr[AdwNavigationPage], thicket.core.Mounted[Ptr[GtkWidget]], Owner)]
+      .empty[Long, (Ptr[AdwNavigationPage], Mounted[Ptr[GtkWidget]], Owner)]
 
   /** Every mounted page's content, bottom first. The point of a native container is that these stay alive, so a test
     * can prove the screen below a push kept its state.
@@ -368,7 +369,7 @@ object GtkApp {
     */
   private def releaseWhenFinalized(
     page:    Ptr[AdwNavigationPage],
-    mounted: thicket.core.Mounted[Ptr[GtkWidget]]
+    mounted: Mounted[Ptr[GtkWidget]]
   ): Unit = {
     val content = mounted.handle.asInstanceOf[gpointer]
     val _ = g_object_ref(content)

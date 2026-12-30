@@ -36,7 +36,7 @@ accessibility comes with the control rather than being retrofitted onto a canvas
 | Navigation | Native container on all four: `AdwNavigationView`, a `FrameLayout` + `Slide`, `UINavigationController`, a macOS sidebar. Back gesture and title bar are the platform's own |
 | Theming | By role, scoped to a subtree with `Provide` |
 | Published artefacts | **0.6.0 on Maven Central** (2026-12-29), group `net.leibman`, 32 modules: the framework, every renderer and device service, and the `sbt-thicket` plugin with `ThicketAndroidPlugin`. What changed in each release: [CHANGELOG](CHANGELOG.md). [docs/14](docs/14-releasing.md) |
-| API stability | **None.** Expect breaking changes until 1.0.0, each listed in the [CHANGELOG](CHANGELOG.md) |
+| API stability | **None yet.** Expect breaking changes until 1.0.0, each listed in the [CHANGELOG](CHANGELOG.md). What 1.0 will promise: [docs/14](docs/14-releasing.md) §14.2 |
 | Windows | Not started. Planned for 1.1.0, not 1.0.0 ([docs/13](docs/13-phases.md) §13.6) |
 
 This is early, and the honest shape of it is: the parts that exist are finished on all four
@@ -361,10 +361,10 @@ spikes/              phase 0's briefs and reports (the code is at commit 8eccd90
 
 Writing a renderer means implementing one trait, `Renderer`: creating, updating, inserting,
 moving, removing and destroying widgets, presenting the ones that float (`Alert`, `Sheet`),
-a virtualising list, posting to the UI thread, and a layout half that no renderer uses yet.
+a virtualising list and posting to the UI thread.
 It has absorbed four structurally different toolkits; when it grows, every renderer breaks
 until it is handled, which is the point:
-[`modules/core`](modules/core/shared/src/main/scala/thicket/renderer/Renderer.scala).
+[`modules/core`](modules/core/shared/src/main/scala/thicket/renderer/spi/Renderer.scala).
 
 ## Development
 

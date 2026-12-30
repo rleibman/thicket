@@ -144,7 +144,7 @@ void sui_remove_child(sui_handle parent, sui_handle child);
 
 /* --- layout ------------------------------------------------------------------ */
 /* Out-parameters, not a returned NSSize: see the header comment. maxW/maxH are
-   NaN for "unconstrained", matching Constraints. */
+   NaN for "unconstrained". */
 void sui_measure(sui_handle h, double maxW, double maxH, double *outMinW,
                  double *outMinH, double *outNatW, double *outNatH);
 void sui_set_frame(sui_handle h, double x, double y, double w, double height);

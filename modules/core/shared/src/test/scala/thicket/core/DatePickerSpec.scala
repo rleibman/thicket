@@ -17,7 +17,8 @@
 package thicket.core
 
 import thicket.core.dsl.*
-import thicket.renderer.{CalendarDate, WidgetKind}
+import thicket.renderer.CalendarDate
+import thicket.renderer.spi.{Reconciler, WidgetKind}
 import thicket.signals.{Checks, Owner, Var}
 import zio.test.*
 

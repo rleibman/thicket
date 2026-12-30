@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
-package thicket.renderer
+package thicket.renderer.spi
+
+import thicket.renderer.Icon
 
 /** Artwork for the curated [[Icon]]s on platforms with no system icon set an app should use — today, Android (#61).
   *

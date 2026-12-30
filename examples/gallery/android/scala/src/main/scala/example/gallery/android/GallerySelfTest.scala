@@ -38,7 +38,7 @@ import example.http.HttpChecks
 import scala.collection.mutable
 import sttp.client4.*
 import thicket.http.android.AndroidHttpBackend
-import thicket.core.Reconciler
+import thicket.renderer.spi.Reconciler
 import thicket.core.dsl.*
 import thicket.device.{AppState, Availability, Permission}
 import thicket.device.android.{

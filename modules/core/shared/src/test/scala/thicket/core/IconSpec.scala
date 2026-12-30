@@ -17,8 +17,9 @@
 package thicket.core
 
 import thicket.core.dsl.*
-import thicket.renderer.{Icon, MaterialSymbols, SvgPath, WidgetKind}
-import thicket.renderer.SvgPath.Cmd
+import thicket.renderer.Icon
+import thicket.renderer.spi.{MaterialSymbols, Reconciler, SvgPath, WidgetKind}
+import thicket.renderer.spi.SvgPath.Cmd
 import thicket.signals.{Checks, Owner}
 import zio.test.*
 
@@ -115,7 +116,7 @@ object IconSpec extends ZIOSpecDefault {
         val r = TestRenderer()
         val _ = Reconciler.mount(r, Label("42").accessibleLabel("Unread messages"))
         chk.yes(
-          r.appliedProps.contains(thicket.renderer.Prop.AccessibleLabel("Unread messages")),
+          r.appliedProps.contains(thicket.renderer.spi.Prop.AccessibleLabel("Unread messages")),
           r.appliedProps.toString
         )
         o.dispose()

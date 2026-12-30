@@ -18,7 +18,7 @@ package thicket.renderer.android
 
 import _root_.android.graphics.{Canvas, ColorFilter, Matrix, Paint, Path, PixelFormat}
 import _root_.android.graphics.drawable.Drawable
-import thicket.renderer.{MaterialSymbols, SvgPath}
+import thicket.renderer.spi.{MaterialSymbols, SvgPath}
 
 /** A curated icon drawn from its Material Symbols path data (#61), filled in one colour.
   *

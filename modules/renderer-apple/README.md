@@ -35,7 +35,7 @@ arrangement `rendererGtk` has for Linux.
 ## The headline result: `renderer-api` needed no changes
 
 Issue #3 said that if the contract had to change, that would be the finding. It did not.
-`Renderer`, `LayoutMode`, `Measurement`, `WidgetKind` and `Prop` were written against GTK,
+`Renderer`, `WidgetKind` and `Prop` were written against GTK,
 checked against `android.view`, and absorbed a third structurally different toolkit without
 a line moving. Specifically:
 
@@ -45,9 +45,9 @@ a line moving. Specifically:
   intuition and the same way round as GTK.
 - **`destroy` detaches as well as releases**, which is what AppKit wants too: the shim calls
   `removeFromSuperview()` before dropping its retain.
-- **`layoutMode`** is `ToolkitManaged` for everything, as on GTK. `NSStackView` and
-  `NSScrollView` lay out their own children, and forcing frames would mean discarding
-  AppKit's sizing the way it would mean `GtkFixed` everywhere.
+- **AppKit does the layout,** as GTK does its own. `NSStackView` and `NSScrollView` lay out
+  their own children, and forcing frames would mean discarding AppKit's sizing the way it
+  would mean `GtkFixed` everywhere.
 - **`update` must not disturb a widget showing the value it is written.** The shim compares
   `stringValue` before assigning, which is what stops the caret jumping to the end when the
   app writes back what the user just typed.
@@ -93,9 +93,9 @@ second one, which this module has now done by hand once to find out what it cost
 
 **`fittingSize` is the wrong question for a mounted container.** It answers "how big must
 this be to satisfy its constraints", which is *zero* for a stack that is already sized by
-its parent. The first version of `measure` returned `Measurement(0,0,0,0)` for the whole
+its parent. The first version of `sui_measure` returned zeros for the whole
 mounted tree while every leaf measured correctly — the tree was on screen and laid out, and
-the renderer reported it as having no size. `measure` now falls back to the view's actual
+the renderer reported it as having no size. `sui_measure` (`AppleInspect.naturalSize`) now falls back to the view's actual
 frame. Caught only because the self-test asks for geometry; reading the tree back proves the
 renderer made the right calls, not that AppKit laid anything out.
 
@@ -183,8 +183,6 @@ trait ApplePlatformView extends PlatformView {
 ## Next
 
 - `Divider` is implemented but unexercised — `TodoApp` does not use it.
-- `setFrame` is a no-op while every container is `ToolkitManaged`. It becomes real when a
-  Yoga-driven `FrameBased` container lands.
 - **iOS has run only on the simulator.** The libraries also build for an iPhone
   (`build-shim.sh ios`, `thicketIosTarget := Device`, #161) and the template links for one, but
   nothing has been signed, installed or run on a phone.

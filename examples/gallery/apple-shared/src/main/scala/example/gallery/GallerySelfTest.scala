@@ -20,10 +20,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 import scala.collection.mutable
 import scala.scalanative.unsafe.{Zone, toCString}
 import thicket.clipboard.apple.AppleClipboard
-import thicket.core.{Element, GcState, Reconciler}
+import thicket.core.{Element, GcState}
+import thicket.renderer.spi.Reconciler
 import thicket.device.Availability
 import thicket.core.dsl.*
-import thicket.renderer.{Alignment, CalendarDate, ContentFit, Icon, Prop, WidgetKind}
+import thicket.renderer.{Alignment, CalendarDate, ContentFit, Icon}
+import thicket.renderer.spi.{Prop, WidgetKind}
 import thicket.renderer.apple.{AppleApp, AppleIcons, AppleInspect, Handles, Shim, ShimKind}
 import thicket.motion.{MotionProvider, Sensor}
 import thicket.pickers.apple.ApplePickers

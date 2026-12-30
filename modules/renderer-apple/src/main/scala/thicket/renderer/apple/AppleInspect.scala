@@ -60,6 +60,16 @@ object AppleInspect {
     if p == null then "" else fromCString(p)
   }
 
+  /** The width and height a view asks for, with nothing limiting it. Zero means it was never laid out. */
+  def naturalSize(h: Shim.Handle): (Double, Double) = {
+    val minW = stackalloc[CDouble]()
+    val minH = stackalloc[CDouble]()
+    val natW = stackalloc[CDouble]()
+    val natH = stackalloc[CDouble]()
+    Shim.sui_measure(h, Double.NaN, Double.NaN, minW, minH, natW, natH)
+    (!natW, !natH)
+  }
+
   /** Every view in the subtree, parent before children. */
   def all(h: Shim.Handle): List[Shim.Handle] = h :: children(h).flatMap(all)
 

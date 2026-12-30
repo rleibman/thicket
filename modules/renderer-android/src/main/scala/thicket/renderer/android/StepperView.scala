@@ -19,7 +19,7 @@ package thicket.renderer.android
 import android.content.Context
 import android.view.Gravity
 import android.widget.{Button, LinearLayout, TextView}
-import thicket.renderer.Steps
+import thicket.renderer.spi.Steps
 
 /** `WidgetKind.Stepper` on Android, which has no stepper (`docs/12` §12.2a; `NumberPicker` is a scrolling wheel, a
   * different control): a − button, the value and a + button, framework views in a row, as an Android app composes it.

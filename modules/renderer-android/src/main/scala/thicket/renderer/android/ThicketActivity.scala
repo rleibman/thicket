@@ -24,7 +24,8 @@ import _root_.android.view.{Menu, MenuItem, View, WindowInsets}
 import _root_.android.widget.FrameLayout
 import _root_.android.window.{OnBackInvokedCallback, OnBackInvokedDispatcher}
 import scala.annotation.nowarn
-import thicket.core.{Action, AppRoot, Host, Mounted, Reconciler, Theme}
+import thicket.core.{Action, AppRoot, Theme}
+import thicket.renderer.spi.{Host, Mounted, Reconciler}
 import thicket.signals.{Disposable, Owner, Signal, Tracking}
 
 /** The Android host: an `Activity` that mounts an [[AppRoot]] and applies its chrome the platform's way.

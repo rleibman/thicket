@@ -17,7 +17,7 @@
 package thicket.renderer.apple
 
 import scala.collection.mutable
-import thicket.renderer.TabSelection
+import thicket.renderer.spi.TabSelection
 import thicket.signals.ErrorSink
 
 /** `TabView` on Apple (#69): an `NSTabViewController` on AppKit, a `UITabBarController` on UIKit, each inside a view of

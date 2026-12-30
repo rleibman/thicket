@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package thicket.renderer
+package thicket.renderer.spi
 
 /** The subset of SVG path data the bundled icons use, turned into absolute drawing commands.
   *

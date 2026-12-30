@@ -50,7 +50,9 @@ import android.widget.{
   TextView
 }
 import scala.collection.mutable
+import thicket.core.Rgb
 import thicket.renderer.*
+import thicket.renderer.spi.*
 import thicket.signals.ErrorSink
 
 /** Android implementation of [[Renderer]], over `android.view.*`.
@@ -121,18 +123,13 @@ final class AndroidRenderer(context: Context) extends Renderer {
     tv
   }
 
-  private def argb(c: thicket.renderer.Rgb): Int =
+  private def argb(c: Rgb): Int =
     (0xff << 24) | (c.r << 16) | (c.g << 8) | c.b
 
   private def dp(v: Int): Int =
     (v * context.getResources.getDisplayMetrics.density).toInt
 
   def platform: String = "android"
-
-  /** `LinearLayout` lays out its own children, so every v0 container is toolkit-managed, exactly as on GTK. A
-    * Yoga-driven `FrameLayout` will be `FrameBased` when absolute layout lands.
-    */
-  def layoutMode(kind: WidgetKind): LayoutMode = LayoutMode.ToolkitManaged
 
   def create(
     kind:  WidgetKind,
@@ -1201,28 +1198,6 @@ final class AndroidRenderer(context: Context) extends Renderer {
     perViewMaps.foreach(_.asInstanceOf[mutable.Map[View, ?]].remove(handle))
     perViewSets.foreach(_ -= handle)
   }
-
-  def measure(
-    handle:      Handle,
-    constraints: Constraints
-  ): Measurement = {
-    def spec(v: Float): Int =
-      if v.isNaN then View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-      else View.MeasureSpec.makeMeasureSpec(v.toInt, View.MeasureSpec.AT_MOST)
-    handle.measure(spec(constraints.maxW), spec(constraints.maxH))
-    Measurement(
-      minW = handle.getMinimumWidth.toFloat,
-      minH = handle.getMinimumHeight.toFloat,
-      natW = handle.getMeasuredWidth.toFloat,
-      natH = handle.getMeasuredHeight.toFloat
-    )
-  }
-
-  /** No-op while every container is toolkit-managed. */
-  def setFrame(
-    handle: Handle,
-    frame:  Frame
-  ): Unit = ()
 
   /** `ListView` materialises only the rows on screen and recycles the rest, which is the whole point of `LazyColumn`.
     * It is the platform's own widget — no AndroidX dependency.

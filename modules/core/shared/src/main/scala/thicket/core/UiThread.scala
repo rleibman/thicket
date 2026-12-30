@@ -53,19 +53,3 @@ object UiThread {
   def run(f: () => Unit): Unit = poster(f)
 
 }
-
-/** What every host does once, on the UI thread, before it mounts anything. */
-object Host {
-
-  /** Binds the signal graph to the calling thread — a stray cross-thread write then fails loudly instead of corrupting
-    * the graph (docs/05 A-06) — and routes everything posted through [[UiThread]] onto it with `post`.
-    *
-    * One call rather than two, because the two are one decision: the thread `ThreadGuard` accepts must be the thread
-    * `post` delivers to. Hosts used to install only the guard.
-    */
-  def install(post: (() => Unit) => Unit): Unit = {
-    thicket.signals.ThreadGuard.install(thicket.signals.ThreadGuard.owningThread)
-    UiThread.install(post)
-  }
-
-}
