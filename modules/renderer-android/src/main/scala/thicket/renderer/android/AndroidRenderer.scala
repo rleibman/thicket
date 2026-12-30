@@ -18,7 +18,7 @@ package thicket.renderer.android
 
 import android.content.Context
 import android.os.{Build, Handler, Looper}
-import android.graphics.{BitmapFactory, Typeface}
+import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.{Gravity, View, ViewGroup, WindowInsets}
 import android.app.AlertDialog
@@ -430,24 +430,7 @@ final class AndroidRenderer(context: Context) extends Renderer {
 
       case Prop.Picture(source) =>
         handle match {
-          case iv: ImageView =>
-            source match {
-              case None                             => iv.setImageDrawable(null)
-              case Some(ImageSource.FromFile(path)) =>
-                // A file first, then the APK's assets at the same relative path: an APK has no
-                // filesystem path, so a relative one could only ever load nothing (review
-                // 2026-10-20, R-M10). Assets are where an app ships its images.
-                val bitmap = Option(BitmapFactory.decodeFile(path)).orElse {
-                  try {
-                    val in = context.getAssets.open(path.stripPrefix("/"))
-                    try Option(BitmapFactory.decodeStream(in))
-                    finally in.close()
-                  } catch { case _: java.io.IOException => None }
-                }
-                iv.setImageBitmap(bitmap.orNull)
-              case Some(ImageSource.FromBytes(data)) =>
-                iv.setImageBitmap(BitmapFactory.decodeByteArray(data, 0, data.length))
-            }
+          case iv: ImageView => pictures.set(iv, source)
           case _ => ()
         }
 
@@ -1035,6 +1018,7 @@ final class AndroidRenderer(context: Context) extends Renderer {
     * Apple's a blank title (D13). It goes as soon as the user, or the app, picks a real one.
     */
   private val watchers = perView[EditText, TextWatcher]
+  private val pictures = Pictures(context)
 
   private val spinnerOptions = perView[Spinner, Seq[String]]
   private val spinnerWanted = perView[Spinner, Int]
@@ -1209,7 +1193,8 @@ final class AndroidRenderer(context: Context) extends Renderer {
     alertShowing.get(handle).foreach(_.dismiss())
     sheetShowing.get(handle).foreach(_.dismiss())
     handle match {
-      case e: EditText => watchers.get(e).foreach(e.removeTextChangedListener)
+      case e:  EditText  => watchers.get(e).foreach(e.removeTextChangedListener)
+      case iv: ImageView => pictures.forget(iv)
       case _ => ()
     }
     // Everything else keyed by this view, in every table.

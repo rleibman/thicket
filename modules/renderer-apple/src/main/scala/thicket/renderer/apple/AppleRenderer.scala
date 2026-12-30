@@ -294,15 +294,9 @@ final class AppleRenderer extends Renderer {
           case None                              => Shim.sui_clear_image(handle)
           case Some(ImageSource.FromFile(path))  => Zone(Shim.sui_set_image_file(handle, toCString(path)))
           case Some(ImageSource.FromBytes(data)) =>
-            Zone {
-              val buf = alloc[Byte](data.length)
-              var i = 0
-              while i < data.length do {
-                buf(i) = data(i)
-                i += 1
-              }
-              Shim.sui_set_image_bytes(handle, buf, data.length)
-            }
+            // Read in place: the shim copies it before it returns.
+            if data.isEmpty then Shim.sui_clear_image(handle)
+            else Shim.sui_set_image_bytes(handle, data.at(0), data.length)
         }
 
       case Prop.Fit(fit) =>

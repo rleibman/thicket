@@ -84,6 +84,17 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
   - **iOS covers when the scene stops being active,** not when it enters the background: the switcher
     shows the live window in between. So a system alert has the cover behind it.
 
+- 2026-12-29 — **Large pictures are decoded off the UI thread, by size and not by a parameter.** From
+  Sanulejo, which keeps its receipt pictures small because of this.
+  - **The line is 64 KB of encoded data** (`ImageSource.decodedAtOnce`): an icon is there from the first
+    frame, and an app has nothing to choose. The bytes are what is known before decoding; a small file of
+    a huge picture is still decoded at once.
+  - **Until a large one is ready the widget keeps the picture it had,** and so it does if the new one can't
+    be decoded. Only the last one set is ever shown.
+  - **Two threads, not one per picture,** so that a screen of photos leaves the UI its cores.
+  - **Android halves a picture far larger than the screen** until it is at most twice the screen's longer
+    side: it refuses to draw a bitmap of more than 100 MB.
+
 - 2026-12-29 — **The keyboard is the framework's job; a Checkbox on iPhone is a box.** From Sanulejo's
   iPhone host and #180.
   - **iOS: each scroller makes its own room,** not the window's safe area: it works in a sheet, and

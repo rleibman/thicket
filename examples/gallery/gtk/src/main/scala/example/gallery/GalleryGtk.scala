@@ -72,6 +72,42 @@ object GalleryGtk {
     * shows several of each, and a renderer that collapsed them all into one widget would still satisfy a presence
     * check.
     */
+  /** A 9 MB picture: not there when the button returns, which is what decoding it elsewhere means, and there soon. One
+    * removed while it is decoded goes quietly.
+    */
+  private def largePictureChecks(root: Ptr[GtkWidget])(next: => Unit): Unit = {
+    def press(label: String) =
+      GtkInspect.click(
+        GtkInspect.findAll(root)(w => GtkInspect.isButton(w) && GtkInspect.allTexts(w) == List(label)).head
+      )
+    def pictures = GtkInspect.findAll(root)(GtkInspect.isPicture)
+    def painted = pictures.count(GtkInspect.pictureState(_)._2)
+    val before = pictures.length
+    press("Large picture")
+    val (shown, early) = (pictures.length, painted)
+    val from = System.nanoTime()
+    when(500)(painted == before + 1) {
+      val ms = (System.nanoTime() - from) / 1000000
+      check(
+        "a large picture is decoded off the UI thread, and shown when it is ready",
+        shown == before + 1 && early == before && painted == before + 1,
+        s"$before pictures, then $shown with $early painted, then $painted"
+      )
+      println(s"[gallery]   the large picture took $ms ms")
+      press("No large picture")
+      press("Large picture")
+      press("No large picture")
+      GtkApp.postToUiAfter(ms.toInt * 2 + 500) { () =>
+        check(
+          "one that is removed while it is decoded is dropped",
+          pictures.length == before && painted == before,
+          s"${pictures.length} pictures, $painted painted"
+        )
+        next
+      }
+    }
+  }
+
   /** The TextArea section. Its height is GTK's own, so each step waits for the layout after it. */
   private def textAreaChecks(root: Ptr[GtkWidget])(next: => Unit): Unit = {
     val area = GtkInspect.findAll(root)(GtkInspect.isTextView).head
@@ -643,8 +679,10 @@ object GalleryGtk {
     previewChecks(root)
     storageChecks(root)(
       textAreaChecks(root)(
-        deviceChecks(root)(
-          locationChecks(root)(motionChecks(root)(clipboardChecks(root)(pickerChecks(root)(presentedAndNav(root)))))
+        largePictureChecks(root)(
+          deviceChecks(root)(
+            locationChecks(root)(motionChecks(root)(clipboardChecks(root)(pickerChecks(root)(presentedAndNav(root)))))
+          )
         )
       )
     )

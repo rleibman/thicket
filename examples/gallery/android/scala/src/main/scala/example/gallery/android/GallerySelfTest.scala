@@ -153,6 +153,10 @@ object GallerySelfTest {
         findAll(screen) { case e: EditText => e.getHint == h; case _ => false }.map(_.asInstanceOf[EditText])
       )
     def focusedInputs = inputs.map(_.isFocused)
+    // Images with something to draw, before the large picture is asked for and as the click returns.
+    def painted = findAll(screen) { case i: ImageView => i.getDrawable != null; case _ => false }.size
+    var paintedBefore = 0
+    var paintedEarly = 0
     // Where the keyboard starts, in the window; the window's own height when there is none.
     def keyboardTop: Int = {
       val decor = activity.getWindow.getDecorView
@@ -594,7 +598,24 @@ object GallerySelfTest {
             images.size >= 4,
             images.size.toString
           )
+          paintedBefore = painted
+          click("Large picture")
+          paintedEarly = painted
         },
+        Await(10000, () => painted == paintedBefore + 1),
+        () => {
+          check(
+            "a large picture is decoded off the UI thread, and shown when it is ready",
+            paintedEarly == paintedBefore && painted == paintedBefore + 1,
+            s"$paintedBefore painted, then $paintedEarly, then $painted"
+          )
+          click("No large picture")
+          click("Large picture")
+          click("No large picture")
+        },
+        Await(1500, () => false),
+        () =>
+          check("one that is removed while it is decoded is dropped", painted == paintedBefore, s"$painted painted"),
         () => {
           // A throwing handler is reported, and the app carries on.
           val seen = mutable.ArrayBuffer.empty[Throwable]
