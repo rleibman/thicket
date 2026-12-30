@@ -32,7 +32,13 @@ cleanup() {
   for d in "$work/mac" "$work/ios"; do
     [ ! -d "$d" ] || (cd "$d" && sbt --error shutdown >/dev/null 2>&1) || true
   done
-  rm -rf "$work" ${server_dir:+"$server_dir"}
+  # The server can still be writing after its shutdown has returned (#186): try again for 15 s. A folder left
+  # behind is not a failed check.
+  for _ in $(seq 30); do
+    rm -rf "$work" ${server_dir:+"$server_dir"} 2>/dev/null && return
+    sleep 0.5
+  done
+  echo "left behind: $work" >&2
 }
 trap cleanup EXIT
 device="${1:-iPhone 17}"
