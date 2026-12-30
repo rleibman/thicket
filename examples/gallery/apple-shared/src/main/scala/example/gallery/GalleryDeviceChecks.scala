@@ -17,7 +17,7 @@
 package example.gallery
 
 import scala.util.Try
-import thicket.device.{AppState, Connection, Permission, PermissionStatus}
+import thicket.device.{AppState, Availability, Connection, Permission, PermissionStatus}
 import thicket.device.apple.{
   AppleBackgroundWork,
   AppleDevice,
@@ -27,7 +27,9 @@ import thicket.device.apple.{
   ApplePermissions,
   IosScreenPrivacy
 }
-import thicket.renderer.apple.AppleApp
+import thicket.notifications.Notice
+import thicket.notifications.apple.AppleNotifications
+import thicket.renderer.apple.{AppleApp, AppleInspect}
 import thicket.signals.{Owner, Signal}
 
 /** The Device section on AppKit and UIKit (#114): the questions the GTK host's `deviceChecks` and the Android
@@ -150,7 +152,7 @@ object GalleryDeviceChecks {
       next()
     } else {
       drive("face-enrol")
-      eventually(30000)(AppleOwnerCheck.availability == thicket.device.Availability.Available) { _ =>
+      eventually(30000)(AppleOwnerCheck.availability == Availability.Available) { _ =>
         val _ = click("Lock on")
         drive("face-no")
         eventually(60000)(says(AccessDemo.no)) { ms =>
@@ -188,6 +190,86 @@ object GalleryDeviceChecks {
   }
 
   private def lc: AppState = AppleLifecycle.state.now
+
+  /** The Notifications section on iOS: a run of its own, on a fresh install, because the other one answers "Don't
+    * Allow" and iOS asks only once. The build script allows them, taps them, and after the verdict taps the one asked
+    * for last, with the app no longer running.
+    */
+  def notices(): Unit = {
+    var failures = 0
+    def texts = AppleInspect.allTexts(AppleApp.rootHandle)
+    def says(t: String) = texts.contains(t)
+    def seen = texts.filter(t => t.startsWith("Notifying:") || t.startsWith("Opened:")).toString
+    def check(
+      name:   String,
+      ok:     Boolean,
+      detail: String
+    ): Unit = {
+      if !ok then failures += 1
+      println(if ok then s"[gallery] ok   $name" else s"[gallery] FAIL $name ($detail)")
+    }
+    import AppleNotifications.testing
+    def in(ms: Long) = System.currentTimeMillis() + ms
+    check(
+      "not asked yet: the permission is what is missing",
+      AppleNotifications.availability == Availability.NeedsPermission(Permission.Notifications) &&
+        says(NoticesDemo.noneOpened),
+      s"${AppleNotifications.availability}; $seen"
+    )
+    ApplePermissions.request(Permission.Notifications)(_ => ())
+    drive("allow")
+    eventually(90000)(AppleNotifications.availability == Availability.Available) { _ =>
+      check(
+        "allowed: they can be shown",
+        AppleNotifications.availability == Availability.Available,
+        AppleNotifications.availability.toString
+      )
+      AppleNotifications.show(NoticesDemo.now)
+      eventually(20000)(testing.shown == 1) { _ =>
+        val up = testing.shown
+        AppleNotifications.cancel(NoticesDemo.now.id)
+        eventually(20000)(testing.shown == 0) { _ =>
+          val down = testing.shown
+          check("shown while the app is in front, and taken down", up == 1 && down == 0, s"$up up, then $down")
+          AppleNotifications.schedule(NoticesDemo.now, in(3000))
+          AppleNotifications.schedule(NoticesDemo.later, in(3600000))
+          eventually(10000)(testing.waiting == 2) { _ =>
+            val both = testing.waiting
+            AppleNotifications.cancelAll()
+            eventually(10000)(testing.waiting == 0) { _ =>
+              val none = testing.waiting
+              AppleApp.postToUiAfter(4000) { () =>
+                check(
+                  "two still to come, taken back: neither is shown",
+                  both == 2 && none == 0 && testing.shown == 0,
+                  s"$both waiting, then $none, and ${testing.shown} up"
+                )
+                AppleNotifications.schedule(NoticesDemo.later, in(35000))
+                drive("home")
+                drive(s"tap-notice ${NoticesDemo.later.title}")
+                eventually(120000)(says(NoticesDemo.openedLabel(NoticesDemo.later.id)) && lc == AppState.Foreground) {
+                  ms =>
+                    check(
+                      "one asked for later comes up over another app; tapped, the gallery is in front and hears which",
+                      says(NoticesDemo.openedLabel(NoticesDemo.later.id)) && lc == AppState.Foreground,
+                      s"$seen, $lc, $ms ms"
+                    )
+                    AppleNotifications.schedule(Notice("kept", "Kept while away"), in(75000))
+                    eventually(10000)(testing.waiting == 1) { _ =>
+                      check("one is left for when the app is gone", testing.waiting == 1, s"${testing.waiting}")
+                      println(
+                        if failures == 0 then "[gallery] ALL CHECKS PASSED" else s"[gallery] $failures CHECK(S) FAILED"
+                      )
+                      System.out.flush()
+                    }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 
   def run(
     check: Check,
@@ -324,6 +406,14 @@ object GalleryDeviceChecks {
       "outside an app bundle, asking for notifications throws at once, naming why, and the section shows it",
       clicked && answer.contains("an app bundle") && onScreen(answer),
       s"clicked $clicked; $answer"
+    )
+    // Asked for all the same: nothing may end the process.
+    val shown = click("Notify now") && click("Notify in 5 s") && click("Take them down")
+    check(
+      "outside an app bundle there are no notifications: the section says so, and its buttons do no harm",
+      shown && AppleNotifications.availability.isInstanceOf[Availability.Unavailable] &&
+        onScreen(NoticesDemo.ableLabel(AppleNotifications.availability)),
+      s"$shown; ${AppleNotifications.availability}"
     )
     next()
   }

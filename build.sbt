@@ -620,6 +620,41 @@ lazy val locationApple = project
   .dependsOn(location.native, servicesApple)
   .settings(commonSettings, name := "thicket-location-apple", description := "Thicket: the device's position on iOS through CLLocationManager", publish / skip := !isMac)
 
+/** Notifications the app itself puts up, now or later. A library of its own because using it needs the user's
+  * permission on Android 13+ and on Apple (decision log, 2026-12-29).
+  */
+lazy val notifications = crossProject(JVMPlatform, NativePlatform)
+  .crossType(CrossType.Full)
+  .in(file("modules/notifications"))
+  .dependsOn(services)
+  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
+  .settings(commonSettings, zioTestFramework, name := "thicket-notifications", description := "Thicket: local notifications, the cross-platform API")
+  .jvmSettings(libraryDependencies ++= zioTestJvm, scalacOptions ++= Seq("-release", "17"))
+  .nativeSettings(libraryDependencies ++= zioTestNative)
+
+/** Notifications on Linux, through `GApplication`. */
+lazy val notificationsGtk = project
+  .in(file("modules/notifications-gtk"))
+  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, ScalaNativePlugin)
+  .dependsOn(notifications.native, servicesGtk)
+  .settings(commonSettings, name := "thicket-notifications-gtk", description := "Thicket: local notifications on Linux through GApplication")
+
+/** Notifications on Android: `NotificationManager`, and `AlarmManager` for those to come. */
+lazy val notificationsAndroid = project
+  .in(file("modules/notifications-android"))
+  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
+  .dependsOn(notifications.jvm, servicesAndroid)
+  .settings(commonSettings, name := "thicket-notifications-android", description := "Thicket: local notifications on Android", scalacOptions ++= Seq("-release", "17"))
+
+/** Notifications on macOS and iOS, through UserNotifications. Scala only, like `locationApple`: the Swift is an object of
+  * its own in `thicket-services-apple`'s `device` library, so an iOS host links nothing new.
+  */
+lazy val notificationsApple = project
+  .in(file("modules/notifications-apple"))
+  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, ScalaNativePlugin)
+  .dependsOn(notifications.native, servicesApple)
+  .settings(commonSettings, name := "thicket-notifications-apple", description := "Thicket: local notifications on macOS and iOS through UserNotifications", publish / skip := !isMac)
+
 /** The motion sensors (`docs/16` §16.3, §16.10 item 4): `Motion`'s acceleration, rotation rate and attitude, run only
   * while the app is in front, and a fake provider for tests. GTK and macOS use `Motion.unavailable`.
   */
@@ -819,7 +854,7 @@ lazy val galleryShared = crossProject(JVMPlatform, NativePlatform)
   .in(file("examples/gallery/shared"))
   // effect-zio too: the gallery runs one real effect, so every host proves it installed a UI-thread poster.
   // services and sqlite: the device services' sections; each host supplies its platform's implementation.
-  .dependsOn(core, effectZio, services, sqlite, location, motion, camera)
+  .dependsOn(core, effectZio, services, sqlite, location, notifications, motion, camera)
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, BuildInfoPlugin)
   .settings(thicketBuildInfo("example.gallery.buildinfo", buildTime = true))
   .settings(commonSettings, name := "thicket-gallery-shared", publish / skip := true)
@@ -833,7 +868,7 @@ lazy val galleryGtk = project
   .in(file("examples/gallery/gtk"))
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, BuildInfoPlugin, ScalaNativePlugin)
   .settings(thicketBuildInfo("example.gallery.gtk.buildinfo"))
-  .dependsOn(rendererGtk, galleryShared.native, servicesGtk)
+  .dependsOn(rendererGtk, galleryShared.native, servicesGtk, notificationsGtk)
   .settings(commonSettings)
   .settings(gtkNativeSettings)
   .settings(
@@ -854,6 +889,7 @@ lazy val galleryAndroid = project
     servicesAndroid,
     sqliteAndroid,
     locationAndroid,
+    notificationsAndroid,
     motionAndroid,
     cameraAndroid,
     httpChecks.jvm,
@@ -876,7 +912,7 @@ lazy val galleryMacos = project
   .in(file("examples/gallery/macos"))
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, BuildInfoPlugin, ScalaNativePlugin)
   .settings(thicketBuildInfo("example.gallery.macos.buildinfo"))
-  .dependsOn(rendererApple, galleryShared.native, servicesApple, locationApple, cameraApple)
+  .dependsOn(rendererApple, galleryShared.native, servicesApple, locationApple, notificationsApple, cameraApple)
   .settings(commonSettings)
   .settings(appleNativeSettings)
   .settings(galleryAppleSharedSources)
@@ -901,7 +937,7 @@ lazy val galleryIos = project
   .in(file("examples/gallery/ios"))
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, BuildInfoPlugin, ScalaNativePlugin)
   .settings(thicketBuildInfo("example.gallery.ios.buildinfo"))
-  .dependsOn(rendererApple, galleryShared.native, servicesApple, locationApple, motionIos, cameraApple)
+  .dependsOn(rendererApple, galleryShared.native, servicesApple, locationApple, notificationsApple, motionIos, cameraApple)
   .settings(commonSettings)
   .settings(iosNativeSettings)
   .settings(galleryAppleSharedSources)
@@ -1071,6 +1107,9 @@ lazy val platforms = project
     sqliteAndroid,
     locationAndroid,
     locationApple,
+    notificationsGtk,
+    notificationsAndroid,
+    notificationsApple,
     motionAndroid,
     motionIos,
     cameraAndroid,
@@ -1111,6 +1150,8 @@ lazy val root = project
     sqlite.native,
     location.jvm,
     location.native,
+    notifications.jvm,
+    notifications.native,
     motion.jvm,
     motion.native,
     camera.jvm,

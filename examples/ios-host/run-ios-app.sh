@@ -117,26 +117,31 @@ if declare -F before_launch >/dev/null; then before_launch; fi
 # --console-pty, backgrounded: a simulator app's stdout does not reach os_log, so
 # `log show` cannot see println output — only a pty can. It never returns on its own, so
 # it is run detached, given time to finish, and then stopped.
+# Launches the app and answers its DRIVE lines until its verdict, or for WAIT_SECONDS.
+launch_and_drive() { # NAME=value for the app, log
+  local RUN_ENV=$1 LOG=$2 driven lines total action
+  env "SIMCTL_CHILD_$RUN_ENV" xcrun simctl launch --console-pty "$DEVICE" "$BUNDLE_ID" >"$LOG" 2>&1 &
+  LAUNCHER=$!
+  # The verdict line ends the wait, so a passing run is no slower for a long limit.
+  # Each DRIVE line is acted on once, in order, by the app's own `drive`.
+  driven=0
+  for _ in $(seq 1 "${WAIT_SECONDS:-120}"); do
+    grep -q "ALL CHECKS PASSED\|CHECK(S) FAILED" "$LOG" 2>/dev/null && break
+    if declare -F drive >/dev/null; then
+      lines=$(grep -a "\[gallery\] DRIVE " "$LOG" 2>/dev/null | tr -d "\r" | sed "s/.*DRIVE //" || true)
+      total=$(printf "%s" "$lines" | grep -c . || true)
+      while [ "$driven" -lt "$total" ]; do
+        driven=$((driven + 1))
+        action=$(printf "%s\n" "$lines" | sed -n "${driven}p")
+        echo "=== DRIVE $action ==="
+        drive "$action" || { echo "=== DRIVE $action failed ==="; drive_failed=1; }
+      done
+    fi
+    sleep 1
+  done
+}
 LOG=build/run.log
-env "SIMCTL_CHILD_$RUN_ENV" xcrun simctl launch --console-pty "$DEVICE" "$BUNDLE_ID" >"$LOG" 2>&1 &
-LAUNCHER=$!
-# The verdict line ends the wait, so a passing run is no slower for a long limit.
-# Each DRIVE line is acted on once, in order, by the app's own `drive`.
-driven=0
-for _ in $(seq 1 "${WAIT_SECONDS:-120}"); do
-  grep -q "ALL CHECKS PASSED\|CHECK(S) FAILED" "$LOG" 2>/dev/null && break
-  if declare -F drive >/dev/null; then
-    lines=$(grep -a "\[gallery\] DRIVE " "$LOG" 2>/dev/null | tr -d "\r" | sed "s/.*DRIVE //" || true)
-    total=$(printf "%s" "$lines" | grep -c . || true)
-    while [ "$driven" -lt "$total" ]; do
-      driven=$((driven + 1))
-      action=$(printf "%s\n" "$lines" | sed -n "${driven}p")
-      echo "=== DRIVE $action ==="
-      drive "$action" || { echo "=== DRIVE $action failed ==="; drive_failed=1; }
-    done
-  fi
-  sleep 1
-done
+launch_and_drive "$RUN_ENV" "$LOG"
 
 if [ "${SCREENSHOT:-0}" = 1 ]; then
   xcrun simctl io "$DEVICE" screenshot "build/$APP_NAME.png" >/dev/null 2>&1 || true

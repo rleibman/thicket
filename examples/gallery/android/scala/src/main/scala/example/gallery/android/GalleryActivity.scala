@@ -21,6 +21,7 @@ import _root_.android.os.Bundle
 import _root_.android.view.View
 import _root_.android.widget.TextView
 import example.gallery.{Gallery, Services}
+import thicket.notifications.android.AndroidNotifications
 import thicket.core.AppRoot
 import thicket.device.android.{
   AndroidBackgroundWork,
@@ -76,7 +77,8 @@ class GalleryActivity extends ThicketActivity {
           share = Some(AndroidShare(this)),
           cameraPreview = Some(AndroidCameraPreview(this, device)),
           leaving = Some(AndroidBackgroundWork(this) -> AndroidScreenPrivacy),
-          access = Some(AndroidOwnerCheck(this) -> AndroidNetwork(this))
+          access = Some(AndroidOwnerCheck(this) -> AndroidNetwork(this)),
+          notices = Some(AndroidNotifications(this, "Reminders"))
         )
       ),
       nativeView = NativeLabel(_)

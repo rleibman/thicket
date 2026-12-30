@@ -17,6 +17,7 @@ echo "== sbt: building the Scala JARs =="
 (cd "$root" && sbt --error \
   "coreJVM/package" "effectZioJVM/package" "servicesJVM/package" "servicesAndroid/package" \
   "sqliteJVM/package" "sqliteAndroid/package" "locationJVM/package" "locationAndroid/package" \
+  "notificationsJVM/package" "notificationsAndroid/package" \
   "motionJVM/package" "motionAndroid/package" "cameraJVM/package" "cameraAndroid/package" \
   "httpChecksJVM/package" "httpAndroid/package" \
   "rendererAndroid/package" "gallerySharedJVM/package" "galleryAndroid/package" >/dev/null)
@@ -32,6 +33,7 @@ mkdir -p "$here/app/libs"
 rm -f "$here"/app/libs/*.jar
 for module in thicket-core thicket-effect-zio thicket-services thicket-services-android \
               thicket-sqlite thicket-sqlite-android thicket-location thicket-location-android \
+              thicket-notifications thicket-notifications-android \
               thicket-motion thicket-motion-android thicket-camera thicket-camera-android \
               http-checks thicket-http-android \
               thicket-renderer-android thicket-gallery-shared gallery-android; do
@@ -133,6 +135,11 @@ tap_ui() { # attribute regex
   echo "   (build.sh) nothing matching $re on screen"
 }
 
+open_notice() { # title
+  adb shell cmd statusbar expand-notifications
+  tap_ui "text=\"$1\""
+}
+
 # A button of the system's permission dialog, by its id.
 tap_dialog() { tap_ui "resource-id=\"com.android.permissioncontroller:id/$1\""; }
 
@@ -188,6 +195,8 @@ drive() {
     pin-clear) clear_pin ;;
     pin) await_prompt && adb shell input text $pin && adb shell input keyevent KEYCODE_ENTER ;;
     pin-cancel) await_prompt && adb shell input keyevent KEYCODE_BACK ;;
+    # The Notifications section: the shade, and the notification in it.
+    open-notice\ *) open_notice "${1#open-notice }" ;;
     # The camera app's capture screen: the shutter, then Done on its review screen.
     photo) tap_ui 'resource-id="com.android.camera2:id/shutter_button"'; tap_ui 'resource-id="com.android.camera2:id/done_button"' ;;
     # The system's share sheet: the gallery's own share target in it.
@@ -235,5 +244,27 @@ if [ -n "${SELFTEST:-}" ]; then
     awk -v since="$started_at" '{ if (($1 " " $2) >= since) n++ } END { print n + 0 }')
   if [ "$taps" -gt 0 ]; then echo "ok: the vibrator played $taps of the gallery's haptic taps"
   else echo "FAIL: the vibrator recorded none of the gallery's haptic taps since $started_at"; verdict=1; fi
+fi
+# The self-test asked for a notification 90 s on. The app is installed again, which takes its alarms away, and its
+# process ended: Thicket's receiver must have set the alarm again, and the tap must start the app and be heard.
+if [ -n "${SELFTEST:-}" ]; then
+  adb install -r -g "$apk" >/dev/null
+  sleep 3
+  adb shell am kill $pkg
+  running=$(adb shell pidof $pkg || true)
+  for _ in $(seq 1 120); do
+    adb shell dumpsys notification --noredact | grep -q 'Kept over an update' && break
+    sleep 1
+  done
+  adb shell am kill $pkg
+  open_notice 'Kept over an update'
+  for _ in $(seq 1 20); do
+    heard=$(adb logcat -d -s System.out 2>/dev/null | grep -c 'opened notification kept' || true)
+    [ "$heard" -gt 0 ] && break
+    sleep 1
+  done
+  if [ "$heard" = 1 ] && [ -z "$running" ]
+  then echo "ok: a notification outlived an update of the app, and the tap that started the app was heard"
+  else echo "FAIL: the notification kept over an update was heard $heard times (running before: '${running:-no}')"; verdict=1; fi
 fi
 exit $verdict

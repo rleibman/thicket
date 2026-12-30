@@ -32,7 +32,7 @@ import thicket.tools.shim.Abi.CType.*
   *
   * Permissions are numbered as `thicket.device.Permission`'s ordinals: 0 Location, 1 Camera, 2 Microphone, 3
   * Notifications. A status is 0 granted, 1 denied, 2 restricted, 3 not yet asked, -1 not supported by this build.
-  * `thicket_device.h` defines the two callback types, `thk_dev_void_cb` and `thk_dev_int_cb`.
+  * `thicket_device.h` defines the callback types, `thk_dev_void_cb`, `thk_dev_int_cb` and `thk_dev_text_cb`.
   */
 object DeviceAbi {
 
@@ -107,6 +107,43 @@ object DeviceAbi {
       doc = "Starts following the connection and returns it as it is now: 0 none, 1 online, 2 online and expensive\n" +
         "   or in Low Data Mode. `changed` is called on the main thread at each change after that. Once per\n" +
         "   process."
+    )
+  )
+
+  val notices: List[Fn] = List(
+    Fn(
+      "thk_dev_notice_early",
+      Void,
+      Nil,
+      doc =
+        "Becomes the notification centre's delegate, if the process is in an app bundle. Before main: a tap that\n" +
+          "   starts the app is told only to a delegate that is there before the app has launched, and one set a\n" +
+          "   single run-loop turn after its scene connects is too late (measured, iOS 27)."
+    ),
+    Fn(
+      "thk_dev_notice_start",
+      Void,
+      List(Abi.p("opened", TextCb), Abi.p("ctx", I64)),
+      doc = "Calls `opened` on the main thread, always later, with the id of each notification the user opens, and\n" +
+        "   of the one opened before this. Once per process, before the others; only in an app bundle."
+    ),
+    Fn(
+      "thk_dev_notice_put",
+      Void,
+      List(Abi.p("id", Str), Abi.p("title", Str), Abi.p("body", Str), Abi.p("at_millis", I64)),
+      doc = "Puts one up at `at_millis` since 1970, or at once if that has passed. One of the same id is replaced."
+    ),
+    Fn(
+      "thk_dev_notice_remove",
+      Void,
+      List(Abi.p("id", Str)),
+      doc = "Takes it down if it is up, and forgets it if it is still to come."
+    ),
+    Fn(
+      "thk_dev_notice_remove_all",
+      Void,
+      Nil,
+      doc = "The same for every one of the app's."
     )
   )
 
@@ -227,6 +264,13 @@ object DeviceAbi {
       doc = "What the system does when the connection changes to `connection`, numbered as above."
     ),
     Fn(
+      "thk_dev_test_notice_count",
+      I32,
+      List(Abi.p("shown", I32)),
+      doc = "How many notifications are up (`shown` 1) or still to come (0); -1 with no answer within 5 s.",
+      blocking = true
+    ),
+    Fn(
       "thk_dev_test_terminate",
       Void,
       Nil,
@@ -250,6 +294,12 @@ object DeviceAbi {
         "   LocalAuthentication."
     ),
     Group("network", network, doc = "NWPathMonitor, in an object of its own too."),
+    Group(
+      "notices",
+      notices,
+      doc = "UNUserNotificationCenter, for thicket-notifications-apple; in an object of its own. Only for a process\n" +
+        "   in an app bundle: see thk_dev_permission_missing."
+    ),
     Group("permissions", permissions),
     Group("location", location, doc = "CLLocationManager, for thicket-location-apple (#118)."),
     Group("testing", testing, doc = "For self-tests: what a user would do.")

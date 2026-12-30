@@ -485,6 +485,12 @@ object GtkApp {
 
   private var application: Ptr[GtkApplication] = null
 
+  /** The `GApplication`, while [[run]] is running: what `thicket-notifications-gtk` sends through. */
+  private[thicket] def applicationHandle: Ptr[Byte] = application.asInstanceOf[Ptr[Byte]]
+
+  /** Brings the window to the front, as far as the desktop allows. */
+  private[thicket] def present(): Unit = if mainWindow != null then gtk_window_present(mainWindow)
+
   // -- shown or not, and shutdown: what thicket-services-gtk turns into the app's lifecycle (docs/16 §16.3) --------
 
   private var isShown = false

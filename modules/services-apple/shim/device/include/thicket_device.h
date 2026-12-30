@@ -18,6 +18,7 @@
 
 typedef void (*thk_dev_void_cb)(int64_t ctx);
 typedef void (*thk_dev_int_cb)(int64_t ctx, int32_t value);
+typedef void (*thk_dev_text_cb)(int64_t ctx, const char *text);
 
 /* --- lifecycle --------------------------------------------------------------- */
 /* Starts following the app on and off screen and returns where it is now: 1 on screen, 0 not.
@@ -59,6 +60,23 @@ int64_t thk_dev_owner_clock_millis(void);
    or in Low Data Mode. `changed` is called on the main thread at each change after that. Once per
    process. */
 int32_t thk_dev_network_start(thk_dev_int_cb changed, int64_t ctx);
+
+/* --- notices ----------------------------------------------------------------- */
+/* UNUserNotificationCenter, for thicket-notifications-apple; in an object of its own. Only for a process
+   in an app bundle: see thk_dev_permission_missing. */
+/* Becomes the notification centre's delegate, if the process is in an app bundle. Before main: a tap that
+   starts the app is told only to a delegate that is there before the app has launched, and one set a
+   single run-loop turn after its scene connects is too late (measured, iOS 27). */
+void thk_dev_notice_early(void);
+/* Calls `opened` on the main thread, always later, with the id of each notification the user opens, and
+   of the one opened before this. Once per process, before the others; only in an app bundle. */
+void thk_dev_notice_start(thk_dev_text_cb opened, int64_t ctx);
+/* Puts one up at `at_millis` since 1970, or at once if that has passed. One of the same id is replaced. */
+void thk_dev_notice_put(const char *id, const char *title, const char *body, int64_t at_millis);
+/* Takes it down if it is up, and forgets it if it is still to come. */
+void thk_dev_notice_remove(const char *id);
+/* The same for every one of the app's. */
+void thk_dev_notice_remove_all(void);
 
 /* --- permissions ------------------------------------------------------------- */
 /* What the app must declare before it may ask, or "" when nothing is missing: an Info.plist
@@ -112,6 +130,8 @@ void thk_dev_test_work_expire(void);
 int32_t thk_dev_test_covers(int32_t away);
 /* What the system does when the connection changes to `connection`, numbered as above. */
 void thk_dev_test_network(int32_t connection);
+/* How many notifications are up (`shown` 1) or still to come (0); -1 with no answer within 5 s. */
+int32_t thk_dev_test_notice_count(int32_t shown);
 /* macOS: NSApp.terminate, the real path; the process exits after the will-terminate
    observers run. iOS: posts UIApplication.willTerminateNotification, since an app may not
    end itself and simctl's terminate kills it without one. */

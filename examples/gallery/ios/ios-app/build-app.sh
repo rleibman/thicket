@@ -160,6 +160,7 @@ drive() {
     face-enrol) face -s com.apple.BiometricKit.enrollmentChanged 1 && face -p com.apple.BiometricKit.enrollmentChanged ;;
     face-yes) face_yes ;;
     face-no) face_no ;;
+    tap-notice\ *) "$REPO/examples/ios-host/tapper/tap.sh" "$DEVICE" "notice ${1#tap-notice }" ;;
     share-copy\ *) share_copy "${1#share-copy }" ;;
     *) echo "unknown DRIVE action: $1" ;;
   esac
@@ -174,3 +175,22 @@ bundle_assets() {
 }
 
 source "$REPO/examples/ios-host/run-ios-app.sh"
+
+# The Notifications section, on a fresh install: iOS asks for the permission once, and the run above refuses it. After
+# the verdict the app is ended, and the notification it left is tapped: that starts it, and it must hear which it was.
+echo "=== notifications: a second run, on a fresh install ==="
+xcrun simctl install "$DEVICE" "$APP"
+drive_failed=0
+launch_and_drive "THICKET_GALLERY_SELFTEST=notices" build/notices.log
+kill "$LAUNCHER" 2>/dev/null || true
+xcrun simctl terminate "$DEVICE" "$BUNDLE_ID" 2>/dev/null || true
+cat build/notices.log
+verdict=0
+grep -q "ALL CHECKS PASSED" build/notices.log && [ "$drive_failed" = 0 ] || verdict=1
+if "$REPO/examples/ios-host/tapper/tap.sh" "$DEVICE" "notice Kept while away" &&
+  "$REPO/examples/ios-host/tapper/tap.sh" "$DEVICE" "text $BUNDLE_ID Opened: kept"
+then echo "ok   the tap that started the gallery was heard"
+else echo "FAIL the tap on a notification did not start the gallery, or was not heard"; verdict=1; fi
+xcrun simctl terminate "$DEVICE" "$BUNDLE_ID" 2>/dev/null || true
+xcrun simctl uninstall "$DEVICE" "$BUNDLE_ID" 2>/dev/null || true
+exit $verdict

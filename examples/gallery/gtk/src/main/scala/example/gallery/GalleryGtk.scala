@@ -37,6 +37,7 @@ import scala.scalanative.unsafe.{Ptr, Zone, toCString}
 import sn.gnome.gtk4.internal.{GtkWidget, gtk_label_new}
 import thicket.core.GcState
 import thicket.renderer.Icon
+import thicket.notifications.gtk.GtkNotifications
 import thicket.renderer.gtk.{GtkApp, GtkIcons, GtkInspect, GtkPlatformView}
 import thicket.signals.ErrorSink
 
@@ -681,7 +682,9 @@ object GalleryGtk {
       textAreaChecks(root)(
         largePictureChecks(root)(
           deviceChecks(root)(
-            locationChecks(root)(motionChecks(root)(clipboardChecks(root)(pickerChecks(root)(presentedAndNav(root)))))
+            locationChecks(root)(
+              motionChecks(root)(noticeChecks(root)(clipboardChecks(root)(pickerChecks(root)(presentedAndNav(root)))))
+            )
           )
         )
       )
@@ -859,6 +862,38 @@ object GalleryGtk {
       says(s"Owner: ${AccessDemo.noOwner}") && says(AccessDemo.lockLabel(on = false, locked = false)) &&
         says(AccessDemo.secret) && !GtkInspect.isSensitive(button("Lock on"))
     )
+  }
+
+  /** The Notifications section. The desktop's own part, showing one and saying it was opened, is played here: what it
+    * would activate is activated.
+    */
+  private def noticeChecks(root: Ptr[GtkWidget])(next: => Unit): Unit = {
+    def click(label: String): Unit =
+      GtkInspect.click(
+        GtkInspect.findAll(root)(w => GtkInspect.isButton(w) && GtkInspect.allTexts(w) == List(label)).head
+      )
+    def says(t: String) = GtkInspect.allTexts(root).contains(t)
+    click("Notify now")
+    GtkNotifications.testing.open(NoticesDemo.now.id)
+    check(
+      "notifications: one opened is heard, and the section says which",
+      says(NoticesDemo.openedLabel(NoticesDemo.now.id))
+    )
+    click("Notify in 5 s")
+    val one = GtkNotifications.testing.waiting
+    click("Take them down")
+    val none = GtkNotifications.testing.waiting
+    check("notifications: one still to come is kept, until taken down", one == 1 && none == 0, s"$one, then $none")
+    GtkNotifications.schedule(NoticesDemo.later, System.currentTimeMillis() + 300)
+    GtkApp.postToUiAfter(200) { () =>
+      val early = GtkNotifications.testing.waiting
+      GtkApp.postToUiAfter(400) { () =>
+        val late = GtkNotifications.testing.waiting
+        check("notifications: it is sent at its time", early == 1 && late == 0, s"$early waiting, then $late")
+        GtkNotifications.cancelAll()
+        next
+      }
+    }
   }
 
   private def deviceChecks(root: Ptr[GtkWidget])(next: => Unit): Unit =
@@ -1522,7 +1557,8 @@ object GalleryGtk {
             share = Some(Share.unavailable(noShare)),
             cameraPreview = Some(CameraPreview.unavailable(noPreview)),
             leaving = Some(BackgroundWork.unlimited -> ScreenPrivacy.unavailable(LeavingDemo.noHiding)),
-            access = Some(OwnerCheck.unavailable(AccessDemo.noOwner) -> GtkNetwork)
+            access = Some(OwnerCheck.unavailable(AccessDemo.noOwner) -> GtkNetwork),
+            notices = Some(GtkNotifications)
           )
         ),
         nativeView = NativeLabel(_)

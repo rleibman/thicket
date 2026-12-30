@@ -12,6 +12,8 @@
 //   export         Save in "On My iPhone", in the app's exporting document picker (#125)
 //   <bundle id>|<label>  the cell so labelled in that app, brought to the front: the share
 //                  sheet's "Copy" (#134)
+//   notice <title> the banner of the notification with that title, once it comes up
+//   text <bundle id> <label>  nothing tapped: waits for that label in the app
 //   app <bundle id> <label>|<label>…  each of that app's buttons in turn: the camera screen's
 //                  shutter, then "Use Photo" (#129). "?label" is tapped only if it comes up in 10 s.
 //
@@ -56,6 +58,27 @@ final class TapperUITests: XCTestCase {
       }
       print("[tapper] done")
       return
+    }
+    // "notice <title>": waits for that notification's banner and taps it. Started before it is due: a
+    // banner is up for about 5 s.
+    if what.hasPrefix("notice ") {
+      let title = String(what.dropFirst(7))
+      let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+      let banner = board.descendants(matching: .any)
+        .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+      XCTAssertTrue(banner.waitForExistence(timeout: 100), "no notification \"\(title)\" in 100 s")
+      // At its centre, as below: it is gone once tapped.
+      banner.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+      print("[tapper] tapped the notification \(title)")
+      done()
+    }
+    // "text <bundle id> <label>": that label is in the app, on screen or further down; nothing is tapped.
+    if what.hasPrefix("text ") {
+      let parts = what.split(separator: " ", maxSplits: 2).map(String.init)
+      let app = XCUIApplication(bundleIdentifier: parts[1])
+      XCTAssertTrue(app.staticTexts[parts[2]].waitForExistence(timeout: 30), "no \"\(parts[2])\" in 30 s")
+      print("[tapper] found \(parts[2])")
+      done()
     }
     // "<bundle id>|<label>": brings that app to the front and taps the element with that label, in
     // whatever the app shows — the share sheet's "Copy", for one (#134). The runner itself comes to
