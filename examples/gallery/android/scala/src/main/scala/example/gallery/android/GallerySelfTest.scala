@@ -28,6 +28,7 @@ import example.gallery.{
   LeavingDemo,
   LocationDemo,
   MotionDemo,
+  NoticesDemo,
   PickersDemo,
   ShareDemo,
   StorageDemo
@@ -53,6 +54,8 @@ import thicket.secrets.testing.SecretsConformance
 import thicket.signals.{Disposable, ErrorSink, Owner, Signal}
 import thicket.location.{Accuracy, Fix, Location, LocationProvider}
 import thicket.location.android.AndroidLocationProvider
+import thicket.notifications.Notice
+import thicket.notifications.android.AndroidNotifications
 import thicket.motion.{Motion, MotionProvider, Rate, Sensor, Vec3}
 import thicket.motion.android.AndroidMotionProvider
 import thicket.haptics.Impact
@@ -757,8 +760,12 @@ object GallerySelfTest {
         click
       ) ++
         shareSteps(() => texts, click) ++ previewSteps(activity, () => texts, click) ++
+        noticeSteps(activity, () => texts, click) ++
         // After the pickers and the camera: this one takes the network away and changes the screen lock.
         accessSteps(activity, () => texts, click) ++ List(() => {
+          // build.sh installs the app again after the verdict, and looks for this one.
+          AndroidNotifications(activity, "Reminders")
+            .schedule(Notice("kept", "Kept over an update"), System.currentTimeMillis() + 90000L)
           if httpPort > 0 then {
             httpWorker.start()
             awaitHttp(SystemClock.uptimeMillis() + 30000)
@@ -1108,6 +1115,86 @@ object GallerySelfTest {
         drive("pin-clear")
       },
       Await(20000, () => owner.availability != Availability.Available)
+    )
+  }
+
+  /** The Notifications section, with `build.sh` as the user, who opens one from the shade. What is up is read back from
+    * Android itself. The permission was given in the Device section.
+    */
+  private def noticeSteps(
+    activity: GalleryActivity,
+    texts:    () => List[String],
+    click:    String => Unit
+  ): List[() => Unit] = {
+    val manager = activity.getSystemService(classOf[_root_.android.app.NotificationManager])
+    def says(t: String) = texts().contains(t)
+    def up =
+      manager.getActiveNotifications.toList
+        .filter(_.getId == AndroidNotifications.NoticeId).map(n => n.getTag -> n.getNotification)
+    def title(n: _root_.android.app.Notification) =
+      Option(n).fold("")(_.extras.getString(_root_.android.app.Notification.EXTRA_TITLE))
+    def titles =
+      up.map(
+        (
+          id,
+          n
+        ) => id -> title(n)
+      )
+    def seen = s"$titles; ${texts().filter(t => t.startsWith("Notifying:") || t.startsWith("Opened:"))}"
+    var asked = 0L
+    List(
+      () => {
+        check("nothing was opened before", says(NoticesDemo.noneOpened), seen)
+        click("Notify now")
+      },
+      Await(5000, () => up.nonEmpty),
+      () => {
+        check(
+          "a notification is up, and a locked phone shows its other words",
+          titles == List(NoticesDemo.now.id -> NoticesDemo.now.title) &&
+            up.map(
+              (
+                _,
+                n
+              ) => title(n.publicVersion)
+            ) == NoticesDemo.now.lockScreen.toList && says("Notifying: allowed"),
+          seen
+        )
+        drive("home")
+      },
+      Await(10000, () => AndroidLifecycle.state.now == AppState.Background),
+      () => drive(s"open-notice ${NoticesDemo.now.title}"),
+      Await(40000, () => says(NoticesDemo.openedLabel(NoticesDemo.now.id))),
+      Await(10000, () => AndroidLifecycle.state.now == AppState.Foreground),
+      Await(5000, () => up.isEmpty),
+      () => {
+        check(
+          "opened from the shade: this screen is back in front, hears which, and the notification is gone",
+          says(NoticesDemo.openedLabel(NoticesDemo.now.id)) && up.isEmpty &&
+            AndroidLifecycle.state.now == AppState.Foreground && ThicketActivity.current.contains(activity),
+          seen
+        )
+        click("Notify in 5 s")
+        click("Take them down")
+      },
+      Await(7000, () => up.nonEmpty),
+      () => {
+        check("one taken back before its time is not shown", up.isEmpty, seen)
+        asked = System.currentTimeMillis()
+        click("Notify in 5 s")
+      },
+      Await(20000, () => up.nonEmpty),
+      () => {
+        val ms = System.currentTimeMillis() - asked
+        check(
+          "one asked for later is up at its time",
+          titles == List(NoticesDemo.later.id -> NoticesDemo.later.title) && ms >= NoticesDemo.laterMs,
+          s"$ms ms; $seen"
+        )
+        click("Take them down")
+      },
+      Await(5000, () => up.isEmpty),
+      () => check("and taken down", up.isEmpty, seen)
     )
   }
 

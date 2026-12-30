@@ -337,6 +337,7 @@ modules/
                      services-gtk/, services-android/, services-apple/
   camera/            a photo from the camera screen, and a live preview in the app's layout; camera-android/, camera-apple/
   location/          the device's position; location-android/, location-apple/ (GTK: Location.unavailable)
+  notifications/     the app's own notifications, now or later; notifications-gtk/, -android/, -apple/
   motion/            acceleration, rotation rate, attitude; motion-android/, motion-ios/ (GTK, macOS: Motion.unavailable)
   sqlite/            SQLite through plain JDBC; sqlite-android/ (a JDBC driver), Native via a library
   renderer-gtk/      GTK4           (Scala Native)

@@ -15,6 +15,7 @@ private[thicket] object DeviceShim {
 
   type VoidCb = CFuncPtr1[Long, Unit]
   type IntCb = CFuncPtr2[Long, CInt, Unit]
+  type TextCb = CFuncPtr2[Long, CString, Unit]
 
   def thk_dev_lifecycle_start(changed: IntCb, ctx: Long): CInt = extern
   def thk_dev_on_terminate(terminating: VoidCb, ctx: Long): Unit = extern
@@ -25,6 +26,11 @@ private[thicket] object DeviceShim {
   def thk_dev_owner_ask(reason: CString, answered: IntCb, ctx: Long): Unit = extern
   def thk_dev_owner_clock_millis(): Long = extern
   def thk_dev_network_start(changed: IntCb, ctx: Long): CInt = extern
+  def thk_dev_notice_early(): Unit = extern
+  def thk_dev_notice_start(opened: TextCb, ctx: Long): Unit = extern
+  def thk_dev_notice_put(id: CString, title: CString, body: CString, at_millis: Long): Unit = extern
+  def thk_dev_notice_remove(id: CString): Unit = extern
+  def thk_dev_notice_remove_all(): Unit = extern
   def thk_dev_permission_missing(permission: CInt): CString = extern
   @blocking
   def thk_dev_permission_status(permission: CInt): CInt = extern
@@ -41,5 +47,7 @@ private[thicket] object DeviceShim {
   def thk_dev_test_work_expire(): Unit = extern
   def thk_dev_test_covers(away: CInt): CInt = extern
   def thk_dev_test_network(connection: CInt): Unit = extern
+  @blocking
+  def thk_dev_test_notice_count(shown: CInt): CInt = extern
   def thk_dev_test_terminate(): Unit = extern
 }

@@ -41,7 +41,8 @@ rm -rf "$OUT" && mkdir -p "$OUT"
 
 # One object for each source, each a module of its own: a linker takes from an archive only the
 # objects something refers to, so an app that never asks for its owner does not link
-# LocalAuthentication, nor one that does not follow the connection Network.
+# LocalAuthentication, nor one that does not follow the connection Network. UserNotifications is in
+# any app: the permissions use it.
 compile() { # source, module, object
   swiftc \
     -emit-object \
@@ -57,6 +58,7 @@ compile() { # source, module, object
 compile DeviceShim ThicketDevice device
 compile OwnerShim ThicketOwner owner
 compile NetworkShim ThicketNetwork network
+compile NoticeShim ThicketNotice notice
 
-ar rcs "$OUT/libthicketdevice.a" "$OUT/device.o" "$OUT/owner.o" "$OUT/network.o"
+ar rcs "$OUT/libthicketdevice.a" "$OUT/device.o" "$OUT/owner.o" "$OUT/network.o" "$OUT/notice.o"
 echo "built $OUT/libthicketdevice.a for $TARGET ($(stat -f%z "$OUT/libthicketdevice.a") bytes)"

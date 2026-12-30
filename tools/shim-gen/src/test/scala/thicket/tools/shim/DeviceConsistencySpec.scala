@@ -40,9 +40,11 @@ object DeviceConsistencySpec extends ZIOSpecDefault {
 
   lazy private val externsSource = read(module.resolve("src/main/scala/thicket/device/apple/DeviceShim.scala"))
   lazy private val header = Parse.cHeader(read(module.resolve("shim/device/include/thicket_device.h")), prefix)
-  // Three objects in one archive: a link takes only those the app uses, and so their frameworks.
+  // Four objects in one archive: a link takes only those the app uses, and so their frameworks.
   lazy private val swiftSources =
-    List("DeviceShim", "OwnerShim", "NetworkShim").map(n => read(module.resolve(s"shim/device/Sources/$n.swift")))
+    List("DeviceShim", "OwnerShim", "NetworkShim", "NoticeShim").map(n =>
+      read(module.resolve(s"shim/device/Sources/$n.swift"))
+    )
   lazy private val swift = Parse.swiftShim(swiftSources.mkString("\n"))
   lazy private val externs = Parse.scalaExterns(externsSource, prefix)
 
@@ -86,7 +88,13 @@ object DeviceConsistencySpec extends ZIOSpecDefault {
           h.contains("typedef void (*thk_dev_void_cb)(int64_t ctx);"),
           h.contains("typedef void (*thk_dev_int_cb)(int64_t ctx, int32_t value);"),
           s.contains("public typealias thk_dev_void_cb = @convention(c) (Int64) -> Void"),
-          swiftSources.forall(_.contains("public typealias thk_dev_int_cb = @convention(c) (Int64, Int32) -> Void")),
+          // NoticeShim has only the text one.
+          swiftSources.init
+            .forall(_.contains("public typealias thk_dev_int_cb = @convention(c) (Int64, Int32) -> Void")),
+          h.contains("typedef void (*thk_dev_text_cb)(int64_t ctx, const char *text);"),
+          swiftSources.last
+            .contains("public typealias thk_dev_text_cb = @convention(c) (Int64, UnsafePointer<CChar>) -> Void"),
+          externsSource.contains("type TextCb = CFuncPtr2[Long, CString, Unit]"),
           externsSource.contains("type VoidCb = CFuncPtr1[Long, Unit]"),
           externsSource.contains("type IntCb = CFuncPtr2[Long, CInt, Unit]")
         )

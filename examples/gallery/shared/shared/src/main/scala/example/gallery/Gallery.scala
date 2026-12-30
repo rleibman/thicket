@@ -266,6 +266,7 @@ object Gallery {
     preview:    Option[CameraPreviewDemo] = None,
     leaving:    Option[LeavingDemo] = None,
     access:     Option[AccessDemo] = None,
+    notices:    Option[NoticesDemo] = None,
     nativeView: String => PlatformView = _ => Gallery.noNativeLabel
   ): Screen =
     Screen(
@@ -697,6 +698,21 @@ object Gallery {
                 )
             }
           ),
+          section("Notifications — one now, one later, and the one you opened")(
+            notices match {
+              case None       => Label("Not on this platform yet", emphasis = Emphasis.Secondary)
+              case Some(demo) =>
+                Column(spacing = 8)(
+                  Label(demo.availability),
+                  Label(demo.opened),
+                  Row(spacing = 8)(
+                    Button("Notify now")(demo.show()),
+                    Button("Notify in 5 s")(demo.later()),
+                    Button("Take them down")(demo.cancelAll())
+                  )
+                )
+            }
+          ),
           // The system clipboard and haptic taps (docs/16 §16.10 item 5). GTK has no haptics and says so.
           section("Clipboard and haptics — copy, paste, and a tap to feel")(
             clip match {
@@ -902,6 +918,7 @@ object Gallery {
           AccessDemo(check, network, d.lifecycle)
         }
     )
+    val notices = services.flatMap(_.notices).map(NoticesDemo(_))
     given UiRuntime[Any] = UiRuntime.default
     val loaded = ZIO.succeed(effectResult).asSignal
     val nav = Nav(Route.Catalogue)
@@ -924,6 +941,7 @@ object Gallery {
             preview,
             leaving,
             access,
+            notices,
             nativeView
           )
         s.copy(actions = s.actions :+ Action("Big list")(nav.push(Route.Big)))

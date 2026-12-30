@@ -298,13 +298,14 @@ private[apple] object HttpShim {
 
 typedef void (*thk_dev_void_cb)(int64_t ctx);
 typedef void (*thk_dev_int_cb)(int64_t ctx, int32_t value);
+typedef void (*thk_dev_text_cb)(int64_t ctx, const char *text);
 """)
     cGroups(sb, groups, "thk_dev")
     sb.append("\n#endif\n")
     sb.toString
   }
 
-  /** `DeviceShim.scala`: the `thk_dev_*` externs and their two callback types. */
+  /** `DeviceShim.scala`: the `thk_dev_*` externs and their callback types. */
   def deviceScalaExterns(fns: List[Fn] = DeviceAbi.all): String = {
     val sb = new StringBuilder
     sb.append("""package thicket.device.apple
@@ -324,6 +325,7 @@ private[thicket] object DeviceShim {
 
   type VoidCb = CFuncPtr1[Long, Unit]
   type IntCb = CFuncPtr2[Long, CInt, Unit]
+  type TextCb = CFuncPtr2[Long, CString, Unit]
 
 """)
     fns.foreach { fn =>

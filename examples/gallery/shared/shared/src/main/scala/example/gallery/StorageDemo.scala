@@ -16,6 +16,7 @@
 
 package example.gallery
 
+import thicket.notifications.Notifications
 import thicket.core.UiThread
 import thicket.device.{BackgroundWork, Device, Network, OwnerCheck, ScreenPrivacy}
 import thicket.location.Location
@@ -65,6 +66,8 @@ import java.util.concurrent.{Executors, ThreadFactory}
   *   time to finish work when the user leaves, and hiding the screen in the app switcher.
   * @param access
   *   asking for the device's owner, for the app lock, and the connection.
+  * @param notices
+  *   the app's own notifications.
   */
 final case class Services(
   storage:       Storage,
@@ -80,7 +83,8 @@ final case class Services(
   share:         Option[Share] = None,
   cameraPreview: Option[CameraPreview] = None,
   leaving:       Option[(BackgroundWork, ScreenPrivacy)] = None,
-  access:        Option[(OwnerCheck, Network)] = None
+  access:        Option[(OwnerCheck, Network)] = None,
+  notices:       Option[Notifications] = None
 )
 
 /** The Storage section's state: a launch counter in preferences, and a table of notes in SQLite.

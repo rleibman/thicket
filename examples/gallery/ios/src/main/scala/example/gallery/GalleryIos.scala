@@ -17,6 +17,7 @@
 package example.gallery
 
 import scala.scalanative.unsafe.exported
+import thicket.notifications.apple.AppleNotifications
 import thicket.camera.apple.AppleCamera
 import thicket.camera.preview.apple.AppleCameraPreview
 import thicket.core.GcState
@@ -63,7 +64,9 @@ object GalleryIos {
         // PHPickerViewController and UIDocumentPickerViewController (#125).
         val pickers = ApplePickers(storage.dirs.cache)
         val device = AppleDevice()
-        if sys.env.contains("THICKET_GALLERY_SELFTEST") then
+        if sys.env.get("THICKET_GALLERY_SELFTEST").contains("notices") then
+          AppleApp.postToUiAfter(1000)(() => GalleryDeviceChecks.notices())
+        else if sys.env.contains("THICKET_GALLERY_SELFTEST") then
           AppleApp.postToUi { () =>
             GallerySelfTest.run(
               Some(storage),
@@ -119,7 +122,8 @@ object GalleryIos {
               // The live preview (#148): AVCaptureSession in a UIView.
               cameraPreview = Some(AppleCameraPreview(device, storage.dirs.cache)),
               leaving = Some(AppleBackgroundWork -> IosScreenPrivacy),
-              access = Some(AppleOwnerCheck -> AppleNetwork)
+              access = Some(AppleOwnerCheck -> AppleNetwork),
+              notices = Some(AppleNotifications)
             )
           ),
           // The Platform section's view (#145): a UILabel made outside the renderer.

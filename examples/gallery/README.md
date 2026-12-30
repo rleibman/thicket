@@ -221,6 +221,11 @@ The App lock and connection section shows the connection and a lock that shuts e
 left. On iOS `build-app.sh` enrols a face in the simulator and shows it the owner's or another
 (`face-enrol`, `face-yes`, `face-no`). GTK has nobody to ask for, and says so.
 
+The Notifications section puts one up now, or in five seconds, and shows which was opened. On Android
+`open-notice <title>` opens the shade and taps it; after the verdict `build.sh` installs the app again,
+ends it, and taps a notification asked for before that. iOS asks for the permission once and the main run
+refuses it, so `build-app.sh` ends with a second, short run on a fresh install (`tap-notice <title>`).
+
 `build.sh` revokes `POST_NOTIFICATIONS` before the run, so the dialog appears each time.
 After the verdict it presses Back and looks for the terminate hook's line.
 

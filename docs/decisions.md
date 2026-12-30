@@ -72,6 +72,22 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-29 — **Notifications: what a phone does by itself, behind one small API.** Local ones only: no
+  push, no buttons on them, no picture.
+  - **Android: Thicket keeps those to come,** in the app's own preferences, because Android forgets every
+    alarm at a restart and at an update. A receiver sets them again.
+  - **Not exact unless the app says so.** Within ten minutes costs no permission; `USE_EXACT_ALARM`, which
+    Google Play allows only to alarms and calendars, is used if the app declares it.
+  - **The tap goes through an activity with nothing to show,** which tells Thicket and then opens the app as
+    its icon does. The app's own activity needs no code for it.
+  - **The tap that started the app waits for the first `onOpen`.** iOS tells it only to a delegate set
+    before the app has launched; one set a single run-loop turn after the scene connects never hears it
+    (measured on the iOS 27 simulator). So the library sets it from a C constructor, before `main`, and no
+    host changes.
+  - **The Swift is a fourth object in `libthicketdevice.a`,** not an archive of its own: an iOS host links
+    nothing new.
+  - **A desktop keeps none for later.** GNOME would need a service of the app's own running.
+
 - 2026-12-29 — **App lock and the connection go in `thicket-services`, notifications in a library of their
   own** (owner). Nobody is asked for the first two; Android 13 asks for notifications.
   - **The lock's rules are Thicket's, not only the prompt.** They are what Sanulejo had to work out: a

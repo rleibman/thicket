@@ -64,6 +64,7 @@ The artefacts, with explicit suffixes, because sbt 2 has no `%%%`:
 | `net.leibman:thicket-camera_3` / `_native0.5_3`, `thicket-camera-android_3`, `thicket-camera-apple_native0.5_3` | a photo from the camera screen, and a live preview in the app's layout (`docs/17`). Android declares `CAMERA` for the preview; Apple needs `NSCameraUsageDescription`, and its jar carries `libthicketcamera.a` (iOS only) and `libthicketpreview.a`. Elsewhere, `Camera.unavailable` and `CameraPreview.unavailable` from `thicket-camera` |
 | `net.leibman:thicket-location_3` / `_native0.5_3`, `thicket-location-android_3` | the device's position; on GTK and macOS, `Location.unavailable` from `thicket-location` |
 | `net.leibman:thicket-location-apple_native0.5_3` | the device's position on iOS, from `CLLocationManager` (Scala only: it uses `thicket-services-apple`'s Swift library); the app's `Info.plist` needs `NSLocationWhenInUseUsageDescription` |
+| `net.leibman:thicket-notifications_3` / `_native0.5_3`, `thicket-notifications-gtk_native0.5_3`, `thicket-notifications-android_3`, `thicket-notifications-apple_native0.5_3` | the app's own notifications, now or at a time to come (`modules/notifications/README.md`) |
 | `net.leibman:thicket-motion_3` / `_native0.5_3`, `thicket-motion-android_3` | acceleration, rotation rate and attitude; on GTK, `Motion.unavailable` from `thicket-motion` |
 | `net.leibman:thicket-motion-ios_native0.5_3` | motion on iOS through `CMMotionManager`, with its own Swift library inside the jar (`ios-sim/libthicketmotion.a` or `ios/libthicketmotion.a`); on macOS, `Motion.unavailable` from `thicket-motion` |
 | `net.leibman:thicket-sqlite_3` / `_native0.5_3`, `thicket-sqlite-android_3` | SQLite through JDBC; on Native the driver comes with it, on Android add `thicket-sqlite-android` |
@@ -283,4 +284,5 @@ then dropped in the Portal; nothing was published. What it settled:
 The examples have `publish / skip := true`; the `platforms` aggregate publishes the three
 renderers and the platform modules that are not in `root`: `thicket-services-gtk`,
 `-services-android`, `-services-apple`, `-http-apple`, `-sqlite-android`, `-location-android`,
-`-location-apple`, `-motion-android`, `-motion-ios`, `-camera-android` and `-camera-apple`.
+`-location-apple`, `-notifications-gtk`, `-notifications-android`, `-notifications-apple`,
+`-motion-android`, `-motion-ios`, `-camera-android` and `-camera-apple`.

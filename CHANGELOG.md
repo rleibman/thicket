@@ -38,6 +38,14 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 - **Changed on iPhone:** a `Button` and a `Picker` are at least 44 points each way, follow the text size
   the user chose, and take the lines a long title needs (#180).
 
+### Notifications
+
+- **The app's own notifications**, in a library of their own, `thicket-notifications`, with one for each
+  platform: `show(Notice("tea", "Tea is ready"))`, `schedule(notice, atMillis)`, `cancel`, and
+  `onOpen(id => …)` for the one the user opened, which also hears the tap that started the app. On a
+  phone those to come outlive the app and a restart. What to declare is in
+  `modules/notifications/README.md`.
+
 ### Leaving the app
 
 - **Time to finish:** `BackgroundWork.begin("save")(onExpired)` keeps a phone from stopping the app in the

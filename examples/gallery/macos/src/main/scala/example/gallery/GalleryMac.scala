@@ -16,6 +16,7 @@
 
 package example.gallery
 
+import thicket.notifications.apple.AppleNotifications
 import thicket.camera.Camera
 import thicket.camera.preview.apple.AppleCameraPreview
 import thicket.device.ScreenPrivacy
@@ -76,7 +77,8 @@ object GalleryMac {
             // The live preview (#148): AVCaptureSession in an NSView, the Mac's own camera as Front.
             cameraPreview = Some(AppleCameraPreview(device, storage.dirs.cache)),
             leaving = Some(AppleBackgroundWork -> ScreenPrivacy.unavailable(LeavingDemo.noHiding)),
-            access = Some(AppleOwnerCheck -> AppleNetwork)
+            access = Some(AppleOwnerCheck -> AppleNetwork),
+            notices = Some(AppleNotifications)
           )
         )
       // The SVG where NSImage draws it - macOS 14 and later - and the PNG made from it otherwise
