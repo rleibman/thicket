@@ -173,7 +173,7 @@ trait ApplePlatformView extends PlatformView {
 - **Nothing for this toolkit.** A view that is not an `ApplePlatformView`, or whose `create`
   returns `null`, shows `<description>: not available on AppKit` (or `UIKit`) in a label of the
   host's own, and `release` is not called. One trait serves both toolkits, as one renderer
-  does; `AppleInspect.renderer.platform` says which is running.
+  does; the module's Swift library knows which it was built for, and makes that toolkit's view.
 - **From a separate module.** The module depends on `thicket-renderer-apple`, implements the
   trait in Scala, and calls its own Swift library's `@_cdecl` function from `create` — a
   library like `thicket-camera-apple`'s, with its own shim-gen ABI. The gallery's label is the
