@@ -17,8 +17,16 @@
 package example.gallery
 
 import scala.util.Try
-import thicket.device.{AppState, Permission, PermissionStatus}
-import thicket.device.apple.{AppleBackgroundWork, AppleDevice, AppleLifecycle, ApplePermissions, IosScreenPrivacy}
+import thicket.device.{AppState, Connection, Permission, PermissionStatus}
+import thicket.device.apple.{
+  AppleBackgroundWork,
+  AppleDevice,
+  AppleLifecycle,
+  AppleNetwork,
+  AppleOwnerCheck,
+  ApplePermissions,
+  IosScreenPrivacy
+}
 import thicket.renderer.apple.AppleApp
 import thicket.signals.{Owner, Signal}
 
@@ -97,6 +105,88 @@ object GalleryDeviceChecks {
       )
   }
 
+  /** The App lock and connection section's connection: what `NWPathMonitor` found, and each change it is told of. */
+  private def connection(
+    check: Check,
+    texts: () => List[String]
+  ): Unit = {
+    def says(c: Connection) = texts().contains(AccessDemo.connectionLabel(c))
+    val real = AppleNetwork.state.now
+    check("the section shows the connection NWPathMonitor reports", real.isOnline && says(real), real.toString)
+    val followed = List(Connection.Offline, Connection.Online(metered = true), Connection.Online(metered = false))
+      .filterNot { c =>
+        AppleNetwork.testing.change(c)
+        says(c)
+      }
+    AppleNetwork.testing.change(real)
+    check(
+      "no connection, a metered one and a free one are each shown",
+      followed.isEmpty,
+      s"not shown: $followed"
+    )
+    val a = AppleOwnerCheck.clock
+    val b = AppleOwnerCheck.clock
+    check("the lock's clock runs forward", a.toMillis > 0 && b >= a, s"$a, $b")
+  }
+
+  /** The app lock on iOS, with the build script as the user: a face enrolled, then recognised or not in the system's
+    * own prompt. On a Mac the prompt would be the owner's own, so there it is only asked whether it could be shown.
+    */
+  private def lock(
+    check: Check,
+    click: String => Boolean,
+    texts: () => List[String]
+  )(
+    next: () => Unit
+  ): Unit = {
+    def says(t: String) = texts().contains(t)
+    def seen = texts().filter(t => List("Lock:", "Answer:", "Owner:").exists(t.startsWith)).toString
+    def open = says(AccessDemo.lockLabel(on = true, locked = false)) && says(AccessDemo.secret)
+    def locked = says(AccessDemo.lockLabel(on = true, locked = true)) && !says(AccessDemo.secret)
+    def off = says(AccessDemo.lockLabel(on = false, locked = false)) && says(AccessDemo.secret)
+    if !ios then {
+      val a = Try(AppleOwnerCheck.availability)
+      check("the Mac says whether its owner can be asked for", a.isSuccess && off, s"$a; $seen")
+      next()
+    } else {
+      drive("face-enrol")
+      eventually(30000)(AppleOwnerCheck.availability == thicket.device.Availability.Available) { _ =>
+        val _ = click("Lock on")
+        drive("face-no")
+        eventually(60000)(says(AccessDemo.no)) { ms =>
+          check(
+            "a face not recognised, then Cancel: the lock stays off",
+            says(AccessDemo.no) && off,
+            s"$seen, $ms ms"
+          )
+          val _ = click("Lock on")
+          drive("face-yes")
+          eventually(60000)(says(AccessDemo.yes)) { ms =>
+            check("the owner's face: the lock is on, and open", says(AccessDemo.yes) && open, s"$seen, $ms ms")
+            drive("home")
+            eventually(20000)(lc == AppState.Background) { _ =>
+              drive("front")
+              eventually(20000)(lc == AppState.Foreground) { _ =>
+                check("left and back: locked, and what it hides is not on screen", locked, seen)
+                // Nothing is pressed: the prompt answered is the one the lock asks for by itself.
+                drive("face-yes")
+                eventually(60000)(open) { ms =>
+                  check("it asked by itself, and the face opened it", open, s"$seen, $ms ms")
+                  val _ = click("Lock off")
+                  drive("face-yes")
+                  eventually(60000)(off) { ms =>
+                    check("turned off, once the owner said so", says(AccessDemo.yes) && off, s"$seen, $ms ms")
+                    next()
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
   private def lc: AppState = AppleLifecycle.state.now
 
   def run(
@@ -114,6 +204,7 @@ object GalleryDeviceChecks {
         def onScreen(t: String) = texts().contains(t)
         check("the Apple host provides lifecycle and permissions", true, "")
         leaving(check, click, texts)
+        connection(check, texts)
         val locked = AppleDevice.testing.screenLocked
         if locked then
           println(
@@ -160,9 +251,10 @@ object GalleryDeviceChecks {
           ,
           location.toString
         )
-        if ios then iosSteps(check, click, onScreen, demo)(next)
-        else if locked then macNotifications(check, click, onScreen, demo)(next)
-        else macSteps(check, click, onScreen, demo)(next)
+        val lastly = () => lock(check, click, texts)(next)
+        if ios then iosSteps(check, click, onScreen, demo)(lastly)
+        else if locked then macNotifications(check, click, onScreen, demo)(lastly)
+        else macSteps(check, click, onScreen, demo)(lastly)
     }
 
   /** macOS: hide and unhide, minimise and restore, through AppKit. The gallery runs as a plain executable, outside an

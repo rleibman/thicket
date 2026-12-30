@@ -20,7 +20,7 @@ import scala.scalanative.unsafe.exported
 import thicket.camera.apple.AppleCamera
 import thicket.camera.preview.apple.AppleCameraPreview
 import thicket.core.GcState
-import thicket.device.apple.{AppleBackgroundWork, AppleDevice, IosScreenPrivacy}
+import thicket.device.apple.{AppleBackgroundWork, AppleDevice, AppleNetwork, AppleOwnerCheck, IosScreenPrivacy}
 import thicket.location.apple.AppleLocation
 import thicket.motion.ios.{IosMotion, IosMotionProvider}
 import thicket.clipboard.apple.AppleClipboard
@@ -118,7 +118,8 @@ object GalleryIos {
               share = Some(AppleShare(storage.dirs.cache)),
               // The live preview (#148): AVCaptureSession in a UIView.
               cameraPreview = Some(AppleCameraPreview(device, storage.dirs.cache)),
-              leaving = Some(AppleBackgroundWork -> IosScreenPrivacy)
+              leaving = Some(AppleBackgroundWork -> IosScreenPrivacy),
+              access = Some(AppleOwnerCheck -> AppleNetwork)
             )
           ),
           // The Platform section's view (#145): a UILabel made outside the renderer.

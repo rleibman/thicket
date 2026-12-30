@@ -46,6 +46,14 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 - **The app switcher:** `ScreenPrivacy.hideInSwitcher(true)` keeps the screen's content out of it, on iOS
   and Android. On Android, opened straight from the app, it still shows the live screen.
 
+### The app lock and the connection
+
+- **An app lock:** `AppLock` opens for whoever passes the phone's own check, and locks again when the app
+  has been out of sight for a while. `OwnerCheck.ask` is that check alone: a fingerprint, a face or the
+  PIN. Android needs `USE_BIOMETRIC` in the manifest, iOS `NSFaceIDUsageDescription`. Not on GTK.
+- **The connection:** `Network.state` is a signal: offline, or online and whether the data is metered.
+  Android needs `ACCESS_NETWORK_STATE` in the manifest.
+
 ### Images
 
 - **A large picture no longer holds up the screen.** Over 64 KB of encoded data it is decoded on another

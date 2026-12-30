@@ -64,7 +64,8 @@ FRESH_INSTALL=1
 PRIVACY_GRANT="microphone location camera"
 USAGE_STRINGS="NSMicrophoneUsageDescription=The gallery checks that a granted permission answers Granted.
 NSLocationWhenInUseUsageDescription=The gallery shows where the device is while it is in front.
-NSCameraUsageDescription=The gallery takes a photo with the camera screen, and shows a live camera preview."
+NSCameraUsageDescription=The gallery takes a photo with the camera screen, and shows a live camera preview.
+NSFaceIDUsageDescription=The gallery locks itself, and opens for the owner of the phone."
 
 # Files' "On My iPhone": the Files app's local storage, where the document picker opens the test
 # document and saves the gallery's (#125).
@@ -115,6 +116,26 @@ share_copy() {
   [ "$got" = "$1" ]
 }
 
+# The simulator's Face ID (the App lock section): a face shown to it while the system's prompt is up.
+# One shown before the prompt is there is not seen, and nothing outside the app says when it is, so
+# the owner's is shown three times; one too many is not seen either.
+face() { xcrun simctl spawn "$DEVICE" notifyutil "$@" >/dev/null; }
+face_yes() {
+  for _ in 1 2 3; do
+    sleep 1.5
+    face -p com.apple.BiometricKit_Sim.pearl.match
+  done
+}
+# Someone else's face, then Cancel in the "Face Not Recognized" that follows: SpringBoard's.
+face_no() {
+  for _ in 1 2; do
+    sleep 2
+    face -p com.apple.BiometricKit_Sim.pearl.nomatch
+    if "$REPO/examples/ios-host/tapper/tap.sh" "$DEVICE" "app com.apple.springboard Cancel"; then return 0; fi
+  done
+  return 1
+}
+
 # What the self-test asks the user to do: another app in front (Settings), the gallery launched
 # again (the same process comes back), the notifications alert answered through XCUITest, the
 # device moved (`geo <lat>,<lon>`, #118), the pickers answered through XCUITest (#125), the camera
@@ -135,6 +156,10 @@ drive() {
     # simulator's shutter takes nothing, so none does); or its X.
     photo) "$REPO/examples/ios-host/tapper/tap.sh" "$DEVICE" "app $BUNDLE_ID Take Picture|?Use Photo" ;;
     cancel) "$REPO/examples/ios-host/tapper/tap.sh" "$DEVICE" "app $BUNDLE_ID Dismiss" ;;
+    # The simulator's own Face ID (Features > Face ID in its menus), through the notifications those send.
+    face-enrol) face -s com.apple.BiometricKit.enrollmentChanged 1 && face -p com.apple.BiometricKit.enrollmentChanged ;;
+    face-yes) face_yes ;;
+    face-no) face_no ;;
     share-copy\ *) share_copy "${1#share-copy }" ;;
     *) echo "unknown DRIVE action: $1" ;;
   esac

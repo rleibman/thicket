@@ -21,6 +21,7 @@ import _root_.android.util.Log
 import _root_.android.view.{View, ViewGroup}
 import _root_.android.widget.{Button, EditText, ImageView, Spinner, TextView}
 import example.gallery.{
+  AccessDemo,
   ClipboardDemo,
   DeviceDemo,
   Gallery,
@@ -39,7 +40,13 @@ import thicket.http.android.AndroidHttpBackend
 import thicket.core.Reconciler
 import thicket.core.dsl.*
 import thicket.device.{AppState, Availability, Permission}
-import thicket.device.android.{AndroidLifecycle, AndroidPermissions, ThicketWorkService}
+import thicket.device.android.{
+  AndroidLifecycle,
+  AndroidNetwork,
+  AndroidOwnerCheck,
+  AndroidPermissions,
+  ThicketWorkService
+}
 import thicket.renderer.android.ThicketActivity
 import thicket.secrets.android.AndroidSecrets
 import thicket.secrets.testing.SecretsConformance
@@ -741,12 +748,17 @@ object GallerySelfTest {
       ) ++ deviceSteps(activity, () => texts, click) ++ locationSteps(activity, () => texts) ++ motionSteps(
         activity,
         () => texts
-      ) ++ leavingSteps(activity, () => texts, click) ++ clipboardSteps(() => texts, click) ++ pickerSteps(
+      ) ++ leavingSteps(activity, () => texts, click) ++ clipboardSteps(
+        () => texts,
+        click
+      ) ++ pickerSteps(
         activity,
         () => texts,
         click
       ) ++
-        shareSteps(() => texts, click) ++ previewSteps(activity, () => texts, click) ++ List(() => {
+        shareSteps(() => texts, click) ++ previewSteps(activity, () => texts, click) ++
+        // After the pickers and the camera: this one takes the network away and changes the screen lock.
+        accessSteps(activity, () => texts, click) ++ List(() => {
           if httpPort > 0 then {
             httpWorker.start()
             awaitHttp(SystemClock.uptimeMillis() + 30000)
@@ -1017,6 +1029,88 @@ object GallerySelfTest {
   /** The Leaving section: the service runs while there is work and only then, and Android ending it is the time being
     * up. That the picture in the app switcher is blank can't be read from inside: `modules/services/docs/leaving.md`.
     */
+  /** The App lock and connection section, with `build.sh` as the user: aeroplane mode, a PIN set for the run, and that
+    * PIN typed into the system's own prompt, or the prompt cancelled.
+    */
+  private def accessSteps(
+    activity: GalleryActivity,
+    texts:    () => List[String],
+    click:    String => Unit
+  ): List[() => Unit] = {
+    val owner = AndroidOwnerCheck(activity)
+    def says(t: String) = texts().contains(t)
+    def connected = AndroidNetwork(activity).state.now
+    def seen = texts().filter(t => List("Lock:", "Answer:", "Connection:", "Owner:").exists(t.startsWith)).toString
+    def open:   Boolean = says(AccessDemo.lockLabel(on = true, locked = false)) && says(AccessDemo.secret)
+    def locked: Boolean = says(AccessDemo.lockLabel(on = true, locked = true)) && !says(AccessDemo.secret)
+    def off:    Boolean = says(AccessDemo.lockLabel(on = false, locked = false)) && says(AccessDemo.secret)
+    List(
+      () => {
+        check(
+          "the emulator has a network, and the section says so",
+          connected.isOnline && says(AccessDemo.connectionLabel(connected)),
+          seen
+        )
+        drive("network-off")
+      },
+      Await(20000, () => !connected.isOnline),
+      () => {
+        check("aeroplane mode: the section says there is no connection", says("Connection: none"), seen)
+        drive("network-on")
+      },
+      Await(40000, () => connected.isOnline),
+      () => {
+        check("and that it is back", connected.isOnline && says(AccessDemo.connectionLabel(connected)), seen)
+        click("Lock on")
+      },
+      Await(3000, () => says(AccessDemo.no)),
+      () => {
+        check(
+          "a phone with no screen lock has nobody to ask for: the lock stays off",
+          owner.availability != Availability.Available && says(AccessDemo.no) && off,
+          s"${owner.availability}; $seen"
+        )
+        drive("pin-set")
+      },
+      Await(20000, () => owner.availability == Availability.Available),
+      () => {
+        click("Lock on")
+        drive("pin-cancel")
+      },
+      Await(30000, () => says(AccessDemo.no)),
+      () => {
+        check("the system's prompt cancelled: the lock stays off", says(AccessDemo.no) && off, seen)
+        click("Lock on")
+        drive("pin")
+      },
+      Await(30000, () => says(AccessDemo.yes)),
+      () => {
+        check("the PIN given: the lock is on, and open for who gave it", says(AccessDemo.yes) && open, seen)
+        drive("home")
+      },
+      Await(10000, () => AndroidLifecycle.state.now == AppState.Background),
+      () => drive("front"),
+      Await(10000, () => AndroidLifecycle.state.now == AppState.Foreground),
+      () => {
+        check("left and back: locked, and what it hides is not on screen", locked, seen)
+        // Nothing is pressed: the prompt build.sh answers is the one the lock asks for by itself.
+        drive("pin")
+      },
+      Await(30000, () => open),
+      () => {
+        check("it asked by itself, and the PIN opened it", open, seen)
+        click("Lock off")
+        drive("pin")
+      },
+      Await(30000, () => off),
+      () => {
+        check("turned off, once the owner said so", says(AccessDemo.yes) && off, seen)
+        drive("pin-clear")
+      },
+      Await(20000, () => owner.availability != Availability.Available)
+    )
+  }
+
   private def leavingSteps(
     activity: GalleryActivity,
     texts:    () => List[String],

@@ -76,6 +76,19 @@ if [ -n "${SELFTEST:-}" ]; then
   adb shell content call --uri content://media/ --method scan_volume --arg external_primary >/dev/null
 fi
 adb logcat -c
+# The PIN the app lock's checks set, and take away again however the run ends: a device left with one asks for it.
+pin=2580
+pin_is_set=0
+clear_pin() {
+  [ "$pin_is_set" = 1 ] || return 0
+  adb shell locksettings clear --old $pin >/dev/null && pin_is_set=0
+}
+# And the network they take away.
+network_is_off=0
+network_on() {
+  [ "$network_is_off" = 1 ] || return 0
+  adb shell cmd connectivity airplane-mode disable && network_is_off=0
+}
 # The device's clock now: the vibrator's history outlives a run, so only taps recorded after this count.
 started_at=$(adb shell "date '+%m-%d %H:%M:%S'" | tr -d '\r')
 # The self-test's HTTP checks talk to examples/http/server.py on this machine's loopback, which `adb reverse` makes
@@ -85,7 +98,7 @@ if [ -n "${SELFTEST:-}" ]; then
   portfile=$(mktemp)
   python3 "$root/examples/http/server.py" "$portfile" 2>"$here/app/build/http-server.log" &
   server=$!
-  trap 'kill $server 2>/dev/null || true; adb reverse --remove-all >/dev/null 2>&1 || true; rm -f "$portfile"' EXIT
+  trap 'clear_pin || true; network_on || true; kill $server 2>/dev/null || true; adb reverse --remove-all >/dev/null 2>&1 || true; rm -f "$portfile"' EXIT
   for _ in $(seq 1 50); do [ -s "$portfile" ] && break; sleep 0.1; done
   [ -s "$portfile" ] || { echo "the HTTP test server did not start" >&2; exit 1; }
   port=$(cat "$portfile")
@@ -142,6 +155,15 @@ save_doc() {
   echo "   (build.sh) the save screen is still up"
 }
 
+# The system's prompt has the focus, and has finished coming up.
+await_prompt() {
+  for _ in $(seq 1 40); do
+    if adb shell dumpsys window | grep -q 'mCurrentFocus=.*BiometricPrompt'; then sleep 1; return 0; fi
+    sleep 0.25
+  done
+  echo "   (build.sh) no prompt for the owner came up: $(adb shell dumpsys window | grep mCurrentFocus)"
+}
+
 # What the self-test asks for with "[gallery] DRIVE <action>": what only the system or the user can do.
 drive() {
   case $1 in
@@ -159,6 +181,13 @@ drive() {
     open-doc) to_downloads; tap_ui 'text="thicket-test.txt"' ;;
     save-doc) save_doc ;;
     back) adb shell input keyevent KEYCODE_BACK ;;
+    # The App lock and connection section. `adb` does not go through the network it turns off.
+    network-off) network_is_off=1; adb shell cmd connectivity airplane-mode enable ;;
+    network-on) network_on ;;
+    pin-set) adb shell locksettings set-pin $pin >/dev/null && pin_is_set=1 ;;
+    pin-clear) clear_pin ;;
+    pin) await_prompt && adb shell input text $pin && adb shell input keyevent KEYCODE_ENTER ;;
+    pin-cancel) await_prompt && adb shell input keyevent KEYCODE_BACK ;;
     # The camera app's capture screen: the shutter, then Done on its review screen.
     photo) tap_ui 'resource-id="com.android.camera2:id/shutter_button"'; tap_ui 'resource-id="com.android.camera2:id/done_button"' ;;
     # The system's share sheet: the gallery's own share target in it.

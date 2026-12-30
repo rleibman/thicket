@@ -41,6 +41,25 @@ void thk_dev_work_end(void);
    picture. macOS: nothing. */
 void thk_dev_hide_in_switcher(int32_t hide);
 
+/* --- ownerCheck -------------------------------------------------------------- */
+/* Asking for the device's owner. In an object of its own, so only an app that uses it links
+   LocalAuthentication. */
+/* Whether the owner can be asked for now: 0 yes, 1 no passcode or password is set, 2 the app has no
+   NSFaceIDUsageDescription (iOS), 3 not for another reason. */
+int32_t thk_dev_owner_availability(void);
+/* LAPolicy.deviceOwnerAuthentication: biometrics, else the passcode or password. `answered` is called
+   once, always later, on the main thread: 1 the owner passed, 0 anything else. */
+void thk_dev_owner_ask(const char *reason, thk_dev_int_cb answered, int64_t ctx);
+/* A clock that runs while the device sleeps and that setting the date does not move. */
+int64_t thk_dev_owner_clock_millis(void);
+
+/* --- network ----------------------------------------------------------------- */
+/* NWPathMonitor, in an object of its own too. */
+/* Starts following the connection and returns it as it is now: 0 none, 1 online, 2 online and expensive
+   or in Low Data Mode. `changed` is called on the main thread at each change after that. Once per
+   process. */
+int32_t thk_dev_network_start(thk_dev_int_cb changed, int64_t ctx);
+
 /* --- permissions ------------------------------------------------------------- */
 /* What the app must declare before it may ask, or "" when nothing is missing: an Info.plist
    usage key (iOS terminates an app that asks without one), or an app bundle (notifications).
@@ -91,6 +110,8 @@ void thk_dev_test_work_expire(void);
 /* iOS: posts UIScene's will-deactivate (1) or did-activate (0) notification for each scene and
    returns how many covers are up. macOS: 0. */
 int32_t thk_dev_test_covers(int32_t away);
+/* What the system does when the connection changes to `connection`, numbered as above. */
+void thk_dev_test_network(int32_t connection);
 /* macOS: NSApp.terminate, the real path; the process exits after the will-terminate
    observers run. iOS: posts UIApplication.willTerminateNotification, since an app may not
    end itself and simctl's terminate kills it without one. */
