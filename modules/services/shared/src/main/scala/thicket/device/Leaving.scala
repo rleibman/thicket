@@ -75,7 +75,7 @@ final private[thicket] class WorkHolds(
     val id = last
     val first = holds.isEmpty
     holds(id) = onExpired
-    if first && !start(name) then later(() => holds.remove(id).foreach(_()))
+    if first && !start(name) then later(() => expire())
     () => if holds.remove(id).isDefined && holds.isEmpty then stop()
   }
 
