@@ -39,16 +39,24 @@ esac
 
 rm -rf "$OUT" && mkdir -p "$OUT"
 
-swiftc \
-  -emit-object \
-  -O \
-  -parse-as-library \
-  -target "$TRIPLE" \
-  -sdk "$SDK" \
-  -wmo \
-  -module-name ThicketDevice \
-  Sources/DeviceShim.swift \
-  -o "$OUT/device.o"
+# One object for each source, each a module of its own: a linker takes from an archive only the
+# objects something refers to, so an app that never asks for its owner does not link
+# LocalAuthentication, nor one that does not follow the connection Network.
+compile() { # source, module, object
+  swiftc \
+    -emit-object \
+    -O \
+    -parse-as-library \
+    -target "$TRIPLE" \
+    -sdk "$SDK" \
+    -wmo \
+    -module-name "$2" \
+    "Sources/$1.swift" \
+    -o "$OUT/$3.o"
+}
+compile DeviceShim ThicketDevice device
+compile OwnerShim ThicketOwner owner
+compile NetworkShim ThicketNetwork network
 
-ar rcs "$OUT/libthicketdevice.a" "$OUT/device.o"
+ar rcs "$OUT/libthicketdevice.a" "$OUT/device.o" "$OUT/owner.o" "$OUT/network.o"
 echo "built $OUT/libthicketdevice.a for $TARGET ($(stat -f%z "$OUT/libthicketdevice.a") bytes)"

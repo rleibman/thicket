@@ -38,7 +38,8 @@ final class TapperUITests: XCTestCase {
         // "?label": tapped if it comes up within 10 s, skipped otherwise.
         let optional = wanted.hasPrefix("?")
         let label = optional ? String(wanted.dropFirst()) : wanted
-        let button = app.buttons[label]
+        // The first: the "Cancel" of a refused Face ID is in SpringBoard's tree twice (measured).
+        let button = app.buttons[label].firstMatch
         if optional && !button.waitForExistence(timeout: 10) {
           print("[tapper] no \(label), which was optional")
           continue

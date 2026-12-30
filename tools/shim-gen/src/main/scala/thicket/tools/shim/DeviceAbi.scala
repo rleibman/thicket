@@ -76,6 +76,40 @@ object DeviceAbi {
     )
   )
 
+  val ownerCheck: List[Fn] = List(
+    Fn(
+      "thk_dev_owner_availability",
+      I32,
+      Nil,
+      doc = "Whether the owner can be asked for now: 0 yes, 1 no passcode or password is set, 2 the app has no\n" +
+        "   NSFaceIDUsageDescription (iOS), 3 not for another reason."
+    ),
+    Fn(
+      "thk_dev_owner_ask",
+      Void,
+      List(Abi.p("reason", Str), Abi.p("answered", IntCb), Abi.p("ctx", I64)),
+      doc = "LAPolicy.deviceOwnerAuthentication: biometrics, else the passcode or password. `answered` is called\n" +
+        "   once, always later, on the main thread: 1 the owner passed, 0 anything else."
+    ),
+    Fn(
+      "thk_dev_owner_clock_millis",
+      I64,
+      Nil,
+      doc = "A clock that runs while the device sleeps and that setting the date does not move."
+    )
+  )
+
+  val network: List[Fn] = List(
+    Fn(
+      "thk_dev_network_start",
+      I32,
+      List(Abi.p("changed", IntCb), Abi.p("ctx", I64)),
+      doc = "Starts following the connection and returns it as it is now: 0 none, 1 online, 2 online and expensive\n" +
+        "   or in Low Data Mode. `changed` is called on the main thread at each change after that. Once per\n" +
+        "   process."
+    )
+  )
+
   val permissions: List[Fn] = List(
     Fn(
       "thk_dev_permission_missing",
@@ -187,6 +221,12 @@ object DeviceAbi {
         "   returns how many covers are up. macOS: 0."
     ),
     Fn(
+      "thk_dev_test_network",
+      Void,
+      List(Abi.p("connection", I32)),
+      doc = "What the system does when the connection changes to `connection`, numbered as above."
+    ),
+    Fn(
       "thk_dev_test_terminate",
       Void,
       Nil,
@@ -203,6 +243,13 @@ object DeviceAbi {
       leaving,
       doc = "Leaving the app: finishing work, and hiding the screen in the app switcher."
     ),
+    Group(
+      "ownerCheck",
+      ownerCheck,
+      doc = "Asking for the device's owner. In an object of its own, so only an app that uses it links\n" +
+        "   LocalAuthentication."
+    ),
+    Group("network", network, doc = "NWPathMonitor, in an object of its own too."),
     Group("permissions", permissions),
     Group("location", location, doc = "CLLocationManager, for thicket-location-apple (#118)."),
     Group("testing", testing, doc = "For self-tests: what a user would do.")

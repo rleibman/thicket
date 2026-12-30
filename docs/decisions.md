@@ -72,6 +72,20 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-29 — **App lock and the connection go in `thicket-services`, notifications in a library of their
+  own** (owner). Nobody is asked for the first two; Android 13 asks for notifications.
+  - **The lock's rules are Thicket's, not only the prompt.** They are what Sanulejo had to work out: a
+    prompt that itself covers the app, an answer heard hours late, a cancelled prompt that must not come
+    straight back. The app keeps the user's choice.
+  - **A lock is made once for the process** and follows the app by itself, not with an `Owner`: an
+    Activity's owner ends at every rotation.
+  - **The answer is a Boolean.** Cancelled, failed and unavailable all leave the app shut, and
+    `availability` says why it can't be asked.
+  - **Online means there is a network,** not that Android has validated it: a server at home must work
+    with no internet.
+  - **Three objects in `libthicketdevice.a`,** not a fourth archive: hosts link nothing new, and only an
+    app that asks for the owner links LocalAuthentication.
+
 - 2026-12-29 — **Leaving the app: the smallest thing each phone allows, with no permission.** Both were
   Sanulejo's own code.
   - **Android: a started service,** not a job or a foreground service. It gives about a minute, where a

@@ -16,8 +16,8 @@
 
 package example.gallery
 
-import thicket.device.{AppState, Availability, BackgroundWork, ScreenPrivacy}
-import thicket.device.gtk.{GtkDevice, GtkLifecycle}
+import thicket.device.{AppState, Availability, BackgroundWork, OwnerCheck, ScreenPrivacy}
+import thicket.device.gtk.{GtkDevice, GtkLifecycle, GtkNetwork}
 import thicket.location.Location
 import thicket.motion.{Motion, Sensor}
 import thicket.clipboard.gtk.GtkClipboard
@@ -846,6 +846,21 @@ object GalleryGtk {
     )
   }
 
+  /** The App lock and connection section: GNetworkMonitor's word is on screen; nobody to ask for, so no lock. */
+  private def accessChecks(root: Ptr[GtkWidget]): Unit = {
+    def button(label: String) =
+      GtkInspect.findAll(root)(w => GtkInspect.isButton(w) && GtkInspect.allTexts(w) == List(label)).head
+    def says(t: String) = GtkInspect.allTexts(root).contains(t)
+    val connection = AccessDemo.connectionLabel(GtkNetwork.state.now)
+    println(s"[gallery] $connection")
+    check("access: the section shows the connection GNetworkMonitor reports", says(connection))
+    check(
+      "access: a desktop has nobody to ask for: the section says so, and the lock is off and cannot be turned on",
+      says(s"Owner: ${AccessDemo.noOwner}") && says(AccessDemo.lockLabel(on = false, locked = false)) &&
+        says(AccessDemo.secret) && !GtkInspect.isSensitive(button("Lock on"))
+    )
+  }
+
   private def deviceChecks(root: Ptr[GtkWidget])(next: => Unit): Unit =
     Gallery.currentDevice match {
       case None =>
@@ -853,6 +868,7 @@ object GalleryGtk {
         next
       case Some(demo) =>
         leavingChecks(root)
+        accessChecks(root)
         import sn.gnome.gtk4.internal.{GtkWindow, gtk_widget_set_visible, gtk_window_present}
         val window = GtkApp.windowHandle
         def onScreen(t: String) = GtkInspect.allTexts(root).contains(t)
@@ -1505,7 +1521,8 @@ object GalleryGtk {
             camera = Some(Camera.unavailable(noCamera)),
             share = Some(Share.unavailable(noShare)),
             cameraPreview = Some(CameraPreview.unavailable(noPreview)),
-            leaving = Some(BackgroundWork.unlimited -> ScreenPrivacy.unavailable(LeavingDemo.noHiding))
+            leaving = Some(BackgroundWork.unlimited -> ScreenPrivacy.unavailable(LeavingDemo.noHiding)),
+            access = Some(OwnerCheck.unavailable(AccessDemo.noOwner) -> GtkNetwork)
           )
         ),
         nativeView = NativeLabel(_)

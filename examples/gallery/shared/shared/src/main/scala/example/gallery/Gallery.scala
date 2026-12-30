@@ -265,6 +265,7 @@ object Gallery {
     sharing:    Option[ShareDemo] = None,
     preview:    Option[CameraPreviewDemo] = None,
     leaving:    Option[LeavingDemo] = None,
+    access:     Option[AccessDemo] = None,
     nativeView: String => PlatformView = _ => Gallery.noNativeLabel
   ): Screen =
     Screen(
@@ -678,6 +679,24 @@ object Gallery {
                 )
             }
           ),
+          section("App lock and connection — ask for the device's owner, and follow the network")(
+            access match {
+              case None       => Label("Not on this platform yet", emphasis = Emphasis.Secondary)
+              case Some(demo) =>
+                Column(spacing = 8)(
+                  Label(demo.connection),
+                  Label(demo.ownerLabel),
+                  Label(demo.status),
+                  Label(demo.answered),
+                  Row(spacing = 8)(
+                    Button("Lock on", enabled = demo.canAsk)(demo.turn(true)),
+                    Button("Lock off", enabled = demo.canAsk)(demo.turn(false)),
+                    Button("Unlock", enabled = demo.canAsk)(demo.unlock())
+                  ),
+                  Show(demo.open)(Label(AccessDemo.secret))
+                )
+            }
+          ),
           // The system clipboard and haptic taps (docs/16 §16.10 item 5). GTK has no haptics and says so.
           section("Clipboard and haptics — copy, paste, and a tap to feel")(
             clip match {
@@ -877,6 +896,12 @@ object Gallery {
     val preview = services.flatMap(_.cameraPreview).map(CameraPreviewDemo(_))
     currentPreview = preview
     val leaving = services.flatMap(_.leaving).map(LeavingDemo(_, _))
+    val access = services.flatMap(s =>
+      s.device
+        .zip(s.access).map { case (d, (check, network)) =>
+          AccessDemo(check, network, d.lifecycle)
+        }
+    )
     given UiRuntime[Any] = UiRuntime.default
     val loaded = ZIO.succeed(effectResult).asSignal
     val nav = Nav(Route.Catalogue)
@@ -898,6 +923,7 @@ object Gallery {
             sharing,
             preview,
             leaving,
+            access,
             nativeView
           )
         s.copy(actions = s.actions :+ Action("Big list")(nav.push(Route.Big)))

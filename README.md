@@ -333,7 +333,7 @@ Not asserted — measured, with the method recorded in
 modules/
   core/              signals, the renderer contract, element tree, reconciler, navigation, theming (JVM / JS / Native)
   effect-zio/        the ZIO bridge
-  services/          storage, secrets, lifecycle and permissions, clipboard, haptics, pickers, share;
+  services/          storage, secrets, lifecycle and permissions, app lock, connection, clipboard, haptics, pickers, share;
                      services-gtk/, services-android/, services-apple/
   camera/            a photo from the camera screen, and a live preview in the app's layout; camera-android/, camera-apple/
   location/          the device's position; location-android/, location-apple/ (GTK: Location.unavailable)

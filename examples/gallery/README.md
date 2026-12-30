@@ -212,7 +212,14 @@ ended. On Android it can't press Home or answer the system's dialog itself, so i
 - `front`: bring the same Activity back;
 - `deny` and `allow`: tap the dialog's buttons, found with `uiautomator`;
 - `geo <lon> <lat>`: `adb emu geo fix`, which the emulator's GPS reports;
-- `accel x:y:z` and `gyro x:y:z`: `adb emu sensor set`, for the accelerometer and gyroscope.
+- `accel x:y:z` and `gyro x:y:z`: `adb emu sensor set`, for the accelerometer and gyroscope;
+- `network-off` and `network-on`: aeroplane mode;
+- `pin-set`, `pin`, `pin-cancel` and `pin-clear`: a PIN set on the device for the run, typed into the
+  system's prompt or the prompt cancelled, and taken away again, also if the run is cut short.
+
+The App lock and connection section shows the connection and a lock that shuts every time the app is
+left. On iOS `build-app.sh` enrols a face in the simulator and shows it the owner's or another
+(`face-enrol`, `face-yes`, `face-no`). GTK has nobody to ask for, and says so.
 
 `build.sh` revokes `POST_NOTIFICATIONS` before the run, so the dialog appears each time.
 After the verdict it presses Back and looks for the terminate hook's line.

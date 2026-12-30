@@ -40,7 +40,10 @@ object DeviceConsistencySpec extends ZIOSpecDefault {
 
   lazy private val externsSource = read(module.resolve("src/main/scala/thicket/device/apple/DeviceShim.scala"))
   lazy private val header = Parse.cHeader(read(module.resolve("shim/device/include/thicket_device.h")), prefix)
-  lazy private val swift = Parse.swiftShim(read(module.resolve("shim/device/Sources/DeviceShim.swift")))
+  // Three objects in one archive: a link takes only those the app uses, and so their frameworks.
+  lazy private val swiftSources =
+    List("DeviceShim", "OwnerShim", "NetworkShim").map(n => read(module.resolve(s"shim/device/Sources/$n.swift")))
+  lazy private val swift = Parse.swiftShim(swiftSources.mkString("\n"))
   lazy private val externs = Parse.scalaExterns(externsSource, prefix)
 
   private def byName(r: Parse.Result): Map[String, Parse.Decl] = r.decls.map(d => d.name -> d).toMap
@@ -78,12 +81,12 @@ object DeviceConsistencySpec extends ZIOSpecDefault {
       },
       test("the callback types are the header's own, the same shape as the renderer's") {
         val h = read(module.resolve("shim/device/include/thicket_device.h"))
-        val s = read(module.resolve("shim/device/Sources/DeviceShim.swift"))
+        val s = swiftSources.head
         assertTrue(
           h.contains("typedef void (*thk_dev_void_cb)(int64_t ctx);"),
           h.contains("typedef void (*thk_dev_int_cb)(int64_t ctx, int32_t value);"),
           s.contains("public typealias thk_dev_void_cb = @convention(c) (Int64) -> Void"),
-          s.contains("public typealias thk_dev_int_cb = @convention(c) (Int64, Int32) -> Void"),
+          swiftSources.forall(_.contains("public typealias thk_dev_int_cb = @convention(c) (Int64, Int32) -> Void")),
           externsSource.contains("type VoidCb = CFuncPtr1[Long, Unit]"),
           externsSource.contains("type IntCb = CFuncPtr2[Long, CInt, Unit]")
         )

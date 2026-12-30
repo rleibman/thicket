@@ -20,6 +20,7 @@ import thicket.device.*
 import thicket.signals.{Disposable, Signal, Var}
 
 import scala.collection.mutable
+import scala.concurrent.duration.*
 
 /** An [[AppLifecycle]] a test drives: [[set]] moves the app between foreground and background, [[terminate]] runs the
   * hooks. As `TestRenderer` is for widgets (`docs/16` §16.6).
@@ -57,5 +58,48 @@ final class FakePermissions(answers: Permission => PermissionStatus) extends Per
       statuses(p) = s
       onResult(s)
     }
+
+}
+
+/** An [[OwnerCheck]] whose prompt waits for the test: [[answer]] is the user's answer, [[time]] the clock. [[asked]]
+  * holds the reason of every prompt shown.
+  */
+final class FakeOwnerCheck extends OwnerCheck {
+
+  var time:    FiniteDuration = Duration.Zero
+  var allowed: Availability = Availability.Available
+  val asked:   mutable.ArrayBuffer[String] = mutable.ArrayBuffer.empty
+
+  private var waiting: Option[Boolean => Unit] = None
+
+  /** Whether a prompt is up. */
+  def showing: Boolean = waiting.isDefined
+
+  def availability: Availability = allowed
+
+  def clock: FiniteDuration = time
+
+  def ask(reason: String)(onResult: Boolean => Unit): Unit = {
+    asked += reason
+    waiting = Some(onResult)
+  }
+
+  /** Answers the prompt that is up; nothing if none is. */
+  def answer(passed: Boolean): Unit = {
+    val w = waiting
+    waiting = None
+    w.foreach(_(passed))
+  }
+
+}
+
+/** A [[Network]] a test drives with [[set]]. */
+final class FakeNetwork(initial: Connection = Connection.Online(metered = false)) extends Network {
+
+  private val current = Var(initial)
+
+  val state: Signal[Connection] = current
+
+  def set(c: Connection): Unit = current.set(c)
 
 }
