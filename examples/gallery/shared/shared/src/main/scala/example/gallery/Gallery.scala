@@ -264,6 +264,7 @@ object Gallery {
     pickers:    Option[PickersDemo] = None,
     sharing:    Option[ShareDemo] = None,
     preview:    Option[CameraPreviewDemo] = None,
+    leaving:    Option[LeavingDemo] = None,
     nativeView: String => PlatformView = _ => Gallery.noNativeLabel
   ): Screen =
     Screen(
@@ -659,6 +660,24 @@ object Gallery {
                 )
             }
           ),
+          section("Leaving the app — finish the work, and keep the screen out of the app switcher")(
+            leaving match {
+              case None       => Label("Not on this platform yet", emphasis = Emphasis.Secondary)
+              case Some(demo) =>
+                Column(spacing = 8)(
+                  Row(spacing = 8)(
+                    Button("Start the work")(demo.start()),
+                    Button("Finish the work")(demo.finish())
+                  ),
+                  Label(demo.status),
+                  Label(demo.privacyLabel),
+                  Row(spacing = 8)(
+                    Button("Hide in the switcher", enabled = demo.canHide)(demo.hide(true)),
+                    Button("Show in the switcher", enabled = demo.canHide)(demo.hide(false))
+                  )
+                )
+            }
+          ),
           // The system clipboard and haptic taps (docs/16 §16.10 item 5). GTK has no haptics and says so.
           section("Clipboard and haptics — copy, paste, and a tap to feel")(
             clip match {
@@ -857,6 +876,7 @@ object Gallery {
     currentShare = sharing
     val preview = services.flatMap(_.cameraPreview).map(CameraPreviewDemo(_))
     currentPreview = preview
+    val leaving = services.flatMap(_.leaving).map(LeavingDemo(_, _))
     given UiRuntime[Any] = UiRuntime.default
     val loaded = ZIO.succeed(effectResult).asSignal
     val nav = Nav(Route.Catalogue)
@@ -877,6 +897,7 @@ object Gallery {
             pickers,
             sharing,
             preview,
+            leaving,
             nativeView
           )
         s.copy(actions = s.actions :+ Action("Big list")(nav.push(Route.Big)))

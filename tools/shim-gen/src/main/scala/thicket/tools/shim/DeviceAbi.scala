@@ -57,6 +57,25 @@ object DeviceAbi {
     )
   )
 
+  val leaving: List[Fn] = List(
+    Fn(
+      "thk_dev_work_begin",
+      I32,
+      List(Abi.p("name", Str), Abi.p("expired", VoidCb), Abi.p("ctx", I64)),
+      doc = "Asks for time to go on when the app is left: 1 given, 0 none. One request at a time. `expired` is\n" +
+        "   called on the main thread when iOS takes it back, and the request is over then. macOS: keeps App\n" +
+        "   Nap and sudden termination away, and never expires."
+    ),
+    Fn("thk_dev_work_end", Void, Nil, doc = "The work is done. Nothing if there is no request."),
+    Fn(
+      "thk_dev_hide_in_switcher",
+      Void,
+      List(Abi.p("hide", I32)),
+      doc = "iOS: covers every scene while it is not active, which is before iOS takes the app switcher's\n" +
+        "   picture. macOS: nothing."
+    )
+  )
+
   val permissions: List[Fn] = List(
     Fn(
       "thk_dev_permission_missing",
@@ -154,6 +173,20 @@ object DeviceAbi {
       doc = "How many location listeners the library has: the manager is updating while it is not 0."
     ),
     Fn(
+      "thk_dev_test_work_held",
+      I32,
+      Nil,
+      doc = "1 while a request for time to finish work is held from the system."
+    ),
+    Fn("thk_dev_test_work_expire", Void, Nil, doc = "What the system does when the time is up."),
+    Fn(
+      "thk_dev_test_covers",
+      I32,
+      List(Abi.p("away", I32)),
+      doc = "iOS: posts UIScene's will-deactivate (1) or did-activate (0) notification for each scene and\n" +
+        "   returns how many covers are up. macOS: 0."
+    ),
+    Fn(
       "thk_dev_test_terminate",
       Void,
       Nil,
@@ -165,6 +198,11 @@ object DeviceAbi {
 
   val groups: List[Group] = List(
     Group("lifecycle", lifecycle),
+    Group(
+      "leaving",
+      leaving,
+      doc = "Leaving the app: finishing work, and hiding the screen in the app switcher."
+    ),
     Group("permissions", permissions),
     Group("location", location, doc = "CLLocationManager, for thicket-location-apple (#118)."),
     Group("testing", testing, doc = "For self-tests: what a user would do.")

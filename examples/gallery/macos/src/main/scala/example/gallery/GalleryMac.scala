@@ -18,7 +18,8 @@ package example.gallery
 
 import thicket.camera.Camera
 import thicket.camera.preview.apple.AppleCameraPreview
-import thicket.device.apple.AppleDevice
+import thicket.device.ScreenPrivacy
+import thicket.device.apple.{AppleBackgroundWork, AppleDevice}
 import thicket.location.Location
 import thicket.motion.Motion
 import thicket.clipboard.apple.AppleClipboard
@@ -73,7 +74,8 @@ object GalleryMac {
             // The share sheet (#134): a file is shared as a copy under the cache directory.
             share = Some(AppleShare(storage.dirs.cache)),
             // The live preview (#148): AVCaptureSession in an NSView, the Mac's own camera as Front.
-            cameraPreview = Some(AppleCameraPreview(device, storage.dirs.cache))
+            cameraPreview = Some(AppleCameraPreview(device, storage.dirs.cache)),
+            leaving = Some(AppleBackgroundWork -> ScreenPrivacy.unavailable(LeavingDemo.noHiding))
           )
         )
       // The SVG where NSImage draws it - macOS 14 and later - and the PNG made from it otherwise

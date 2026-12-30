@@ -108,6 +108,134 @@ public func thk_dev_on_terminate(_ terminating: @escaping thk_dev_void_cb, _ ctx
   _ = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in terminating(ctx) }
 }
 
+// MARK: - leaving the app
+
+private var workExpired: (() -> Void)?
+#if os(iOS)
+  private var workTask = UIBackgroundTaskIdentifier.invalid
+#else
+  private var workActivity: NSObjectProtocol?
+#endif
+
+private func endWork() {
+  workExpired = nil
+  #if os(iOS)
+    if workTask != .invalid { UIApplication.shared.endBackgroundTask(workTask) }
+    workTask = .invalid
+  #else
+    if let a = workActivity { ProcessInfo.processInfo.endActivity(a) }
+    workActivity = nil
+  #endif
+}
+
+/// iOS kills an app that does not end its task when told: the app hears first, then it is ended.
+private func expireWork() {
+  let expired = workExpired
+  workExpired = nil
+  #if os(iOS)
+    let task = workTask
+    workTask = .invalid
+    expired?()
+    if task != .invalid { UIApplication.shared.endBackgroundTask(task) }
+  #else
+    let activity = workActivity
+    workActivity = nil
+    expired?()
+    if let a = activity { ProcessInfo.processInfo.endActivity(a) }
+  #endif
+}
+
+@_cdecl("thk_dev_work_begin")
+public func thk_dev_work_begin(
+  _ name: UnsafePointer<CChar>, _ expired: @escaping thk_dev_void_cb, _ ctx: Int64
+) -> Int32 {
+  endWork()
+  workExpired = { expired(ctx) }
+  let what = String(cString: name)
+  #if os(iOS)
+    workTask = UIApplication.shared.beginBackgroundTask(withName: what) { expireWork() }
+    if workTask == .invalid { workExpired = nil }
+    return workTask == .invalid ? 0 : 1
+  #else
+    workActivity = ProcessInfo.processInfo.beginActivity(
+      options: [.userInitiatedAllowingIdleSystemSleep, .suddenTerminationDisabled], reason: what)
+    return 1
+  #endif
+}
+
+@_cdecl("thk_dev_work_end")
+public func thk_dev_work_end() {
+  endWork()
+}
+
+#if os(iOS)
+  /// A window of its own over each scene that is not active: over sheets and alerts too, which a view
+  /// in the app's window would be under.
+  private final class SwitcherCover {
+    static let shared = SwitcherCover()
+    var on = false { didSet { if !on { covers.removeAll() } } }
+    private(set) var covers: [ObjectIdentifier: UIWindow] = [:]
+
+    private init() {
+      let nc = NotificationCenter.default
+      _ = nc.addObserver(forName: UIScene.willDeactivateNotification, object: nil, queue: nil) { [weak self] in
+        if let s = $0.object as? UIWindowScene { self?.cover(s) }
+      }
+      for name in [UIScene.didActivateNotification, UIScene.didDisconnectNotification] {
+        _ = nc.addObserver(forName: name, object: nil, queue: nil) { [weak self] in
+          if let s = $0.object as? UIWindowScene { self?.covers.removeValue(forKey: ObjectIdentifier(s)) }
+        }
+      }
+    }
+
+    private func cover(_ s: UIWindowScene) {
+      guard on, covers[ObjectIdentifier(s)] == nil else { return }
+      let w = UIWindow(windowScene: s)
+      w.windowLevel = .alert + 1
+      let c = UIViewController()
+      c.view.backgroundColor = .systemBackground
+      w.rootViewController = c
+      w.isHidden = false
+      // Drawn before the system looks, not at the end of the turn.
+      w.layoutIfNeeded()
+      CATransaction.flush()
+      covers[ObjectIdentifier(s)] = w
+    }
+  }
+#endif
+
+@_cdecl("thk_dev_hide_in_switcher")
+public func thk_dev_hide_in_switcher(_ hide: Int32) {
+  #if os(iOS)
+    SwitcherCover.shared.on = hide != 0
+  #endif
+}
+
+@_cdecl("thk_dev_test_work_held")
+public func thk_dev_test_work_held() -> Int32 {
+  #if os(iOS)
+    return workTask == .invalid ? 0 : 1
+  #else
+    return workActivity == nil ? 0 : 1
+  #endif
+}
+
+@_cdecl("thk_dev_test_work_expire")
+public func thk_dev_test_work_expire() {
+  expireWork()
+}
+
+@_cdecl("thk_dev_test_covers")
+public func thk_dev_test_covers(_ away: Int32) -> Int32 {
+  #if os(iOS)
+    let name = away != 0 ? UIScene.willDeactivateNotification : UIScene.didActivateNotification
+    for s in UIApplication.shared.connectedScenes { NotificationCenter.default.post(name: name, object: s) }
+    return Int32(SwitcherCover.shared.covers.values.filter { !$0.isHidden && $0.windowLevel > .alert }.count)
+  #else
+    return 0
+  #endif
+}
+
 // MARK: - permissions
 
 private func cString(_ s: String) -> UnsafePointer<CChar> { UnsafePointer(strdup(s)!) }

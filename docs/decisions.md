@@ -72,6 +72,18 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-29 — **Leaving the app: the smallest thing each phone allows, with no permission.** Both were
+  Sanulejo's own code.
+  - **Android: a started service,** not a job or a foreground service. It gives about a minute, where a
+    `shortService` gives three, but that one needs a permission and a notification, and an expedited job
+    needs Android 12.
+  - **A piece of work, not a function to run:** `begin` gives back something to dispose, because the work
+    is the app's own, in whatever effect system it uses.
+  - **On a desktop it does not hold off a quit:** nothing stops the app there, and refusing to close is
+    a bigger thing than an app asks for with this.
+  - **iOS covers when the scene stops being active,** not when it enters the background: the switcher
+    shows the live window in between. So a system alert has the cover behind it.
+
 - 2026-12-29 — **Large pictures are decoded off the UI thread, by size and not by a parameter.** From
   Sanulejo, which keeps its receipt pictures small because of this.
   - **The line is 64 KB of encoded data** (`ImageSource.decodedAtOnce`): an icon is there from the first

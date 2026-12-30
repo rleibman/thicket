@@ -16,7 +16,7 @@
 
 package example.gallery
 
-import thicket.device.{AppState, Availability}
+import thicket.device.{AppState, Availability, BackgroundWork, ScreenPrivacy}
 import thicket.device.gtk.{GtkDevice, GtkLifecycle}
 import thicket.location.Location
 import thicket.motion.{Motion, Sensor}
@@ -831,12 +831,28 @@ object GalleryGtk {
     * permission is granted without asking, on the UI thread. The terminate hook is checked once the main loop has
     * ended, in `main`.
     */
+  /** The Leaving section: a desktop gives work all the time it wants, and has no app switcher's picture to hide. */
+  private def leavingChecks(root: Ptr[GtkWidget]): Unit = {
+    def button(label: String) =
+      GtkInspect.findAll(root)(w => GtkInspect.isButton(w) && GtkInspect.allTexts(w) == List(label)).head
+    def says(t: String) = GtkInspect.allTexts(root).contains(t)
+    GtkInspect.click(button("Start the work"))
+    val started = says(LeavingDemo.running)
+    GtkInspect.click(button("Finish the work"))
+    check("leaving: work is started and finished", started && says(LeavingDemo.finished))
+    check(
+      "leaving: no app switcher to hide from, and the section says so",
+      says(s"App switcher: ${LeavingDemo.noHiding}") && !GtkInspect.isSensitive(button("Hide in the switcher"))
+    )
+  }
+
   private def deviceChecks(root: Ptr[GtkWidget])(next: => Unit): Unit =
     Gallery.currentDevice match {
       case None =>
         check("the GTK host provides lifecycle and permissions", false, "Gallery.currentDevice is None")
         next
       case Some(demo) =>
+        leavingChecks(root)
         import sn.gnome.gtk4.internal.{GtkWindow, gtk_widget_set_visible, gtk_window_present}
         val window = GtkApp.windowHandle
         def onScreen(t: String) = GtkInspect.allTexts(root).contains(t)
@@ -1488,7 +1504,8 @@ object GalleryGtk {
             pickers = Some((pickers.photos, pickers.documents)),
             camera = Some(Camera.unavailable(noCamera)),
             share = Some(Share.unavailable(noShare)),
-            cameraPreview = Some(CameraPreview.unavailable(noPreview))
+            cameraPreview = Some(CameraPreview.unavailable(noPreview)),
+            leaving = Some(BackgroundWork.unlimited -> ScreenPrivacy.unavailable(LeavingDemo.noHiding))
           )
         ),
         nativeView = NativeLabel(_)
