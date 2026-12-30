@@ -199,7 +199,10 @@ object AndroidNetwork {
 
 }
 
-/** A permission Android grants to any app that names it: left out, the platform only says "SecurityException". */
+/** A permission Android grants to any app that names it: left out, the platform only says "SecurityException".
+  *
+  * Asked of the manifest, not of what is granted: an Android older than the permission grants nothing by that name.
+  */
 private[android] object Declared {
 
   def require(
@@ -207,14 +210,15 @@ private[android] object Declared {
     permission: String,
     what:       String
   ): Unit =
-val requested = Option(
-  app.getPackageManager
-    .getPackageInfo(app.getPackageName, PackageManager.GET_PERMISSIONS)
-    .requestedPermissions
-).fold(Set.empty[String])(_.toSet)
-if !requested(permission) then
-  throw IllegalStateException(
-    s"$what needs a line in AndroidManifest.xml: <uses-permission android:name=\"$permission\" />"
-  )
+    if !names(app)(permission) then
+      throw IllegalStateException(
+        s"$what needs a line in AndroidManifest.xml: <uses-permission android:name=\"$permission\" />"
+      )
+
+  /** Every permission the app's manifest names. */
+  def names(app: Context): Set[String] =
+    Option(
+      app.getPackageManager.getPackageInfo(app.getPackageName, PackageManager.GET_PERMISSIONS).requestedPermissions
+    ).fold(Set.empty[String])(_.toSet)
 
 }
