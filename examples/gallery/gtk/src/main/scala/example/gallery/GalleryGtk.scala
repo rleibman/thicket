@@ -873,6 +873,12 @@ object GalleryGtk {
         GtkInspect.findAll(root)(w => GtkInspect.isButton(w) && GtkInspect.allTexts(w) == List(label)).head
       )
     def says(t: String) = GtkInspect.allTexts(root).contains(t)
+    // One left by an earlier run of the app: nothing was sent in this one.
+    GtkNotifications.testing.open("earlier")
+    check(
+      "notifications: one opened before any was sent is heard",
+      says(NoticesDemo.openedLabel("earlier"))
+    )
     click("Notify now")
     GtkNotifications.testing.open(NoticesDemo.now.id)
     check(
