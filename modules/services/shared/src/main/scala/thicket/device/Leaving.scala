@@ -68,14 +68,21 @@ final private[thicket] class WorkHolds(
   private val holds = mutable.LinkedHashMap.empty[Long, () => Unit]
   private var last = 0L
 
+  /** Counts the requests, so that a refusal heard late does not end work that a newer one was given time for. */
+  private var requests = 0L
+
   def size: Int = holds.size
 
   def begin(name: String)(onExpired: () => Unit): Disposable = {
+    // Before anything is kept: a `start` that throws leaves nothing behind.
+    if holds.isEmpty then {
+      requests += 1
+      val mine = requests
+      if !start(name) then later(() => if requests == mine then expire())
+    }
     last += 1
     val id = last
-    val first = holds.isEmpty
     holds(id) = onExpired
-    if first && !start(name) then later(() => expire())
     () => if holds.remove(id).isDefined && holds.isEmpty then stop()
   }
 

@@ -361,7 +361,7 @@ someone who did not write the framework, running on all three targets.
 | `coreJVM` / `coreNative` | 208 — the signals' 31 among them |
 | `coreJS` | 205 — no `ThreadGuardSpec`, JS has no threads |
 | `effectZioJVM` / `effectZioNative` | 25 |
-| `servicesJVM` / `servicesNative` | 40 — storage 14, device 12, share 5, pickers 4, secrets 2, haptics 2, clipboard 1. The fakes and the shared logic; the real services are checked in the galleries |
+| `servicesJVM` / `servicesNative` | 43 — storage 14, device 15, share 5, pickers 4, secrets 2, haptics 2, clipboard 1. The fakes and the shared logic; the real services are checked in the galleries |
 | `servicesGtk` | 6 — storage 4, secrets 2: without libsecret, `open` says so; with the Secret Service, the 11 conformance checks and app isolation (required on CI, which starts a keyring) |
 | `servicesApple` | 8, a Mac only (`bin/verify-apple.sh`'s `services` step) — directories 4, secrets 4: the 11 checks in the login keychain, which must be unlocked, so not over ssh |
 | `cameraJVM` / `cameraNative` | 5 — `FakeCamera`, `FakeCameraPreview`, and both `unavailable` |
