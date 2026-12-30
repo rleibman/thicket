@@ -87,7 +87,8 @@ final class AndroidNotifications(
     if permissions.status(Permission.Notifications) != PermissionStatus.Granted then
       Availability.NeedsPermission(Permission.Notifications)
     else if !notifications.areNotificationsEnabled() ||
-      Option(notifications.getNotificationChannel(Channel)).exists(_.getImportance == NotificationManager.IMPORTANCE_NONE)
+      Option(notifications.getNotificationChannel(Channel))
+        .exists(_.getImportance == NotificationManager.IMPORTANCE_NONE)
     then Availability.Unavailable("notifications are turned off in the phone's settings")
     else Availability.Available
   }
