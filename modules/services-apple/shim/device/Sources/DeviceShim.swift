@@ -132,8 +132,17 @@ private func endWork() {
 private func expireWork() {
   let expired = workExpired
   workExpired = nil
-  expired?()
-  endWork()
+  #if os(iOS)
+    let task = workTask
+    workTask = .invalid
+    expired?()
+    if task != .invalid { UIApplication.shared.endBackgroundTask(task) }
+  #else
+    let activity = workActivity
+    workActivity = nil
+    expired?()
+    if let a = activity { ProcessInfo.processInfo.endActivity(a) }
+  #endif
 }
 
 @_cdecl("thk_dev_work_begin")
