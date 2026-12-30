@@ -72,6 +72,11 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-30 — **MiMa checks the 1.0 promise in CI** (sbt-mima-plugin 1.2.1, the newest on Central for sbt 2). It is
+  `sbt compatibility`, part of `checkLinux`.
+  - **It has nothing to compare with until 1.0.0-RC1,** and 0.6.0 is meant to break. So the baseline is empty now,
+    and past the RC1 tag an empty one is a failure: it cannot be forgotten.
+
 - 2026-12-30 — **The renderers' internals are private, and self-tests have a door of their own.** Everything public
   has to stay compatible from 1.0, so what no app needs is `private[thicket]`.
   - **The self-tests are why it was public.** They are in `example`, outside `thicket`, and reached for `Shim`,

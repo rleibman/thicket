@@ -56,6 +56,21 @@ What an app passes to the `dsl` (`Icon`, `TextRole`, `TextInput`, `ImageSource`,
 The renderers' own classes are `private[thicket]`: an app starts from `GtkApp`, `AppleApp` or
 `ThicketActivity`, and never names one.
 
+**CI checks the promise** with [MiMa](https://github.com/lightbend-labs/mima): `sbt compatibility`,
+part of `checkLinux`, compares every published module with the release in `compatibleWith`
+(`build.sbt`) and leaves out the packages in the first two rows.
+
+- **Until 1.0.0-RC1 there is no baseline,** so it passes without comparing anything. After that
+  tag it fails until `compatibleWith` names a release.
+- **To compare with something else:** `sbt -Dthicket.compatibleWith=<version> compatibility`; a
+  version from `publishLocal` works.
+- **A break that is meant** gets a filter in `build.sbt`, with its reason, and a line in the
+  changelog.
+- **A new module** has no earlier release, so it sets `mimaPreviousArtifacts := Set.empty`
+  until its first one.
+- **What it can't see:** a change in behaviour, and source that no longer compiles against a
+  binary that still links. The sbt plugin is not compared.
+
 Neither is an accident — that pressure is what stops a widget silently doing nothing on one
 platform — but it does mean "we only added something" is not automatically compatible.
 
@@ -211,6 +226,7 @@ None of it goes in the repository; `.gitignore` refuses `*.asc`, `*.gpg` and `.e
    version fails for anyone who copies it — measured: until 2026-11-12 all three defaulted to
    `0.1.0`, which was never published, and the GTK template failed to resolve
    `sbt-thicket_sbt2_3:0.1.0` with empty caches.
+7. From 1.0.0-RC1 on, set `compatibleWith` in `build.sbt` to the new version, in the same PR (§14.2).
 
 ### How many files a release costs
 
