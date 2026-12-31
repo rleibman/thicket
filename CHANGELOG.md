@@ -55,6 +55,7 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 
 ### On a phone
 
+- **Fixed on iPhone:** a page opened while the one before it was still sliding away was closed again.
 - **The keyboard no longer covers what you type.** On iPhone, a `Scroll`, a `LazyColumn` or a `TextArea`
   makes room for it and the field with the focus is scrolled into view; a drag down onto the keyboard
   puts it away. On Android the screen ends where the keyboard starts, for an app on `ThicketActivity`.

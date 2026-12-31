@@ -864,12 +864,59 @@ object GallerySelfTest {
               AppleInspect.liveRowCallbacks == rowsBefore && AppleInspect.liveTables == tablesBefore,
               s"row callbacks $rowsBefore -> ${AppleInspect.liveRowCallbacks}, tables $tablesBefore -> ${AppleInspect.liveTables}"
             )
-            done()
+            pushDuringPop(done)
           }
         }
       }
     }
   }
+
+  /** A page pushed while the pop before it is still animating stays, whether or not the popped page had finished
+    * arriving. Looked at for a while afterwards: what loses a page can come after it is first shown.
+    */
+  private def pushDuringPop(done: () => Unit): Unit =
+    Gallery.currentNav.foreach { nav =>
+      def state = s"${nav.routes.now.length}/${AppleInspect.pagesDepth}/${AppleInspect.pageShown}"
+      def watch(
+        left: Int,
+        seen: List[String]
+      )(
+        k: List[String] => Unit
+      ): Unit =
+        if left == 0 then k(seen.reverse)
+        else
+          AppleApp.postToUiAfter(50)(() =>
+            watch(left - 1, if seen.headOption.contains(state) then seen else state :: seen)(k)
+          )
+      def round(
+        name:    String,
+        arrived: => Boolean
+      )(
+        next: () => Unit
+      ): Unit =
+        eventually(3000)(AppleInspect.pageShown == 0) { _ =>
+          nav.push(Gallery.Route.Big)
+          eventually(3000)(arrived) { _ =>
+            nav.pop()
+            eventually(3000)(AppleInspect.pagesDepth == 1) { _ =>
+              val from = state
+              nav.push(Gallery.Route.Big)
+              watch(40, Nil) { seen =>
+                check(
+                  s"a page pushed while the last one is still leaving stays: $name",
+                  nav.routes.now.length == 2 && AppleInspect.pageShown == 1,
+                  s"wanted/held/shown: $from, then ${seen.mkString(" ")}"
+                )
+                if nav.routes.now.length > 1 then nav.pop()
+                eventually(3000)(AppleInspect.pageShown == 0)(_ => next())
+              }
+            }
+          }
+        }
+      round("one that had arrived", AppleInspect.pageShown == 1)(() =>
+        round("one that had not", AppleInspect.pagesDepth == 2)(done)
+      )
+    }
 
   private type H = AppleInspect.Handle
 
