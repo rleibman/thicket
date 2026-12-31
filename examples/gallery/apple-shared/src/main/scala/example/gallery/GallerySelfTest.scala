@@ -271,7 +271,9 @@ object GallerySelfTest {
                 cameraChecks(() =>
                   previewChecks(() =>
                     shareChecks(() =>
-                      clipboardChecks(() => pickerChecks(() => sheet(all)(() => bigList(() => finish()))))
+                      clipboardChecks(() =>
+                        pickerChecks(() => sheet(all)(() => bigList(() => listSections(() => finish()))))
+                      )
                     )
                   )
                 )
@@ -917,6 +919,70 @@ object GallerySelfTest {
         round("one that had not", AppleInspect.pagesDepth == 2)(done)
       )
     }
+
+  /** Section headings: UITableView's own, and NSTableView's group rows. Rows keep their numbers either way. */
+  private def listSections(done: () => Unit): Unit =
+    // The list before this one is still on its way out.
+    eventually(3000)(AppleInspect.pageShown == 0)(_ => sectionsPage(done))
+
+  private def sectionsPage(done: () => Unit): Unit = {
+    val rowsBefore = AppleInspect.liveRowCallbacks
+    Gallery.currentNav.foreach(_.push(Gallery.Route.Sections))
+    def tableOf(h: AppleInspect.Handle): Option[AppleInspect.Handle] =
+      if AppleInspect.renderer.materialisedRows(h) > 0 then Some(h)
+      else AppleInspect.children(h).flatMap(tableOf).headOption
+    def table = tableOf(AppleInspect.rootHandle)
+    def texts(h:     Option[AppleInspect.Handle]) = h.map(AppleInspect.allTexts).getOrElse(Nil).mkString
+    def row(i:       Int) = texts(table.flatMap(AppleInspect.rowView(_, i)))
+    def heading(i:   Int) = texts(table.flatMap(AppleInspect.headingView(_, i)))
+    def click(label: String) = buttonIn(AppleInspect.all(AppleInspect.rootHandle), label).foreach(AppleInspect.click)
+
+    eventually(3000)(row(0).nonEmpty && heading(1).nonEmpty) { _ =>
+      val shown = List(heading(0), row(0), heading(1), row(1), row(3), heading(2), row(4))
+      check(
+        "a list with sections shows a heading before each one's rows",
+        shown == List("", "Loose book", "Shelf 1", "Book 1", "Book 3", "Shelf 2", "Book 4"),
+        shown.toString
+      )
+      // From the platform's own geometry: each heading is between the rows it divides. A page still on its way in is
+      // not in the window yet, and has no positions there.
+      def tops =
+        List(
+          table.flatMap(AppleInspect.rowView(_, 0)),
+          table.flatMap(AppleInspect.headingView(_, 1)),
+          table.flatMap(AppleInspect.rowView(_, 1)),
+          table.flatMap(AppleInspect.rowView(_, 3)),
+          table.flatMap(AppleInspect.headingView(_, 2)),
+          table.flatMap(AppleInspect.rowView(_, 4))
+        ).flatten.map(AppleInspect.frame(_)._2)
+      def inOrder = tops.length == 6 && tops == tops.distinct.sorted
+      eventually(3000)(inOrder) { _ =>
+        check("and above them on screen", inOrder, tops.toString)
+        click("Rename the first shelf")
+        eventually(3000)(heading(1) == "Shelf A") { _ =>
+          check(
+            "a heading follows its text",
+            heading(1) == "Shelf A" && row(1) == "Book 1",
+            s"${heading(1)}, ${row(1)}"
+          )
+          click("Clear the first shelf")
+          eventually(3000)(heading(1) == "Shelf 2") { _ =>
+            val now = List(heading(1), row(0), row(1), row(3), heading(2))
+            check(
+              "a section goes with its last row",
+              now == List("Shelf 2", "Loose book", "Book 4", "Book 6", "Shelf 3"),
+              now.toString
+            )
+            Gallery.currentNav.foreach(_.pop())
+            eventually(3000)(AppleInspect.pagesDepth == 1 && AppleInspect.liveRowCallbacks == rowsBefore) { _ =>
+              check("leaving it releases its row callback", AppleInspect.liveRowCallbacks == rowsBefore)
+              done()
+            }
+          }
+        }
+      }
+    }
+  }
 
   private type H = AppleInspect.Handle
 

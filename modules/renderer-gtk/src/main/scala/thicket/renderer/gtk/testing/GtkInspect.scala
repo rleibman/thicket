@@ -122,7 +122,8 @@ object GtkInspect {
   /** CSS providers on the display, one per live themed widget; it must fall when themed widgets go. */
   def liveCssProviders: Int = Handles.cssProvidersLive.get()
 
-  /** Bind, unbind and teardown callbacks held for mounted LazyColumns — three each. */
+  /** Bind, unbind and teardown callbacks held for mounted LazyColumns — three each, and two more for one with headings.
+    */
   def liveListBinders: Int = Handles.listBinderCount
 
   /** Whether the pointer still refers to a live `GtkWidget`.
@@ -188,6 +189,9 @@ object GtkInspect {
       gtk_entry_get_input_hints(e).asInstanceOf[CUnsignedInt].toLong
     )
   }
+
+  /** Whether it is really drawn: visible itself, and in nothing hidden. */
+  def isMapped(widget: Ptr[GtkWidget]): Boolean = gtk_widget_get_mapped(widget).asInstanceOf[CInt] != 0
 
   def isVisible(widget: Ptr[GtkWidget]): Boolean = gtk_widget_get_visible(widget).asInstanceOf[CInt] != 0
 

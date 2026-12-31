@@ -596,11 +596,11 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
           //
           // So ask once the view is actually in the hierarchy. Measured: without this the
           // listener is never called, which the self-test's inset check is what caught.
-          if handle.isAttachedToWindow then handle.requestApplyInsets()
+          if handle.isAttachedToWindow then askForInsets(handle)
           else
             handle.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener {
 
-              def onViewAttachedToWindow(v: View): Unit = v.requestApplyInsets()
+              def onViewAttachedToWindow(v: View): Unit = askForInsets(v)
 
               def onViewDetachedFromWindow(v: View): Unit = ()
 
@@ -784,7 +784,7 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
         val p = dp(v)
         basePadding(handle) = p
         // With a safe area, the insets listener owns the padding: it adds the insets to this.
-        if safeAreas.contains(handle) then handle.requestApplyInsets()
+        if safeAreas.contains(handle) then askForInsets(handle)
         else handle.setPadding(p, p, p, p)
 
       case Prop.Spacing(v) =>
@@ -984,6 +984,23 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
   private val grows = perView[View, Boolean]
   private val basePadding = perView[View, Int]
   private val safeAreas = perViewSet
+
+  /** The insets last given to the pages, for a view among them; `None` for one in a window of its own, such as a
+    * Sheet's. Set by [[ThicketActivity]].
+    */
+  private[android] var pageInsets: View => Option[WindowInsets] = _ => None
+
+  /** Have a safe area told its insets.
+    *
+    * `requestApplyInsets` alone is not enough below a title bar: the platform's `ActionBarOverlayLayout` passes insets
+    * on to the content only when they differ from the last ones. So a page pushed later, or a view shown later, asked
+    * and was never answered, and was drawn under the bar.
+    */
+  private def askForInsets(v: View): Unit =
+    pageInsets(v) match {
+      case Some(insets) => v.dispatchApplyWindowInsets(insets)
+      case None         => v.requestApplyInsets()
+    }
 
   /** Grow is "along the parent's main axis", so it waits for a parent. It used to be applied at create time, always as
     * `width = 0`: a grown child of a *vertical* Column was zero pixels wide, and the ZStack and Grid guards tested a
@@ -1284,8 +1301,11 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
   override def createVirtualList(source: RowSource[View]): View = {
     val list = ListView(context)
 
+    // Rows and headings are one list of places here.
+    def sections = source.sections
+
     val adapter = new BaseAdapter {
-      def getCount:          Int = source.count
+      def getCount:          Int = sections.placeCount
       def getItem(i:   Int): Object = Integer.valueOf(i)
       def getItemId(i: Int): Long = i.toLong
 
@@ -1294,15 +1314,43 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
         convertView: View,
         parent:      ViewGroup
       ): View =
-        // Handing `convertView` back to the framework is what turns a scroll into a few
-        // property writes: it re-binds that row's signal rather than building widgets.
-        ErrorSink.catching(View(context))(source.bind(position, Option(convertView)))
+        ErrorSink.catching(View(context))(sections.at(position) match {
+          // Handing `convertView` back to the framework is what turns a scroll into a few
+          // property writes: it re-binds that row's signal rather than building widgets.
+          case Right(row)  => source.bind(row, Option(convertView))
+          case Left(title) =>
+            val heading = convertView match {
+              case t: TextView => t
+              case _ => listHeading()
+            }
+            heading.setText(title)
+            heading
+        })
+
+      // ListView keeps the two kinds apart when it recycles, so a row is never handed a
+      // heading's view to re-bind.
+      override def getViewTypeCount:        Int = 2
+      override def getItemViewType(i: Int): Int = if sections.at(i).isLeft then 1 else 0
+      // A heading is not a row: the list draws no divider beside it, and does not press it.
+      override def areAllItemsEnabled: Boolean = !sections.nonEmpty
+      override def isEnabled(i: Int):  Boolean = sections.at(i).isRight
     }
 
     list.setAdapter(adapter)
     // The platform draws its own dividers here, so rows need not supply them.
     source.onInvalidate(() => adapter.notifyDataSetChanged())
     list
+  }
+
+  /** A list's section heading, in the platform's own style for one. */
+  private def listHeading(): TextView = {
+    val t = TextView(context, null, _root_.android.R.attr.listSeparatorTextViewStyle)
+    // The style writes in capitals and starts further in than the rows; the text is the app's, and lines up with them.
+    t.setAllCaps(false)
+    t.setPaddingRelative(0, t.getPaddingTop, t.getPaddingEnd, t.getPaddingBottom)
+    // A screen reader can then jump from heading to heading.
+    if Build.VERSION.SDK_INT >= Build.VERSION_CODES.P then t.setAccessibilityHeading(true)
+    t
   }
 
   /** Every call into app code from a listener goes through here: an exception escaping an Android listener kills the

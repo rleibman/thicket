@@ -27,6 +27,8 @@ import sn.gnome.gobject.internal.*
 import sn.gnome.glib.internal.{gchar, gpointer}
 import sn.gnome.glib.internal.{GSourceFunc, g_idle_add}
 import sn.gnome.gio.internal.{GAsyncReadyCallback, GCancellable, g_cancellable_cancel, g_cancellable_new}
+import sn.gnome.gio.internal.{GListModel, GListStore, g_list_model_get_item, g_list_model_get_n_items}
+import sn.gnome.gio.internal.{g_list_store_append, g_list_store_new, g_list_store_splice}
 
 /** GTK4 implementation of [[Renderer]]. */
 final private[thicket] class GtkRenderer extends Renderer {
@@ -1521,8 +1523,10 @@ final private[thicket] class GtkRenderer extends Renderer {
   override def createVirtualList(source: RowSource[Ptr[GtkWidget]]): Ptr[GtkWidget] = {
     // GtkListView wants a GListModel. A GtkStringList of placeholders is the cheapest one
     // available from these bindings: it gives the view a row count, and the strings are
-    // never displayed — the factory below supplies the actual widgets.
-    val model = gtk_string_list_new(null)
+    // never displayed — the factory below supplies the actual widgets. One string list per
+    // section, flattened into one: GtkFlattenListModel tells the view where sections begin.
+    val parts = g_list_store_new(gtk_string_list_get_type())
+    val model = gtk_flatten_list_model_new(parts.asInstanceOf[Ptr[GListModel]])
 
     val factory = gtk_signal_list_item_factory_new()
 
@@ -1570,7 +1574,7 @@ final private[thicket] class GtkRenderer extends Renderer {
         Handles.connect(factory, signal, Handles.listBindPtr, id)
     }
 
-    val selection = gtk_no_selection_new(model.asInstanceOf[Ptr[sn.gnome.gio.internal.GListModel]])
+    val selection = gtk_no_selection_new(model.asInstanceOf[Ptr[GListModel]])
     val view = gtk_list_view_new(selection.asInstanceOf[Ptr[GtkSelectionModel]], factory)
     gtk_list_view_set_show_separators(view.asInstanceOf[Ptr[GtkListView]], Handles.gbool(true))
 
@@ -1586,21 +1590,67 @@ final private[thicket] class GtkRenderer extends Renderer {
     kinds(scroller) = WidgetKind.Scroll
     setterParent(view) = scroller
 
-    virtualModels(scroller) = model
     virtualBinders(scroller) = Seq(binderId, unbinderId, teardownId)
-    syncModel(model, source.count)
+
+    // The headings on screen, re-titled when the data changes for the reason rows are re-bound.
+    val headings = mutable.Set.empty[Ptr[GtkListHeader]]
+    def bindHeading(header: Ptr[GtkListHeader]): Unit = {
+      val title = source.sections.sectionOf(toInt(gtk_list_header_get_start(header))).fold("")(_.title)
+      val label = Option(gtk_list_header_get_child(header)).getOrElse {
+        val l = gtk_label_new(null)
+        Zone(gtk_widget_add_css_class(l, c"heading"))
+        gtk_widget_set_halign(l, GtkAlign.GTK_ALIGN_START)
+        gtk_list_header_set_child(header, l)
+        l
+      }
+      Zone(gtk_label_set_text(label.asInstanceOf[Ptr[GtkLabel]], toCString(title)))
+      // The header's own widget, with its padding: a section without a title takes no room.
+      Option(gtk_widget_get_parent(label)).foreach(gtk_widget_set_visible(_, Handles.gbool(title.nonEmpty)))
+      headings += header
+    }
+    var headed = false
+    // Only a list with headings has the factory, so one without keeps nothing more alive.
+    def setHeaded(now: Boolean): Unit =
+      if now != headed then {
+        headed = now
+        if now then {
+          val bindId = Handles.registerListBinder(h => bindHeading(h.asInstanceOf[Ptr[GtkListHeader]]))
+          val unbindId = Handles.registerListBinder(h => headings -= h.asInstanceOf[Ptr[GtkListHeader]])
+          virtualBinders(scroller) = virtualBinders(scroller) ++ Seq(bindId, unbindId)
+          val headerFactory = gtk_signal_list_item_factory_new()
+          Zone {
+            Handles.connect(headerFactory, "bind", Handles.listBindPtr, bindId)
+            Handles.connect(headerFactory, "unbind", Handles.listBindPtr, unbindId)
+          }
+          gtk_list_view_set_header_factory(view.asInstanceOf[Ptr[GtkListView]], headerFactory)
+          // The view has its own reference now, unlike `gtk_list_view_new`, which takes ours.
+          g_object_unref(headerFactory.asInstanceOf[gpointer])
+        } else {
+          gtk_list_view_set_header_factory(view.asInstanceOf[Ptr[GtkListView]], null)
+          headings.clear()
+          val (rows, headers) = virtualBinders(scroller).splitAt(3)
+          headers.foreach(Handles.release)
+          virtualBinders(scroller) = rows
+        }
+      }
+
+    def sync(): Unit = {
+      val sections = source.sections
+      syncSections(parts, sections)
+      setHeaded(sections.nonEmpty)
+    }
+    sync()
     // The count first — GTK unbinds whatever fell off the end — then every row still bound is
     // re-bound to whatever its position now holds. It used to do only the first, so an edit
     // that kept the count, or a delete above the rows on screen, left them showing old data
     // (review 2026-10-20, P1-3). O(rows bound), not O(rows).
     source.onInvalidate { () =>
-      syncModel(model, source.count)
+      sync()
       bound.toList.foreach(bindItem)
+      headings.toList.foreach(bindHeading)
     }
     scroller
   }
-
-  private val virtualModels = perHandle[Ptr[GtkStringList]]
 
   /** Rows the renderer holds a reference on, so they survive GTK freeing the list item that showed them. */
   private val rowRefs = perHandleSet
@@ -1610,6 +1660,43 @@ final private[thicket] class GtkRenderer extends Renderer {
     */
   private val virtualBinders = perHandle[Seq[Long]]
 
+  /** One string list per section, each as long as its section. Sections are matched by position: what a row or a
+    * heading shows is re-bound after every change anyway, so only the lengths matter.
+    */
+  private def syncSections(
+    parts:    Ptr[GListStore],
+    sections: RowSections
+  ): Unit = {
+    val starts = if sections.sections.isEmpty then IndexedSeq(0) else sections.sections.map(_.start)
+    val lengths = starts
+      .zip(starts.drop(1) :+ sections.rowCount).map(
+        (
+          from,
+          until
+        ) => until - from
+      )
+    val asModel = parts.asInstanceOf[Ptr[GListModel]]
+    val had = toInt(g_list_model_get_n_items(asModel))
+    if had > lengths.length then
+      g_list_store_splice(parts, toGuint(lengths.length), toGuint(had - lengths.length), null, toGuint(0))
+    lengths.zipWithIndex.foreach {
+      (
+        length,
+        i
+      ) =>
+        if i < had then {
+          val part = g_list_model_get_item(asModel, toGuint(i))
+          syncModel(part.asInstanceOf[Ptr[GtkStringList]], length)
+          g_object_unref(part)
+        } else {
+          val part = gtk_string_list_new(null)
+          syncModel(part, length)
+          g_list_store_append(parts, part.asInstanceOf[gpointer])
+          g_object_unref(part.asInstanceOf[gpointer])
+        }
+    }
+  }
+
   /** Make the model's length match the data. The strings are placeholders; only the count matters, because the factory
     * supplies every widget.
     */
@@ -1618,8 +1705,8 @@ final private[thicket] class GtkRenderer extends Renderer {
     count: Int
   ): Unit = {
     val current = toInt(
-      sn.gnome.gio.internal.g_list_model_get_n_items(
-        model.asInstanceOf[Ptr[sn.gnome.gio.internal.GListModel]]
+      g_list_model_get_n_items(
+        model.asInstanceOf[Ptr[GListModel]]
       )
     )
     if count > current then

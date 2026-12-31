@@ -17,7 +17,7 @@
 package thicket.core
 
 import thicket.testing.TestRenderer
-import thicket.renderer.spi.Reconciler
+import thicket.renderer.spi.{Reconciler, RowSection, RowSections}
 import zio.test.*
 import thicket.signals.Checks
 
@@ -69,6 +69,59 @@ object VirtualSpec extends ZIOSpecDefault {
         chk.yes(r.createCount <= 6, s"materialised ${r.createCount} widgets for a 10 000-row list")
         o.dispose()
         chk.result
+      },
+      test("sections: headings follow the data, and rows keep their numbers") {
+        val chk = Checks()
+        val o = Owner(); given Owner = o
+        val r = TestRenderer()
+        r.virtualising = true
+        val data = Var(Seq(Item(1, "loose"), Item(2, "a1"), Item(3, "a2"), Item(4, "b1")))
+        val mounted = Reconciler.mount(
+          r,
+          LazyColumn(
+            data,
+            _.id,
+            section = i => if i.title.startsWith("a") then "A" else if i.title.startsWith("b") then "B" else ""
+          )(item => Label(item.map(_.title)))
+        )
+        r.scrollTo(0)
+        chk.eq(r.rowHeadings, Seq("A" -> 1, "B" -> 3), "a blank section has no heading")
+        chk.eq(r.visibleRows.map(r.text), Seq("loose", "a1", "a2", "b1"))
+        data.set(data.now.filterNot(_.id == 3))
+        chk.eq(r.rowHeadings, Seq("A" -> 1, "B" -> 2), "after a row goes")
+        mounted.dispose()
+        chk.eq(r.rowHeadings, Nil, "none once the list is gone")
+        o.dispose()
+        chk.result
+      },
+      test("sections: on a renderer that mounts every row, headings are labels among them") {
+        val chk = Checks()
+        val o = Owner(); given Owner = o
+        val r = TestRenderer()
+        val data = Var(Seq(Item(1, "a"), Item(2, "b"), Item(3, "a")))
+        val mounted = Reconciler.mount(
+          r,
+          LazyColumn(data, _.id, section = _.title.toUpperCase)(item => Label(item.map(i => s"${i.id}${i.title}")))
+        )
+        def shown = r.nodes(mounted.handles.head).children.toSeq.map(r.text)
+        chk.eq(shown, Seq("A", "1a", "B", "2b", "A", "3a"), "a repeated heading is drawn twice")
+        val built = r.createCount
+        data.set(Seq(Item(1, "a"), Item(3, "a"), Item(2, "b")))
+        chk.eq(shown, Seq("A", "1a", "3a", "B", "2b"))
+        chk.eq(r.createCount, built, "moved, not rebuilt")
+        o.dispose()
+        chk.result
+      },
+      test("RowSections: places in a flat list") {
+        val s = RowSections.of(Seq("", "x", "x", "", "y"))
+        assertTrue(
+          s.placeCount == 7,
+          (0 until 7).map(s.at) == Seq(Right(0), Left("x"), Right(1), Right(2), Right(3), Left("y"), Right(4)),
+          s.sectionOf(3).contains(RowSection("", 3)),
+          !RowSections.of(Seq("", "")).nonEmpty,
+          RowSections.of(Seq("", "")).sections.isEmpty,
+          RowSections.of(Nil).placeCount == 0
+        )
       },
       test("scrolling recycles rows instead of building new ones") {
         val chk = Checks()

@@ -2611,6 +2611,30 @@ private final class TableSource: NSObject, UITableViewDataSource, UITableViewDel
   let cb: sui_row_cb
   let ctx: Int64
   var count: Int = 0
+  /// The sections shown, and those for the next reload. None is one section without a heading.
+  var sections: [RowSection] = []
+  var nextSections: [RowSection] = []
+
+  func reload(count: Int) {
+    self.count = count
+    sections = nextSections
+    nextSections = []
+  }
+
+  func numberOfSections(in tableView: UITableView) -> Int { max(sections.count, 1) }
+
+  func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+    guard section < sections.count, !sections[section].title.isEmpty else { return nil }
+    return sections[section].title
+  }
+
+  private func start(of section: Int) -> Int { section < sections.count ? sections[section].start : 0 }
+
+  func indexPath(ofRow row: Int) -> IndexPath {
+    let section = sections.lastIndex { $0.start <= row } ?? 0
+    return IndexPath(row: row - start(of: section), section: section)
+  }
+
   /// Row views the table was handed that it did not already hold, and how many of those it
   /// has handed back. Counts, not a set of identities: a freed view's address is reused.
   var built = 0
@@ -2621,7 +2645,10 @@ private final class TableSource: NSObject, UITableViewDataSource, UITableViewDel
     self.ctx = ctx
   }
 
-  func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { count }
+  func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+    let end = section + 1 < sections.count ? sections[section + 1].start : count
+    return end - start(of: section)
+  }
 
   func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
     let cell = (tableView.dequeueReusableCell(withIdentifier: rowId) as? RowCell)
@@ -2631,7 +2658,7 @@ private final class TableSource: NSObject, UITableViewDataSource, UITableViewDel
     // Whatever this cell last hosted is the recycled view.
     let previous = cell.hosted
     let recycledPtr = previous.map { Unmanaged.passUnretained($0).toOpaque() }
-    guard let produced = cb(ctx, Int32(indexPath.row), recycledPtr) else { return cell }
+    guard let produced = cb(ctx, Int32(start(of: indexPath.section) + indexPath.row), recycledPtr) else { return cell }
     let v = Unmanaged<UIView>.fromOpaque(produced).takeUnretainedValue()
 
     // Re-binding usually returns the same view, in which case re-pinning it would add a
@@ -2692,6 +2719,12 @@ private final class RowCell: UITableViewCell {
   }
 }
 
+/// The rows from `start` up to the next section's; a blank title has no heading.
+private struct RowSection {
+  let title: String
+  let start: Int
+}
+
 private let rowId = "sui_row"
 private var tableSources: [ObjectIdentifier: TableSource] = [:]
 
@@ -2717,8 +2750,27 @@ private func table(of h: UnsafeMutableRawPointer) -> (UITableView, TableSource)?
 @_cdecl("sui_table_reload")
 public func sui_table_reload(_ h: UnsafeMutableRawPointer, _ count: Int32) {
   guard let (t, s) = table(of: h) else { return }
-  s.count = Int(count)
+  s.reload(count: Int(count))
   t.reloadData()
+}
+
+@_cdecl("sui_table_add_section")
+public func sui_table_add_section(
+  _ h: UnsafeMutableRawPointer, _ title: UnsafePointer<CChar>, _ start: Int32
+) {
+  guard let (_, s) = table(of: h) else { return }
+  s.nextSections.append(RowSection(title: String(cString: title), start: Int(start)))
+}
+
+@_cdecl("sui_table_heading_view")
+public func sui_table_heading_view(_ h: UnsafeMutableRawPointer, _ section: Int32) -> UnsafeMutableRawPointer? {
+  guard let (t, s) = table(of: h), section >= 0, Int(section) < s.sections.count else { return nil }
+  t.layoutIfNeeded()
+  func label(in v: UIView) -> UILabel? {
+    (v as? UILabel) ?? v.subviews.lazy.compactMap(label).first
+  }
+  guard let header = t.headerView(forSection: Int(section)), let l = label(in: header) else { return nil }
+  return Unmanaged.passUnretained(l).toOpaque()
 }
 
 @_cdecl("sui_table_materialised")
@@ -2736,7 +2788,7 @@ public func sui_table_discarded(_ h: UnsafeMutableRawPointer) -> Int32 {
 @_cdecl("sui_table_scroll_to")
 public func sui_table_scroll_to(_ h: UnsafeMutableRawPointer, _ row: Int32) {
   guard let (t, s) = table(of: h), row >= 0, Int(row) < s.count else { return }
-  t.scrollToRow(at: IndexPath(row: Int(row), section: 0), at: .top, animated: false)
+  t.scrollToRow(at: s.indexPath(ofRow: Int(row)), at: .top, animated: false)
   t.layoutIfNeeded()
 }
 
@@ -2758,9 +2810,9 @@ public func sui_table_live() -> Int32 {
 /// nil for a row UITableView is not showing, and asking never makes it bind one.
 @_cdecl("sui_table_row_view")
 public func sui_table_row_view(_ h: UnsafeMutableRawPointer, _ row: Int32) -> UnsafeMutableRawPointer? {
-  guard let (t, _) = table(of: h), row >= 0, Int(row) < t.numberOfRows(inSection: 0) else { return nil }
+  guard let (t, s) = table(of: h), row >= 0, Int(row) < s.count else { return nil }
   t.layoutIfNeeded()
-  guard let v = t.cellForRow(at: IndexPath(row: Int(row), section: 0))?.contentView.subviews.first
+  guard let v = t.cellForRow(at: s.indexPath(ofRow: Int(row)))?.contentView.subviews.first
   else { return nil }
   return Unmanaged.passUnretained(v).toOpaque()
 }

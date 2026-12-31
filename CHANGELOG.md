@@ -13,6 +13,12 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
   would (`typeText`, `tap`, `choose`, `shows`), with no device or window and any test library. `TestScreen.app` does
   the same for a whole app, with its navigation and title bar ([README](README.md#testing-a-screen)).
 
+### Lists
+
+- **Section headings:** `LazyColumn(meals, _.id, section = _.day)` puts a heading wherever that text changes, drawn
+  the platform's own way. On iPhone and Mac the heading stays at the top while its rows scroll. Items whose section
+  is blank are under none.
+
 ### The API that 1.0 promises
 
 - **The renderer contract is in a package of its own,** `thicket.renderer.spi`: `Prop`, `WidgetKind`,
@@ -56,6 +62,8 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 ### On a phone
 
 - **Fixed on iPhone:** a page opened while the one before it was still sliding away was closed again.
+- **Fixed on Android:** `.safeArea()` works on a page opened later, and on anything shown later. It was drawn under
+  the title bar.
 - **The keyboard no longer covers what you type.** On iPhone, a `Scroll`, a `LazyColumn` or a `TextArea`
   makes room for it and the field with the focus is scrolled into view; a drag down onto the keyboard
   puts it away. On Android the screen ends where the keyboard starts, for an app on `ThicketActivity`.

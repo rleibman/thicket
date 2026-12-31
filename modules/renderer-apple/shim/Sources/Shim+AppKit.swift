@@ -2110,6 +2110,51 @@ private final class TableSource: NSObject, NSTableViewDataSource, NSTableViewDel
   let cb: sui_row_cb
   let ctx: Int64
   var count: Int = 0
+  /// The sections shown, and those for the next reload.
+  var sections: [RowSection] = []
+  var nextSections: [RowSection] = []
+  /// NSTableView has no sections, only rows of which some are "group rows": the headings, by
+  /// their place among all the rows.
+  private var headings: [Int: String] = [:]
+  private var headingPlaces: [Int] = []
+
+  /// Rows and headings together.
+  var placeCount: Int { count + headingPlaces.count }
+
+  func reload(count: Int) {
+    self.count = count
+    sections = nextSections
+    nextSections = []
+    headings = [:]
+    headingPlaces = []
+    for s in sections where !s.title.isEmpty {
+      let place = s.start + headingPlaces.count
+      headingPlaces.append(place)
+      headings[place] = s.title
+    }
+  }
+
+  /// The number of headings before `place`, by bisection: asked for every row shown.
+  private func headingsBefore(_ place: Int) -> Int {
+    var low = 0
+    var high = headingPlaces.count
+    while low < high {
+      let mid = (low + high) / 2
+      if headingPlaces[mid] < place { low = mid + 1 } else { high = mid }
+    }
+    return low
+  }
+
+  /// Where row `row` is among rows and headings.
+  func place(ofRow row: Int) -> Int {
+    row + sections.lazy.filter { !$0.title.isEmpty && $0.start <= row }.count
+  }
+
+  /// Where section `section`'s heading is, if it has one.
+  func place(ofHeading section: Int) -> Int? {
+    guard section >= 0, section < sections.count, !sections[section].title.isEmpty else { return nil }
+    return sections[section].start + sections[..<section].filter { !$0.title.isEmpty }.count
+  }
 
   /// Row views the table was handed that it did not already hold, and how many of those it
   /// has handed back, so `sui_table_materialised` can answer with a number rather than an
@@ -2122,10 +2167,40 @@ private final class TableSource: NSObject, NSTableViewDataSource, NSTableViewDel
     self.ctx = ctx
   }
 
-  func numberOfRows(in tableView: NSTableView) -> Int { count }
+  func numberOfRows(in tableView: NSTableView) -> Int { placeCount }
 
-  func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
-    guard row >= 0, row < count else { return nil }
+  func tableView(_ tableView: NSTableView, isGroupRow row: Int) -> Bool { headings[row] != nil }
+
+  /// A heading is not something to choose. Every row stays as it was.
+  func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { headings[row] == nil }
+
+  /// The table styles the text field of a group row's cell itself.
+  private func headingCell(_ tableView: NSTableView, _ title: String) -> NSView {
+    let cell: NSTableCellView
+    if let old = tableView.makeView(withIdentifier: headingId, owner: nil) as? NSTableCellView {
+      cell = old
+    } else {
+      cell = NSTableCellView()
+      cell.identifier = headingId
+      let field = NSTextField(labelWithString: "")
+      field.translatesAutoresizingMaskIntoConstraints = false
+      cell.addSubview(field)
+      cell.textField = field
+      NSLayoutConstraint.activate([
+        field.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 4),
+        field.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor, constant: -4),
+        field.topAnchor.constraint(equalTo: cell.topAnchor, constant: 4),
+        field.bottomAnchor.constraint(equalTo: cell.bottomAnchor, constant: -4)
+      ])
+    }
+    cell.textField?.stringValue = title
+    return cell
+  }
+
+  func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row place: Int) -> NSView? {
+    guard place >= 0, place < placeCount else { return nil }
+    if let title = headings[place] { return headingCell(tableView, title) }
+    let row = place - headingsBefore(place)
     let recycled = tableView.makeView(withIdentifier: rowId, owner: nil)
     let recycledPtr = recycled.map { Unmanaged.passUnretained($0).toOpaque() }
     guard let produced = cb(ctx, Int32(row), recycledPtr) else { return nil }
@@ -2138,7 +2213,14 @@ private final class TableSource: NSObject, NSTableViewDataSource, NSTableViewDel
   }
 }
 
+/// The rows from `start` up to the next section's; a blank title has no heading.
+private struct RowSection {
+  let title: String
+  let start: Int
+}
+
 private let rowId = NSUserInterfaceItemIdentifier("sui_row")
+private let headingId = NSUserInterfaceItemIdentifier("sui_heading")
 private var tableSources: [ObjectIdentifier: TableSource] = [:]
 
 @_cdecl("sui_create_table")
@@ -2186,8 +2268,27 @@ private func table(of h: UnsafeMutableRawPointer) -> (NSTableView, TableSource)?
 @_cdecl("sui_table_reload")
 public func sui_table_reload(_ h: UnsafeMutableRawPointer, _ count: Int32) {
   guard let (t, s) = table(of: h) else { return }
-  s.count = Int(count)
+  s.reload(count: Int(count))
   t.reloadData()
+}
+
+@_cdecl("sui_table_add_section")
+public func sui_table_add_section(
+  _ h: UnsafeMutableRawPointer, _ title: UnsafePointer<CChar>, _ start: Int32
+) {
+  guard let (_, s) = table(of: h) else { return }
+  s.nextSections.append(RowSection(title: String(cString: title), start: Int(start)))
+}
+
+@_cdecl("sui_table_heading_view")
+public func sui_table_heading_view(_ h: UnsafeMutableRawPointer, _ section: Int32) -> UnsafeMutableRawPointer? {
+  guard let (t, s) = table(of: h), let place = s.place(ofHeading: Int(section)) else { return nil }
+  t.layoutSubtreeIfNeeded()
+  guard NSLocationInRange(place, t.rows(in: t.visibleRect)),
+        let cell = t.view(atColumn: 0, row: place, makeIfNecessary: false) as? NSTableCellView,
+        let field = cell.textField
+  else { return nil }
+  return Unmanaged.passUnretained(field).toOpaque()
 }
 
 @_cdecl("sui_table_materialised")
@@ -2205,7 +2306,7 @@ public func sui_table_discarded(_ h: UnsafeMutableRawPointer) -> Int32 {
 @_cdecl("sui_table_scroll_to")
 public func sui_table_scroll_to(_ h: UnsafeMutableRawPointer, _ row: Int32) {
   guard let (t, s) = table(of: h), row >= 0, Int(row) < s.count else { return }
-  t.scrollRowToVisible(Int(row))
+  t.scrollRowToVisible(s.place(ofRow: Int(row)))
   t.enclosingScrollView?.layoutSubtreeIfNeeded()
   t.layoutSubtreeIfNeeded()
 }
@@ -2228,10 +2329,11 @@ public func sui_table_live() -> Int32 {
 /// false, so asking never makes the table bind a row it would not otherwise show.
 @_cdecl("sui_table_row_view")
 public func sui_table_row_view(_ h: UnsafeMutableRawPointer, _ row: Int32) -> UnsafeMutableRawPointer? {
-  guard let (t, _) = table(of: h), row >= 0, Int(row) < t.numberOfRows else { return nil }
+  guard let (t, s) = table(of: h), row >= 0, Int(row) < s.count else { return nil }
   t.layoutSubtreeIfNeeded()
-  guard NSLocationInRange(Int(row), t.rows(in: t.visibleRect)),
-        let v = t.view(atColumn: 0, row: Int(row), makeIfNecessary: false)
+  let place = s.place(ofRow: Int(row))
+  guard NSLocationInRange(place, t.rows(in: t.visibleRect)),
+        let v = t.view(atColumn: 0, row: place, makeIfNecessary: false)
   else { return nil }
   return Unmanaged.passUnretained(v).toOpaque()
 }

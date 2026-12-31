@@ -72,6 +72,15 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-30 — **A list's sections are a function of each item, `section = _.day`, not a list of lists.** The items
+  stay one keyed list, so moving one to another section is a change of its data, and `RowSource` keeps numbering rows
+  as before: the headings are extra information (`RowSections`), which a renderer may ignore.
+  - **No sorting:** a heading appears wherever the text changes, so an unsorted list repeats one. Sorting would hide
+    the order the app chose.
+  - **GTK needs 4.12** for `gtk_list_view_set_header_factory`. The sections come from a `GtkFlattenListModel` over one
+    placeholder list each, since `GtkStringList` has none of its own.
+  - **Android's headings do not float.** `ListView` has no such thing, and Material's lists do not do it either.
+
 - 2026-12-30 — **The test kit is `TestScreen`, in `thicket-core`, and `TestRenderer` stays private.** It finds
   controls by what a person sees or a screen reader says, never by widget kind or handle, so the promise covers a
   small API and the renderer contract can still change under it.
