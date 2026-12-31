@@ -24,6 +24,12 @@
 void sui_app_start(int32_t width, int32_t height, const char *title,
                    sui_void_cb ready, int64_t ctx);
 sui_handle sui_root_view(void);
+/* The user followed a link to the app. One that started the app is kept, and told at once. */
+void sui_on_link(sui_text_cb cb, int64_t ctx);
+/* The open screens, for the system to keep while the app is closed in the background. UIKit only. */
+void sui_set_screens(const char *screens);
+/* What sui_set_screens was last given before the system closed the app; null when it starts afresh. */
+const char *sui_saved_screens(void);
 /* Which toolkit this shim was built for: "appkit" or "uikit". A string that lives as
    long as the process, not the scratch buffer. The renderer's `platform` (#79). */
 const char *sui_platform(void);

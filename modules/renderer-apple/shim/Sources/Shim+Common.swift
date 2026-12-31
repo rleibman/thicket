@@ -219,3 +219,24 @@ func inkSpan(_ image: CGImage) -> (Double, Double)? {
   guard hi >= 0 else { return nil }
   return (Double(lo) / Double(w), Double(hi + 1) / Double(w))
 }
+
+// MARK: - links to the app
+
+private var linkHandler: TextEdit?
+/// Links that came before Scala could take them: the one the app was started with.
+private var waitingLinks: [String] = []
+
+func openLink(_ link: String) {
+  guard let h = linkHandler else {
+    waitingLinks.append(link)
+    return
+  }
+  link.withCString { h.cb(h.ctx, $0) }
+}
+
+func onLink(_ h: TextEdit) {
+  linkHandler = h
+  let waiting = waitingLinks
+  waitingLinks = []
+  waiting.forEach(openLink)
+}

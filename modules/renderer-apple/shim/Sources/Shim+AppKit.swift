@@ -1025,6 +1025,21 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     ready?(ctx)
   }
 
+  /// A link of one of the schemes in the bundle's Info.plist.
+  func application(_ app: NSApplication, open urls: [URL]) {
+    urls.forEach { openLink($0.absoluteString) }
+  }
+
+  /// A web address of a site that names this app (associated domains).
+  func application(
+    _ app: NSApplication, continue activity: NSUserActivity,
+    restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void
+  ) -> Bool {
+    guard let url = activity.webpageURL else { return false }
+    openLink(url.absoluteString)
+    return true
+  }
+
   func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
 }
 
@@ -1063,6 +1078,21 @@ public func sui_app_start(
   w.makeKeyAndOrderFront(nil)
   app.activate(ignoringOtherApps: true)
   app.run()
+}
+
+@_cdecl("sui_on_link")
+public func sui_on_link(_ cb: @escaping sui_text_cb, _ ctx: Int64) {
+  onLink(TextEdit(cb: cb, ctx: ctx))
+}
+
+// A Mac app is not closed behind the user's back, so there is nothing to keep.
+@_cdecl("sui_set_screens")
+public func sui_set_screens(_ screens: UnsafePointer<CChar>) {
+}
+
+@_cdecl("sui_saved_screens")
+public func sui_saved_screens() -> UnsafePointer<CChar>? {
+  nil
 }
 
 @_cdecl("sui_root_view")

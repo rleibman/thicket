@@ -53,6 +53,19 @@ trait AppRoot {
     */
   def back(): Boolean
 
+  /** Opens the screen `link` leads to, on top of what is shown, so that Back returns there. False when the app has none
+    * for it. The host calls this for a link the user followed, and an app may too.
+    */
+  def open(link: String): Boolean = false
+
+  /** The addresses of the screens on the stack, bottom first, for a host to keep while the app is closed in the
+    * background. Empty when the app has no [[Links]].
+    */
+  def savedScreens: Seq[String] = Nil
+
+  /** Puts back what [[savedScreens]] gave. One the app no longer knows is left out. */
+  def restoreScreens(saved: Seq[String]): Unit = ()
+
 }
 
 object AppRoot {

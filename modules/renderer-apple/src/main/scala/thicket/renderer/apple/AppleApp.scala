@@ -78,6 +78,9 @@ object AppleApp {
       Shim.sui_image_decodes(buf, bytes.length) == 1
     }
 
+  /** Between the addresses of the screens handed to the shim: a control character no address has. */
+  private val ScreenSeparator = '\u001f'
+
   /** Fired by the shim from `applicationDidFinishLaunching`, so the window and its root view exist by the time the tree
     * is mounted.
     */
@@ -87,6 +90,10 @@ object AppleApp {
         renderer = AppleRenderer()
         given Owner = rootOwner
         val root = build
+
+        // iOS closed the app in the background: the screens it had, before the first is mounted.
+        val saved = Shim.sui_saved_screens()
+        if saved != null then root.restoreScreens(fromCString(saved).split(ScreenSeparator).toSeq.filter(_.nonEmpty))
 
         // The stack is rendered the platform's way (`AppRoot.pages`): a navigation
         // controller on iOS, a sidebar on macOS. Each page is mounted once and stays mounted
@@ -108,6 +115,19 @@ object AppleApp {
         // Native chrome, driven from AppRoot rather than drawn into the element tree: the
         // window title follows the top screen.
         Signal.effect(Zone(Shim.sui_window_set_title(toCString(root.title()))))
+
+        // Told each time they change, because iOS asks the host for them, at a moment of its own.
+        Signal.effect {
+          val _ = root.pages()
+          Zone(Shim.sui_set_screens(toCString(root.savedScreens.mkString(ScreenSeparator.toString))))
+        }
+        // Last: a link that started the app opens its screen now, over the ones above.
+        Shim.sui_on_link(
+          Handles.textTrampoline,
+          Handles.texts.register { link =>
+            val _ = root.open(link)
+          }
+        )
       }
     )
 

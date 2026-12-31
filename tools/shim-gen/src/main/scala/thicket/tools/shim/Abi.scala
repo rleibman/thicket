@@ -170,6 +170,24 @@ object Abi {
     ),
     Fn("sui_root_view", Handle, Nil),
     Fn(
+      "sui_on_link",
+      Void,
+      List(p("cb", TextCb), p("ctx", I64)),
+      doc = "The user followed a link to the app. One that started the app is kept, and told at once."
+    ),
+    Fn(
+      "sui_set_screens",
+      Void,
+      List(p("screens", Str)),
+      doc = "The open screens, for the system to keep while the app is closed in the background. UIKit only."
+    ),
+    Fn(
+      "sui_saved_screens",
+      Str,
+      Nil,
+      doc = "What sui_set_screens was last given before the system closed the app; null when it starts afresh."
+    ),
+    Fn(
       "sui_platform",
       Str,
       Nil,
@@ -1161,6 +1179,6 @@ object Abi {
     * rather than asking for one. It therefore belongs in neither the C header nor `Shim.scala`, and the consistency
     * check must not report it as drift.
     */
-  val swiftOnly: Set[String] = Set("sui_set_root_view")
+  val swiftOnly: Set[String] = Set("sui_set_root_view", "sui_open_link", "sui_restore_screens", "sui_screens")
 
 }

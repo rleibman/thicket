@@ -88,6 +88,13 @@ while IFS= read -r usage; do
   [ -n "$usage" ] || continue
   /usr/libexec/PlistBuddy -c "Add :${usage%%=*} string ${usage#*=}" "$APP/Info.plist"
 done <<<"${USAGE_STRINGS:-}"
+# LINK_SCHEME: links of that scheme open the app.
+if [ -n "${LINK_SCHEME:-}" ]; then
+  for entry in ":CFBundleURLTypes array" ":CFBundleURLTypes:0 dict" ":CFBundleURLTypes:0:CFBundleURLName string $BUNDLE_ID" \
+    ":CFBundleURLTypes:0:CFBundleURLSchemes array" ":CFBundleURLTypes:0:CFBundleURLSchemes:0 string $LINK_SCHEME"; do
+    /usr/libexec/PlistBuddy -c "Add $entry" "$APP/Info.plist"
+  done
+fi
 if declare -F bundle_assets >/dev/null; then bundle_assets "$APP"; fi
 
 echo "RESULT app_unstripped_bytes=$(stat -f%z "$APP/$APP_NAME")"

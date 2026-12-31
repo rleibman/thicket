@@ -51,9 +51,35 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     sui_set_root_view(Unmanaged.passUnretained(vc.view!).toOpaque())
 
+    // The screens the app had when iOS closed it in the background, and the link it was started with.
+    if let screens = session.stateRestorationActivity?.userInfo?["screens"] as? String {
+      sui_restore_screens(screens)
+    }
+    connectionOptions.urlContexts.forEach { sui_open_link($0.url.absoluteString) }
+    connectionOptions.userActivities.compactMap(\.webpageURL).forEach { sui_open_link($0.absoluteString) }
+
     // Deferred a run-loop turn so mounting does not happen inside scene setup, where the
     // launch watchdog is counting. Still the main thread, the only non-Scala thread allowed
     // to enter Scala.
     DispatchQueue.main.async { thicket_hello_start() }
+  }
+
+  /// A link of a scheme in the Info.plist, followed while the app runs.
+  func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
+    contexts.forEach { sui_open_link($0.url.absoluteString) }
+  }
+
+  /// A web address of a site that names this app (associated domains), the same.
+  func scene(_ scene: UIScene, continue activity: NSUserActivity) {
+    if let url = activity.webpageURL { sui_open_link(url.absoluteString) }
+  }
+
+  /// iOS asks when the app leaves the screen, and gives it back above if it has closed it meanwhile.
+  /// The activity's name is in the Info.plist's NSUserActivityTypes.
+  func stateRestorationActivity(for scene: UIScene) -> NSUserActivity? {
+    guard let screens = sui_screens().map({ String(cString: $0) }), !screens.isEmpty else { return nil }
+    let activity = NSUserActivity(activityType: "\(Bundle.main.bundleIdentifier ?? "app").screens")
+    activity.userInfo = ["screens": screens]
+    return activity
   }
 }

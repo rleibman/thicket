@@ -56,6 +56,17 @@ object NavSpec extends ZIOSpecDefault {
     case Settings  => Screen("Settings", Column()(Label("settings")))
   }
 
+  private val links = Links[Route](
+    write = { case Home => "/"; case Detail(i) => s"/detail/$i"; case Settings => "/settings" },
+    read = path =>
+      path.takeWhile(_ != '?') match {
+        case "/"           => Some(Home)
+        case s"/detail/$i" => Some(Detail(i.toInt))
+        case "/settings"   => Some(Settings)
+        case _             => None
+      }
+  )
+
   def spec =
     suite("Nav")(
       // -- the stack ------------------------------------------------------------
@@ -132,6 +143,70 @@ object NavSpec extends ZIOSpecDefault {
         fresh.restore(saved)
         chk.eq(fresh.routes.now, saved)
         chk.yes(fresh.canGoBack.now)
+        chk.result
+      },
+
+      test("a link opens its screen on top, once, and Back returns") {
+        val chk = Checks()
+        val nav = Nav[Route](Home)
+        val app = NavHost(nav, links)(screenFor(nav))
+        nav.push(Settings)
+        chk.yes(app.open("myapp://detail/7"))
+        chk.eq(nav.routes.now, List(Detail(7), Settings, Home))
+        chk.yes(app.open("https://example.com/detail/7?from=mail#top"), "the query and fragment do not hide it")
+        chk.eq(nav.depth.now, 3, "it is shown already")
+        chk.yes(app.back())
+        chk.eq(nav.current.now, Settings)
+        chk.result
+      },
+      test("a link the app does not know opens nothing, also when reading it throws") {
+        val chk = Checks()
+        val nav = Nav[Route](Home)
+        val app = NavHost(nav, links)(screenFor(nav))
+        chk.yes(!app.open("myapp://nowhere"))
+        chk.yes(!app.open("myapp://detail/99999999999"))
+        chk.yes(!NavHost(nav)(screenFor(nav)).open("myapp://detail/7"), "no links, no screens")
+        chk.eq(nav.routes.now, List(Home))
+        chk.result
+      },
+      test("the path of a link") {
+        val chk = Checks()
+        Seq(
+          "https://example.com/detail/7"    -> "/detail/7",
+          "https://example.com"             -> "/",
+          "https://example.com?q=1"         -> "/?q=1",
+          "myapp://detail/7"                -> "/detail/7",
+          "myapp:///detail/7"               -> "/detail/7",
+          "myapp:/detail/7"                 -> "/detail/7",
+          "myapp:detail/7"                  -> "/detail/7",
+          "/detail/7"                       -> "/detail/7",
+          "myapp://caf%C3%A9/a%20b?q=a%20b" -> "/café/a b?q=a%20b",
+          "myapp://100%/%zz"                -> "/100%/%zz"
+        ).foreach(
+          (
+            link,
+            path
+          ) => chk.eq(Links.pathOf(link), path, link)
+        )
+        chk.result
+      },
+      test("the screens come back as they were, without one the app has lost") {
+        val chk = Checks()
+        val nav = Nav[Route](Home)
+        nav.push(Detail(7))
+        nav.push(Settings)
+        val saved = NavHost(nav, links)(screenFor(nav)).savedScreens
+        chk.eq(saved, Seq("/", "/detail/7", "/settings"))
+        def restored(from: Seq[String]) = {
+          val fresh = Nav[Route](Home)
+          NavHost(fresh, links)(screenFor(fresh)).restoreScreens(from)
+          fresh.routes.now
+        }
+        chk.eq(restored(saved), nav.routes.now)
+        chk.eq(restored(Seq("/", "/gone", "/settings")), List(Settings, Home))
+        chk.eq(restored(Seq("/gone", "/settings")), List(Settings, Home), "home is always there")
+        chk.eq(restored(Nil), List(Home))
+        chk.eq(NavHost(nav)(screenFor(nav)).savedScreens, Nil)
         chk.result
       },
 

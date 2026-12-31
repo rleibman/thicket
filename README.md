@@ -315,6 +315,39 @@ class MainActivity extends ThicketActivity {
 `todo-android` and `todo-apple` each mount it in a handful of lines. That is the whole
 porting story.
 
+### Links to your app, and keeping its place
+
+Give `NavHost` an address for each screen, and a link opens the app there, whether or not it is running:
+
+```scala
+NavHost(nav, links = Links[Route](
+  write = { case Route.Home => "/"; case Route.Recipe(id) => s"/recipe/$id" },
+  read  = {
+    case "/"             => Some(Route.Home)
+    case s"/recipe/$id" => Some(Route.Recipe(id))
+    case _               => None
+  }
+))(screenFor)
+```
+
+`myapp://recipe/7` and `https://example.com/recipe/7` are both read as `/recipe/7`. The screen opens on top of what
+the user was doing, and Back returns there. A link that `read` answers with `None` changes nothing.
+
+The same addresses keep the user's place: when Android or iOS closes the app in the background, it opens again with the
+same screens in the same order. Half-typed text and the scroll position are not kept. On Linux and Mac an app starts
+at its first screen.
+
+Each platform is told which links are the app's in its own file:
+
+| | |
+|---|---|
+| Android | In `AndroidManifest.xml`, `android:launchMode="singleTop"` on the activity, and an `<intent-filter>` with `VIEW`, `DEFAULT`, `BROWSABLE` and `<data android:scheme="myapp" />` |
+| iOS | `CFBundleURLTypes` in `Info.plist` for links, and `<bundle id>.screens` in its `NSUserActivityTypes` to keep the place. `Host.swift` passes both on; an app made before 1.0 copies the new lines from [the template's](templates/hello-thicket-ios/ios-app/Sources/Host.swift) and its bridging header |
+| macOS | `CFBundleURLTypes` in the app bundle's `Info.plist` |
+| Linux | In the `.desktop` file, `Exec=myapp %u` and `MimeType=x-scheme-handler/myapp;` |
+
+A test follows a link with `screen.follow("myapp://recipe/7")` on a `TestScreen.app`.
+
 ### Testing a screen
 
 `TestScreen` holds a screen in memory, and a test reads and uses it as a person would. It is in

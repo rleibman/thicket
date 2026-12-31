@@ -267,4 +267,49 @@ if [ -n "${SELFTEST:-}" ]; then
   then echo "ok: a notification outlived an update of the app, and the tap that started the app was heard"
   else echo "FAIL: the notification kept over an update was heard $heard times (running before: '${running:-no}')"; verdict=1; fi
 fi
+# Links to the gallery, from outside it, and its screens after Android has closed it in the background.
+if [ -n "${SELFTEST:-}" ]; then
+  shows() { # text in the title bar or on the page, exactly; waits for it
+    for _ in $(seq 1 15); do
+      adb shell uiautomator dump /sdcard/thicket-ui.xml >/dev/null 2>&1 || true
+      adb shell cat /sdcard/thicket-ui.xml 2>/dev/null | grep -q "\(text\|content-desc\)=\"$1\"" && return 0
+      sleep 0.5
+    done
+    return 1
+  }
+  link() { adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "thicketgallery://$1" >/dev/null 2>&1; }
+  icon() { adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $activity >/dev/null 2>&1; }
+  back() { adb shell input keyevent KEYCODE_BACK; sleep 1; }
+  says() { # what, command...
+    local what=$1; shift
+    if "$@"; then echo "ok: $what"; else echo "FAIL: $what"; verdict=1; fi
+  }
+  adb shell am force-stop $pkg
+  icon
+  says "the gallery starts at its first screen" shows "More options"
+  link sections
+  says "a link followed while it runs opens its screen" shows "Sections"
+  link book/7
+  says "and another on top of that" shows "Book 7"
+  link nowhere
+  says "a link it does not know changes nothing" shows "Book 7"
+  first=$(adb shell pidof $pkg | tr -d '\r' || true)
+  adb shell input keyevent KEYCODE_HOME
+  sleep 2
+  adb shell am kill $pkg
+  sleep 1
+  gone=$(adb shell pidof $pkg | tr -d '\r' || true)
+  icon
+  says "closed by Android in the background (process ${first:-none}, then ${gone:-none}), it opens where it was" \
+    eval '[ -n "$first" ] && [ -z "$gone" ] && shows "Book 7"'
+  back
+  says "with the screen under it" shows "Sections"
+  back
+  says "and the first one under that" shows "More options"
+  adb shell am force-stop $pkg
+  link book/9
+  says "a link starts the gallery when it is not running" shows "Book 9"
+  back
+  says "and Back goes to its first screen" shows "More options"
+fi
 exit $verdict

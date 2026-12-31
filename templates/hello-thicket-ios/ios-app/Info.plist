@@ -12,6 +12,9 @@
   <key>CFBundleVersion</key><string>1</string>
   <key>LSRequiresIPhoneOS</key><true/>
   <key>MinimumOSVersion</key><string>17.0</string>
+  <!-- The screens iOS keeps for the app while it is closed in the background (Host.swift). -->
+  <key>NSUserActivityTypes</key>
+  <array><string>dev.thicket.hello.screens</string></array>
   <key>UIApplicationSceneManifest</key>
   <dict>
     <key>UIApplicationSupportsMultipleScenes</key><false/>

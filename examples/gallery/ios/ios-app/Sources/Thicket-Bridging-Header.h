@@ -8,6 +8,10 @@
 
 /* Provided by the Swift shim, for the host's use rather than Scala's. */
 extern void sui_set_root_view(void *root);
+/* Links to the app, and the screens it had when iOS closed it in the background. */
+extern void sui_open_link(const char *link);
+extern void sui_restore_screens(const char *screens);
+extern const char *sui_screens(void);
 
 /* Provided by the Scala Native static archive. */
 extern void ScalaNativeInit(void);

@@ -42,10 +42,19 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
-        <activity android:name="example.gallery.android.GalleryActivity" android:exported="true">
+        <!-- singleTop, so a link followed while the gallery runs opens in it, not in a second one. -->
+        <activity android:name="example.gallery.android.GalleryActivity" android:exported="true"
+                  android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Links to the gallery: thicketgallery://book/7. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="thicketgallery" />
             </intent-filter>
         </activity>
     </application>

@@ -32,6 +32,9 @@ private[thicket] object Shim {
 
   def sui_app_start(width: CInt, height: CInt, title: CString, ready: VoidCb, ctx: Long): Unit = extern
   def sui_root_view(): Handle = extern
+  def sui_on_link(cb: TextCb, ctx: Long): Unit = extern
+  def sui_set_screens(screens: CString): Unit = extern
+  def sui_saved_screens(): CString = extern
   def sui_platform(): CString = extern
   def sui_window_set_title(title: CString): Unit = extern
   def sui_resource_path(path: CString): CString = extern

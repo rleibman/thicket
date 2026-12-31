@@ -150,77 +150,109 @@ object GtkApp {
         app: Ptr[Byte],
         _:   Ptr[Byte]
       ) =>
+        GcState.guarded(showWindow(app))
+    }
+
+  /** Links to open: the program was started with them, or a second start handed them to this one. */
+  private val onOpen: CFuncPtr5[Ptr[Byte], Ptr[Ptr[GFile]], CInt, CString, Ptr[Byte], Unit] =
+    CFuncPtr5.fromScalaFunction {
+      (
+        app:   Ptr[Byte],
+        files: Ptr[Ptr[GFile]],
+        count: CInt,
+        _:     CString,
+        _:     Ptr[Byte]
+      ) =>
         GcState.guarded {
-          val window = gtk_application_window_new(app.asInstanceOf[Ptr[GtkApplication]])
-          val w = window.asInstanceOf[Ptr[GtkWindow]]
-          mainWindow = w
-          gtk_window_set_default_size(w, windowSize._1, windowSize._2)
-          // Shown or not, for the app's lifecycle: mapped, and on map the surface's minimised and suspended states.
-          Handles.connect(window, "map", Handles.clickedPtr, Handles.register(() => { watchSurface(); updateShown() }))
-          Handles.connect(window, "unmap", Handles.clickedPtr, Handles.register(() => updateShown()))
-          val header = gtk_header_bar_new()
-          headerBar = header
-          gtk_window_set_titlebar(w, header)
-
-          val renderer = GtkRenderer()
-          liveRenderer = renderer
-          given Owner = rootOwner
-          val root = build
-          backHandler = () => root.back()
-
-          // Native chrome, applied from AppRoot rather than drawn into the element tree.
-          val back = gtk_button_new_from_icon_name(Zone(toCString("go-previous-symbolic")))
-          gtk_header_bar_pack_start(header.asInstanceOf[Ptr[GtkHeaderBar]], back)
-          Handles.connect(back, "clicked", CFuncPtr.toPtr(onBack), 0L)
-          Signal.effect(gtk_widget_set_visible(back, Handles.gbool(root.canGoBack())))
-          Signal.effect(Zone(gtk_window_set_title(w, toCString(root.title()))))
-
-          // Toolbar actions, packed at the trailing edge of the header bar. `AppRoot.actions`
-          // has been in the contract since navigation landed and no host had ever read it —
-          // an API the docs promised and nothing honoured.
-          //
-          // Rebuilt wholesale when the signal changes rather than diffed: a screen has a
-          // handful of actions, they change only on navigation, and a keyed diff here would
-          // be machinery guarding against a cost that does not exist.
-          val actionButtons = scala.collection.mutable.ArrayBuffer.empty[Ptr[GtkWidget]]
-          Signal.effect {
-            val hb = header.asInstanceOf[Ptr[GtkHeaderBar]]
-            actionButtons.foreach { b =>
-              Handles.release(actionIds.getOrElse(b, 0L))
-              val _ = actionIds.remove(b)
-              gtk_header_bar_remove(hb, b)
-            }
-            actionButtons.clear()
-
-            // Reversed: pack_end puts each new button closest to the window controls, so
-            // packing in order would show them right-to-left.
-            root.actions().reverse.foreach { a =>
-              val button = Zone(gtk_button_new_with_label(toCString(a.label)))
-              gtk_widget_set_sensitive(button, Handles.gbool(a.enabled))
-              val id = Handles.register(() => a.onTap())
-              actionIds(button) = id
-              Handles.connect(button, "clicked", Handles.clickedPtr, id)
-              gtk_header_bar_pack_end(hb, button)
-              actionButtons += button
+          showWindow(app)
+          (0 until count).foreach { i =>
+            val uri = g_file_get_uri(files(i))
+            if uri != null then {
+              liveRoot.foreach { r =>
+                val _ = r.open(fromCString(uri))
+              }
+              sn.gnome.glib.internal.g_free(uri.asInstanceOf[gpointer])
             }
           }
-
-          // Before any adw_* constructor, or it segfaults with "Unhandled signal 11" and no
-          // hint that initialisation is what was missing.
-          adw_init()
-
-          val nav = adw_navigation_view_new()
-          navView = nav.asInstanceOf[Ptr[AdwNavigationView]]
-          Handles.connect(navView, "popped", CFuncPtr.toPtr(onPopped), 0L)
-          gtk_window_set_child(w, nav)
-
-          // `pages` rather than `element`: one AdwNavigationPage per entry, mounted once and
-          // left mounted, which is what preserves the scroll position and in-flight requests
-          // of the screen below a push.
-          Signal.effect(syncPages(renderer, root))
-
-          gtk_window_present(w)
         }
+    }
+
+  private var liveRoot: Option[AppRoot] = None
+
+  /** The app's one window: made the first time, and brought to the front when the app is started again. */
+  private def showWindow(app: Ptr[Byte]): Unit =
+    if mainWindow != null then present()
+    else {
+      val window = gtk_application_window_new(app.asInstanceOf[Ptr[GtkApplication]])
+      val w = window.asInstanceOf[Ptr[GtkWindow]]
+      mainWindow = w
+      gtk_window_set_default_size(w, windowSize._1, windowSize._2)
+      // Shown or not, for the app's lifecycle: mapped, and on map the surface's minimised and suspended states.
+      Handles.connect(window, "map", Handles.clickedPtr, Handles.register(() => { watchSurface(); updateShown() }))
+      Handles.connect(window, "unmap", Handles.clickedPtr, Handles.register(() => updateShown()))
+      val header = gtk_header_bar_new()
+      headerBar = header
+      gtk_window_set_titlebar(w, header)
+
+      val renderer = GtkRenderer()
+      liveRenderer = renderer
+      given Owner = rootOwner
+      val root = build
+      liveRoot = Some(root)
+      backHandler = () => root.back()
+
+      // Native chrome, applied from AppRoot rather than drawn into the element tree.
+      val back = gtk_button_new_from_icon_name(Zone(toCString("go-previous-symbolic")))
+      gtk_header_bar_pack_start(header.asInstanceOf[Ptr[GtkHeaderBar]], back)
+      Handles.connect(back, "clicked", CFuncPtr.toPtr(onBack), 0L)
+      Signal.effect(gtk_widget_set_visible(back, Handles.gbool(root.canGoBack())))
+      Signal.effect(Zone(gtk_window_set_title(w, toCString(root.title()))))
+
+      // Toolbar actions, packed at the trailing edge of the header bar. `AppRoot.actions`
+      // has been in the contract since navigation landed and no host had ever read it —
+      // an API the docs promised and nothing honoured.
+      //
+      // Rebuilt wholesale when the signal changes rather than diffed: a screen has a
+      // handful of actions, they change only on navigation, and a keyed diff here would
+      // be machinery guarding against a cost that does not exist.
+      val actionButtons = scala.collection.mutable.ArrayBuffer.empty[Ptr[GtkWidget]]
+      Signal.effect {
+        val hb = header.asInstanceOf[Ptr[GtkHeaderBar]]
+        actionButtons.foreach { b =>
+          Handles.release(actionIds.getOrElse(b, 0L))
+          val _ = actionIds.remove(b)
+          gtk_header_bar_remove(hb, b)
+        }
+        actionButtons.clear()
+
+        // Reversed: pack_end puts each new button closest to the window controls, so
+        // packing in order would show them right-to-left.
+        root.actions().reverse.foreach { a =>
+          val button = Zone(gtk_button_new_with_label(toCString(a.label)))
+          gtk_widget_set_sensitive(button, Handles.gbool(a.enabled))
+          val id = Handles.register(() => a.onTap())
+          actionIds(button) = id
+          Handles.connect(button, "clicked", Handles.clickedPtr, id)
+          gtk_header_bar_pack_end(hb, button)
+          actionButtons += button
+        }
+      }
+
+      // Before any adw_* constructor, or it segfaults with "Unhandled signal 11" and no
+      // hint that initialisation is what was missing.
+      adw_init()
+
+      val nav = adw_navigation_view_new()
+      navView = nav.asInstanceOf[Ptr[AdwNavigationView]]
+      Handles.connect(navView, "popped", CFuncPtr.toPtr(onPopped), 0L)
+      gtk_window_set_child(w, nav)
+
+      // `pages` rather than `element`: one AdwNavigationPage per entry, mounted once and
+      // left mounted, which is what preserves the scroll position and in-flight requests
+      // of the screen below a push.
+      Signal.effect(syncPages(renderer, root))
+
+      gtk_window_present(w)
     }
 
   /** Bring the container in line with `AppRoot.pages`.
@@ -431,19 +463,45 @@ object GtkApp {
     build = ui
 
     val app = Zone(
-      gtk_application_new(toCString(appId), GApplicationFlags.G_APPLICATION_DEFAULT_FLAGS)
+      gtk_application_new(toCString(appId), GApplicationFlags.G_APPLICATION_HANDLES_OPEN)
     )
     application = app
     Handles.connect(app, "activate", CFuncPtr.toPtr(onActivate), 0L)
+    Handles.connect(app, "open", CFuncPtr.toPtr(onOpen), 0L)
     Handles.connect(app, "shutdown", Handles.clickedPtr, Handles.register(() => runAll(shutdownHooks)))
 
     // From here the GTK main loop owns this thread, so Scala must not look Managed to the
     // GC while it is parked in poll() (S3).
     GcState.releaseMainThread()
-    val status = g_application_run(app.asInstanceOf[Ptr[GApplication]], 0, null)
+    val status = Zone {
+      val argv = programName +: linksGiven
+      val c = alloc[CString](argv.length + 1)
+      argv.zipWithIndex.foreach(
+        (
+          a,
+          i
+        ) => c(i) = toCString(a)
+      )
+      c(argv.length) = null
+      g_application_run(app.asInstanceOf[Ptr[GApplication]], argv.length, c)
+    }
     GcState.reacquireMainThread()
     exitStatus.getOrElse(status)
   }
+
+  /** This program's own command line, so that an app need not pass it on. Empty where there is no `/proc`. */
+  lazy private val commandLine: List[String] =
+    try
+      String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("/proc/self/cmdline")), "UTF-8")
+        .split('\u0000').toList
+    catch { case _: java.io.IOException => Nil }
+
+  private def programName: String = commandLine.headOption.filter(_.nonEmpty).getOrElse(appId)
+
+  /** What the desktop starts the program with when the user follows a link to it (`Exec=app %u`). Anything else on the
+    * command line is the app's own business, and is not given to GTK.
+    */
+  private def linksGiven: List[String] = commandLine.drop(1).filter(_.matches("[a-zA-Z][a-zA-Z0-9+.\\-]+:.+"))
 
   private var application: Ptr[GtkApplication] = null
 

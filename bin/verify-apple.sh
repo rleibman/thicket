@@ -28,6 +28,7 @@
 #   link           sbt nativeLink for the six Apple apps, after deleting their old outputs
 #   macos-gallery  THICKET_GALLERY_SELFTEST=1 gallery-macos, twice: its secret stored, then kept;
 #                  after each, pbpaste must read its last copy (the user's text is put back)
+#   macos-links    links to the gallery, from outside it: starting it, and while it runs
 #   macos-todo     THICKET_SELFTEST=1 todo-macos
 #   macos-lazy     THICKET_LAZYTEST=1 todo-macos: 10 000 rows, virtualised and freed
 #   ios-gallery    the gallery on the simulator (examples/gallery/ios/ios-app/build-app.sh): it
@@ -245,6 +246,7 @@ run abi sbt --error shimGen/testFull
 run services sbt --error servicesApple/testFull
 run link link_all
 run macos-gallery macos_gallery "$(native gallery-macos)"
+run macos-links examples/gallery/macos/links.sh "$(native gallery-macos)"
 run macos-todo macos_selftest "$(native todo-macos)" THICKET_SELFTEST
 run macos-lazy macos_selftest "$(native todo-macos)" THICKET_LAZYTEST
 run ios-gallery on_fresh_simulator ios_gallery

@@ -25,6 +25,16 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
   `LazyColumn`. On Linux and Mac the same actions are in the row's right-click menu, and on Android in its long-press
   menu too. In a test, `TestScreen.chooseFromMenu` chooses one.
 
+### Links and keeping your place
+
+- **Links open your app at the right screen:** `NavHost(nav, links = Links(write, read))` gives each screen an address,
+  such as `/recipe/7`. The screen opens over what the user was doing, and Back returns there. Each app also names its
+  links in its manifest or `Info.plist` ([README](README.md#links-to-your-app-and-keeping-its-place)).
+- **Your place is kept:** with those addresses, an app that Android or iOS closed in the background opens again with the
+  same screens in the same order. On iOS an existing app needs the new lines in `Host.swift`, its bridging header and
+  `Info.plist`; without them it works as before.
+- **On Linux, starting an app that is already running** brings its window to the front. It used to open a second window.
+
 ### The API that 1.0 promises
 
 - **The renderer contract is in a package of its own,** `thicket.renderer.spi`: `Prop`, `WidgetKind`,

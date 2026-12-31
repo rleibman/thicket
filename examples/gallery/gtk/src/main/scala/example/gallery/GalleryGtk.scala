@@ -1640,12 +1640,25 @@ object GalleryGtk {
     )
   }
 
+  /** For `bin/gtk-links.sh`, which follows links to the gallery from outside: says which screens are open each time
+    * they change, with the title the window shows, and quits after `left` tenths of a second.
+    */
+  private def tellScreens(
+    last: String,
+    left: Int
+  ): Unit = {
+    val now = Gallery.currentNav.fold("")(_.routes.now.mkString(" < "))
+    if now != last then println(s"[links] $now")
+    if left == 0 then GtkApp.quit(0) else GtkApp.postToUiAfter(100)(() => tellScreens(now, left - 1))
+  }
+
   def main(args: Array[String]): Unit = {
     // The self-test answers the file chooser itself, which it can only do in-process: the portal's chooser is another
     // program. Set before GTK starts, which reads it once.
     if sys.env.contains("THICKET_GALLERY_SELFTEST") then PickerDriver.withoutPortal()
     val status = GtkApp.run("dev.thicket.gallery", width = 520, height = 760) {
       if sys.env.contains("THICKET_GALLERY_SELFTEST") then GtkApp.postToUi(() => afterEffect(200)(selfTest()))
+      if sys.env.contains("THICKET_GALLERY_LINKS") then GtkApp.postToUi(() => tellScreens("", 100))
       Gallery.app(
         Gallery.logoSvg,
         services = Some(
