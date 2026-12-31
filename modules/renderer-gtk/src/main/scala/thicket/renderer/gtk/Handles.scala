@@ -71,7 +71,7 @@ private[gtk] object Handles {
     */
   def liveCount: Int = callbacks.size + valued.size + readers.size + muted.size + listBinders.size + chosen.size
 
-  /** List-view bind/unbind/teardown callbacks alone: three per mounted LazyColumn. */
+  /** List-view bind/unbind/teardown callbacks alone: three per mounted LazyColumn, five with headings. */
   def listBinderCount: Int = listBinders.size
 
   def release(id: Long): Unit = {

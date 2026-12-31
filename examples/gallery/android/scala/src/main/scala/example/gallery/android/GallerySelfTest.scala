@@ -757,6 +757,38 @@ object GallerySelfTest {
             AndroidInspect.renderer(activity).tableEntries == entriesBefore,
             s"$entriesBefore before the push, ${AndroidInspect.renderer(activity).tableEntries} after the pop"
           )
+          Gallery.currentNav.foreach(_.push(Gallery.Route.Sections))
+        },
+        Await(3000, () => Gallery.sectionTexts(texts).nonEmpty),
+        () => {
+          val want = List("Loose book", "Shelf 1", "Book 1", "Book 2", "Book 3", "Shelf 2", "Book 4")
+          val shown = Gallery.sectionTexts(texts)
+          check(
+            "a list with sections shows a heading before each one's rows",
+            shown.startsWith(want),
+            shown.take(8).toString
+          )
+          click("Rename the first shelf")
+        },
+        Await(3000, () => Gallery.sectionTexts(texts).contains("Shelf A")),
+        () => {
+          val shown = Gallery.sectionTexts(texts)
+          check(
+            "a heading follows its text",
+            shown.startsWith(List("Loose book", "Shelf A", "Book 1")),
+            shown.take(4).toString
+          )
+          click("Clear the first shelf")
+        },
+        Await(3000, () => !Gallery.sectionTexts(texts).contains("Shelf A")),
+        () => {
+          val shown = Gallery.sectionTexts(texts)
+          check(
+            "a section goes with its last row",
+            shown.startsWith(List("Loose book", "Shelf 2", "Book 4", "Book 5", "Book 6", "Shelf 3")),
+            shown.take(7).toString
+          )
+          Gallery.currentNav.foreach(_.pop())
         }
       ) ++ deviceSteps(activity, () => texts, click) ++ locationSteps(activity, () => texts) ++ motionSteps(
         activity,

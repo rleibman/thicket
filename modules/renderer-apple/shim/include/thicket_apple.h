@@ -162,8 +162,12 @@ void sui_run_on_main_after(int32_t delay_ms, sui_void_cb cb, int64_t ctx);
    that becomes visible, with a recycled view or NULL. It is called with index -1 and a
    row view when the table has let go of that view for good: RowSource.discard. NULL back. */
 sui_handle sui_create_table(sui_row_cb cb, int64_t ctx);
-/* The new row count, from RowSource.onInvalidate. */
+/* The new row count, from RowSource.onInvalidate. The sections are those added with
+   sui_table_add_section since the last call; none added, none shown. */
 void sui_table_reload(sui_handle h, int32_t count);
+/* One section of the next sui_table_reload, in order: its heading, and the number of its
+   first row. A blank title has no heading. Rows are numbered without headings throughout. */
+void sui_table_add_section(sui_handle h, const char *title, int32_t start);
 /* How many row views the table has been handed that it did not already hold: every row
    built, ever. The measurement that says virtualisation is working, so it is part of
    the ABI rather than the self-test. */
@@ -184,6 +188,9 @@ int32_t sui_table_live(void);
 /* The view the table is showing for `row` now, or NULL when that row is not on screen.
    The platform's answer, so a table that kept a stale row after its data changed shows it. */
 sui_handle sui_table_row_view(sui_handle h, int32_t row);
+/* The label the table is showing for section `section` now, or NULL when it has no heading
+   on screen. For the self-test. */
+sui_handle sui_table_heading_view(sui_handle h, int32_t section);
 
 /* --- presentation ------------------------------------------------------------ */
 /* Shows an Alert or a Sheet over the app. Called after its children are mounted. */

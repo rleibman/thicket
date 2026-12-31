@@ -27,6 +27,11 @@ trait RowSource[H] {
   /** How many rows exist right now. */
   def count: Int
 
+  /** The headings the rows are under, in order; empty for a list without any. Row numbers do not count headings. Asked
+    * for again after every [[onInvalidate]].
+    */
+  def sections: RowSections = RowSections.flat(count)
+
   /** Produce the handle for row `index`.
     *
     * `recycled` is a handle the renderer previously got from this source and is no longer showing. Returning it
