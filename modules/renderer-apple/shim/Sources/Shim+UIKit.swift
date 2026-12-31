@@ -2607,6 +2607,12 @@ private func isHorizontalScroller(_ s: UIScrollView) -> Bool {
 /// the old one is taken out of the cell. Before, nothing was handed back, so every row view a
 /// freed cell had hosted kept its slot, its owner and its effects for as long as the list
 /// was mounted.
+private struct RowAction {
+  let title: String
+  let destructive: Bool
+  let tap: Tap
+}
+
 private final class TableSource: NSObject, UITableViewDataSource, UITableViewDelegate {
   let cb: sui_row_cb
   let ctx: Int64
@@ -2680,6 +2686,27 @@ private final class TableSource: NSObject, UITableViewDataSource, UITableViewDel
       ])
     }
     return cell
+  }
+
+  /// Asks the app what can be done to a row, which it answers by filling `offered`.
+  var onActions: Selection?
+  var offered: [RowAction] = []
+
+  func tableView(
+    _ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath
+  ) -> UISwipeActionsConfiguration? {
+    guard let ask = onActions else { return nil }
+    offered = []
+    ask.cb(ask.ctx, Int32(start(of: indexPath.section) + indexPath.row))
+    // An empty configuration, not nil, which would put UIKit's own Delete there.
+    return UISwipeActionsConfiguration(actions: offered.map { a in
+      UIContextualAction(style: a.destructive ? .destructive : .normal, title: a.title) { _, _, done in
+        a.tap.cb(a.tap.ctx)
+        // "Done" to a destructive action has UIKit take the row away by itself, whether or not
+        // the app did: it may have asked first. The row goes when the app's data says so.
+        done(!a.destructive)
+      }
+    })
   }
 
   /// Hands `v` back to Scala. The Scala side ignores a view it no longer holds, so a late or
@@ -2799,6 +2826,32 @@ public func sui_table_add_section(
 ) {
   guard let (_, s) = table(of: h) else { return }
   s.nextSections.append(RowSection(title: String(cString: title), start: Int(start)))
+}
+
+@_cdecl("sui_table_on_actions")
+public func sui_table_on_actions(_ h: UnsafeMutableRawPointer, _ cb: @escaping sui_int_cb, _ ctx: Int64) {
+  table(of: h)?.1.onActions = Selection(cb: cb, ctx: ctx)
+}
+
+@_cdecl("sui_table_add_action")
+public func sui_table_add_action(
+  _ h: UnsafeMutableRawPointer, _ title: UnsafePointer<CChar>, _ destructive: Int32,
+  _ cb: @escaping sui_void_cb, _ ctx: Int64
+) {
+  table(of: h)?.1.offered.append(
+    RowAction(title: String(cString: title), destructive: destructive != 0, tap: Tap(cb: cb, ctx: ctx)))
+}
+
+@_cdecl("sui_table_swipe")
+public func sui_table_swipe(_ h: UnsafeMutableRawPointer, _ row: Int32, _ action: Int32) -> Int32 {
+  guard let (t, s) = table(of: h), row >= 0, Int(row) < s.count else { return 0 }
+  let config = s.tableView(t, trailingSwipeActionsConfigurationForRowAt: s.indexPath(ofRow: Int(row)))
+  let actions = config?.actions ?? []
+  guard action >= 0 else { return Int32(actions.count) }
+  guard Int(action) < actions.count else { return 0 }
+  let a = actions[Int(action)]
+  a.handler(a, t, { _ in })
+  return 1
 }
 
 @_cdecl("sui_on_refresh")

@@ -21,6 +21,9 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 - **Reloading by hand:** `refresh = Refresh(model.loading)(model.reload())` on a `LazyColumn`. On a phone the list is
   pulled down; on Linux and Mac it is Ctrl+R or ⌘R. The spinner shows for as long as `model.loading` is true. In a
   test, `TestScreen.refresh()` asks for it and `isRefreshing` says whether it shows.
+- **Swiping a row aside:** `swipe = meal => Seq(SwipeAction("Delete", destructive = true)(model.delete(meal)))` on a
+  `LazyColumn`. On Linux and Mac the same actions are in the row's right-click menu, and on Android in its long-press
+  menu too. In a test, `TestScreen.chooseFromMenu` chooses one.
 
 ### The API that 1.0 promises
 

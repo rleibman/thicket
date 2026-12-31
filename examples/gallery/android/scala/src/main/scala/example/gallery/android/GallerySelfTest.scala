@@ -156,18 +156,22 @@ object GallerySelfTest {
       findAll(screen) { case b: Button => b.getText.toString == label; case _ => false }.headOption
     def theList: Option[View] = findAll(screen)(_.isInstanceOf[ListView]).headOption
 
-    /** A finger put down near the top of `v`, drawn `dp` down it in ten moves, and lifted. */
-    def pull(
-      v:  View,
-      dp: Int
+    def density = activity.getResources.getDisplayMetrics.density
+
+    /** A finger put down on `v` at `from`, in its coordinates, moved by `by` dp in ten steps, and lifted. */
+    def finger(
+      v:    View,
+      from: (Float, Float),
+      by:   (Float, Float)
     ): Unit = {
-      val far = dp * activity.getResources.getDisplayMetrics.density
       val start = SystemClock.uptimeMillis()
       def send(
         action: Int,
         step:   Int
       ): Unit = {
-        val e = MotionEvent.obtain(start, start + step * 16L, action, v.getWidth / 2f, 20f + far * step / 10, 0)
+        val x = from._1 + by._1 * density * step / 10
+        val y = from._2 + by._2 * density * step / 10
+        val e = MotionEvent.obtain(start, start + step * 16L, action, x, y, 0)
         val _ = v.dispatchTouchEvent(e)
         e.recycle()
       }
@@ -175,6 +179,23 @@ object GallerySelfTest {
       (1 to 10).foreach(send(MotionEvent.ACTION_MOVE, _))
       send(MotionEvent.ACTION_UP, 10)
     }
+
+    def pull(
+      v:  View,
+      dp: Int
+    ): Unit = finger(v, (v.getWidth / 2f, 20f), (0f, dp.toFloat))
+
+    /** The list's own child showing `text`. */
+    def rowOf(text: String): Option[View] =
+      theList.collect { case l: ListView => l }.flatMap { l =>
+        (0 until l.getChildCount).map(l.getChildAt).find(r => allTexts(r).contains(text))
+      }
+    def middle(row: View): (Float, Float) = (row.getLeft + row.getWidth / 2f, (row.getTop + row.getBottom) / 2f)
+    def aside(row:  View): Int = (math.abs(row.getTranslationX) / density).round
+    def offered = theList.toSeq.flatMap(AndroidInspect.swipeActions)
+    def swipe(text: String): Unit = theList.foreach(l => rowOf(text).foreach(r => finger(l, middle(r), (-150f, 0f))))
+    def tapAction(i: Int):   Unit =
+      theList.foreach(l => AndroidInspect.swipeActionAt(l, i).foreach(at => finger(l, at, (0f, 0f))))
 
     def click(label:   String) = button(label).foreach(_.performClick())
     def buttons(label: String) = findAll(screen) { case b: Button => b.getText.toString == label; case _ => false }
@@ -850,6 +871,51 @@ object GallerySelfTest {
             shown.startsWith(List("New book 1", "Loose book")) && theList.exists(l => !AndroidInspect.isRefreshing(l)),
             shown.take(3).toString
           )
+          check("a row with nothing to do to it stays where it is", { swipe("Loose book"); offered.isEmpty })
+        },
+        Await(2000, () => rowOf("Book 5").nonEmpty),
+        () => swipe("Book 5"),
+        Await(2000, () => rowOf("Book 5").exists(aside(_) >= 144)),
+        () => {
+          check(
+            "a row swiped aside uncovers what can be done to it",
+            offered == Seq("Remove", "Star") && rowOf("Book 5").exists(aside(_) >= 144),
+            s"$offered, aside ${rowOf("Book 5").map(aside)} dp"
+          )
+          tapAction(1)
+        },
+        Await(2000, () => Gallery.sectionTexts(texts).contains("Book 5 ★")),
+        () => {
+          check(
+            "a tap on the second does it, and the row is back in its place",
+            Gallery.sectionTexts(texts).contains("Book 5 ★") && offered.isEmpty &&
+              rowOf("Book 5 ★").exists(aside(_) == 0),
+            Gallery.sectionTexts(texts).take(6).toString
+          )
+          swipe("Book 5 ★")
+        },
+        Await(2000, () => rowOf("Book 5 ★").exists(aside(_) >= 144)),
+        () => theList.foreach(l => rowOf("Book 6").foreach(r => finger(l, middle(r), (0f, 0f)))),
+        Await(2000, () => offered.isEmpty),
+        () => {
+          check(
+            "a touch elsewhere only closes it",
+            offered.isEmpty && Gallery.sectionTexts(texts).contains("Book 6")
+          )
+          swipe("Book 4")
+        },
+        Await(2000, () => rowOf("Book 4").exists(aside(_) >= 144)),
+        () => tapAction(0),
+        Await(2000, () => !Gallery.sectionTexts(texts).contains("Book 4")),
+        () => {
+          val shown = Gallery.sectionTexts(texts)
+          check(
+            "a tap on the first removes that row and no other",
+            shown.startsWith(List("New book 1", "Loose book", "Shelf 2", "Book 5 ★", "Book 6", "Shelf 3")),
+            shown.take(6).toString
+          )
+          theList.foreach(l => rowOf("Book 6").foreach(r => finger(l, middle(r), (0f, -40f))))
+          check("a finger going up scrolls, and swipes nothing", offered.isEmpty)
           Gallery.currentNav.foreach(_.pop())
         }
       ) ++ deviceSteps(activity, () => texts, click) ++ locationSteps(activity, () => texts) ++ motionSteps(

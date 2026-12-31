@@ -102,6 +102,10 @@ final private[thicket] class TestRenderer extends Renderer {
     h
   }
 
+  /** What swiping row `index` aside uncovers. */
+  def rowActions(index: Int): Seq[thicket.renderer.SwipeAction] =
+    rowSource.toList.flatMap(_.actions(index))
+
   private var firstVisible = 0
 
   /** Show the window starting at `from`, recycling whatever scrolls out of it. */

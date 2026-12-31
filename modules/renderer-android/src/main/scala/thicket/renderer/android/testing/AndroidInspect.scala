@@ -39,6 +39,23 @@ object AndroidInspect {
   /** The date dialog on screen, if any: a dialog is in no view tree. */
   def dateDialog: Option[DatePickerDialog] = AndroidRenderer.dateDialog
 
+  /** What the row swiped aside in `list` offers, the one nearest the edge first; empty when none is. */
+  def swipeActions(list: View): Seq[String] =
+    list match {
+      case l: RefreshList => l.swipe.titles
+      case _ => Nil
+    }
+
+  /** Where a finger would tap action `i` of the row swiped aside, in the list's own coordinates. */
+  def swipeActionAt(
+    list: View,
+    i:    Int
+  ): Option[(Float, Float)] =
+    list match {
+      case l: RefreshList => l.swipe.middleOf(i)
+      case _ => None
+    }
+
   /** Whether a list shows its spinner. */
   def isRefreshing(list: View): Boolean =
     list match {

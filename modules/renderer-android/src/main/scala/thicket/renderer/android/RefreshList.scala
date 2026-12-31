@@ -22,14 +22,20 @@ import android.graphics.drawable.{Animatable, Drawable, GradientDrawable, LayerD
 import android.util.TypedValue
 import android.view.{MotionEvent, View, ViewConfiguration}
 import android.widget.{ListView, ProgressBar}
+import thicket.renderer.SwipeAction
 
-/** A `ListView` that can be pulled down to reload it.
+/** A `ListView` that can be pulled down to reload it, and whose rows can be swiped aside ([[RowSwipe]]).
   *
   * The platform has no such gesture of its own — `SwipeRefreshLayout` is AndroidX — so this is that one's behaviour:
   * from the top of the list, a disc with the platform's spinner follows the finger at half its speed, and letting go
   * far enough down asks for a reload. The disc is drawn in the view's overlay, so the list is still one plain view.
   */
-final private[android] class RefreshList(context: Context) extends ListView(context) {
+final private[android] class RefreshList(
+  context:   Context,
+  actionsAt: Int => Seq[SwipeAction]
+) extends ListView(context) {
+
+  private[android] val swipe = RowSwipe(this, actionsAt)
 
   /** Asked for by the pull. Until it is set, this is a plain `ListView`. */
   private var request:    Option[() => Unit] = None
@@ -151,7 +157,28 @@ final private[android] class RefreshList(context: Context) extends ListView(cont
 
   // Watched on the way in, and never taken: a row may have the finger to begin with, and the list goes on scrolling
   // as it would.
-  override def dispatchTouchEvent(e: MotionEvent): Boolean = {
+  override def dispatchTouchEvent(e: MotionEvent): Boolean =
+    swipe.touched(e) {
+      // It has seen the finger come down, and must not go on to press the row or pull the list.
+      from = None
+      settle()
+      val cancel = MotionEvent.obtain(e)
+      cancel.setAction(MotionEvent.ACTION_CANCEL)
+      val _ = super.dispatchTouchEvent(cancel)
+      cancel.recycle()
+    } || pullOrScroll(e)
+
+  override protected def onScrollChanged(
+    l:    Int,
+    t:    Int,
+    oldL: Int,
+    oldT: Int
+  ): Unit = {
+    super.onScrollChanged(l, t, oldL, oldT)
+    swipe.close()
+  }
+
+  private def pullOrScroll(e: MotionEvent): Boolean = {
     if request.nonEmpty && !refreshing then
       e.getActionMasked match {
         case MotionEvent.ACTION_DOWN => from = if atTop then Some(e.getY) else None

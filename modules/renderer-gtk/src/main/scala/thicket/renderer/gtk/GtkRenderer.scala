@@ -723,6 +723,8 @@ final private[thicket] class GtkRenderer extends Renderer {
         if kinds.get(handle).contains(WidgetKind.Button) then Zone(gtk_widget_add_css_class(handle, toCString("link")))
         connectTap(handle)
 
+      case Prop.ContextMenu(items) if items.isEmpty => clearMenu(handle)
+
       case Prop.ContextMenu(items) =>
         // A GtkPopover of buttons, not a GtkPopoverMenu. The latter is the more "menu-ish"
         // widget, but it is driven by a GMenuModel whose items address GActions by *name*
@@ -734,9 +736,7 @@ final private[thicket] class GtkRenderer extends Renderer {
         // A new menu replaces the old one — popover, item handlers and gesture. Each apply used
         // to add another popover and another right-click gesture, so a reactive menu opened
         // every version of itself at once (review 2026-10-20, P2-24).
-        menuPopover.remove(handle).foreach(gtk_widget_unparent)
-        menuIds.remove(handle).foreach(_.foreach(Handles.release))
-        menuGesture.remove(handle).foreach(g => gtk_widget_remove_controller(handle, g))
+        clearMenu(handle)
         val popover = gtk_popover_new()
         val box = gtk_box_new(GtkOrientation.GTK_ORIENTATION_VERTICAL, 0)
         Zone {
@@ -1562,6 +1562,12 @@ final private[thicket] class GtkRenderer extends Renderer {
     * second implementation, and the contract needed no changes to accommodate it — which is the first evidence it is an
     * abstraction rather than a description of Android.
     */
+  private def clearMenu(handle: Handle): Unit = {
+    menuPopover.remove(handle).foreach(gtk_widget_unparent)
+    menuIds.remove(handle).foreach(_.foreach(Handles.release))
+    menuGesture.remove(handle).foreach(g => gtk_widget_remove_controller(handle, g))
+  }
+
   override def supportsVirtualRows: Boolean = true
 
   override def createVirtualList(source: RowSource[Ptr[GtkWidget]]): Ptr[GtkWidget] = {

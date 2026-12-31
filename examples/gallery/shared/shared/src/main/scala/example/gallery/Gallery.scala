@@ -33,6 +33,7 @@ import thicket.renderer.{
   Orientation,
   PlatformView,
   SubmitLabel,
+  SwipeAction,
   TextInput,
   TextRole
 }
@@ -875,6 +876,7 @@ object Gallery {
       content = Column(spacing = 8, padding = 16)(
         Label("LazyColumn with section headings. The first book is under none.", style = TextRole.Caption),
         Label("Pull it down, or press Ctrl+R or ⌘R, and a new book arrives.", style = TextRole.Caption),
+        Label("Swipe a book aside, or right-click it, to star or remove it.", style = TextRole.Caption),
         Row(spacing = 8)(
           // The headings change, and neither the rows nor how many there are.
           Button("Rename the first shelf") {
@@ -886,9 +888,22 @@ object Gallery {
             model.books.set(model.books.now.filterNot(_.shelf == first))
           }
         ),
-        LazyColumn(model.books, _.id, section = _.shelf, refresh = Refresh(model.fetching)(model.fetch()))(book =>
-          Row(spacing = 8)(Label(book.map(_.title)).grow)
-        ).grow
+        LazyColumn(
+          model.books,
+          _.id,
+          section = _.shelf,
+          refresh = Refresh(model.fetching)(model.fetch()),
+          swipe = book =>
+            if book.title == "Loose book" then Nil
+            else
+              Seq(
+                SwipeAction("Remove", destructive = true)(model.books.set(model.books.now.filterNot(_.id == book.id))),
+                SwipeAction("Star")(
+                  model.books
+                    .set(model.books.now.map(b => if b.id == book.id then b.copy(title = s"${b.title} ★") else b))
+                )
+              )
+        )(book => Row(spacing = 8, padding = 8)(Label(book.map(_.title)).grow)).grow
       ).safeArea()
     )
 

@@ -64,6 +64,8 @@ final private[thicket] class AppleRenderer extends Renderer {
   private val editIds = perHandle[Long]
   private val submitIds = perHandle[Long]
   private val refreshIds = perHandle[Long]
+  private val askIds = perHandle[Long]
+  private val rowActionIds = perHandle[Seq[Long]]
   private val focusIds = perHandle[Long]
   private val boolIds = perHandle[Long]
   private val valueIds = perHandle[Long]
@@ -518,6 +520,8 @@ final private[thicket] class AppleRenderer extends Renderer {
     editIds.remove(handle).foreach(Handles.release)
     submitIds.remove(handle).foreach(Handles.release)
     refreshIds.remove(handle).foreach(Handles.release)
+    askIds.remove(handle).foreach(Handles.release)
+    rowActionIds.remove(handle).foreach(_.foreach(Handles.release))
     // Released before the view goes: a field that is going away does not report that it lost the focus.
     focusIds.remove(handle).foreach(Handles.release)
     boolIds.remove(handle).foreach(Handles.release)
@@ -572,6 +576,9 @@ final private[thicket] class AppleRenderer extends Renderer {
     */
   override def supportsVirtualRows: Boolean = true
 
+  // UIKit has the swipe, and offers the same actions to VoiceOver.
+  override def rowActionsInMenu: Boolean = platform != "uikit"
+
   override def createVirtualList(source: RowSource[Handle]): Handle = {
     // The id, not the closure, is what crosses to Swift: a C function pointer cannot close
     // over state (S4), so one static trampoline serves every table.
@@ -591,6 +598,10 @@ final private[thicket] class AppleRenderer extends Renderer {
     )
     val table = Shim.sui_create_table(Handles.rowTrampoline, id)
     rowIds(table) = id
+    if !rowActionsInMenu then
+      Handles.connect(Handles.ints, askIds, table, offerActions(table, source, _))(
+        Shim.sui_table_on_actions(table, Handles.intTrampoline, _)
+      )
     kinds(table) = WidgetKind.Scroll
     def reload(): Unit = {
       Zone {
@@ -601,6 +612,30 @@ final private[thicket] class AppleRenderer extends Renderer {
     reload()
     source.onInvalidate(() => reload())
     table
+  }
+
+  /** Tells the table what can be done to `row`. The callbacks offered before go: one swipe is open at a time, and one
+    * chosen late then does nothing, rather than something to another row.
+    */
+  private def offerActions(
+    table:  Handle,
+    source: RowSource[Handle],
+    row:    Int
+  ): Unit = {
+    rowActionIds.remove(table).foreach(_.foreach(Handles.release))
+    rowActionIds(table) = source.actions(row).map { action =>
+      val id = Handles.register(() => action.onSelect())
+      Zone(
+        Shim.sui_table_add_action(
+          table,
+          toCString(action.title),
+          if action.destructive then 1 else 0,
+          Handles.tapTrampoline,
+          id
+        )
+      )
+      id
+    }
   }
 
   /** How many row views the table has actually built. The number that says virtualisation is working: without it a 10

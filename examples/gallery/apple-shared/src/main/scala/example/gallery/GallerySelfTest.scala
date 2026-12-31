@@ -984,10 +984,40 @@ object GallerySelfTest {
                 row(0) == "New book 1" && row(1) == "Loose book" && !spinning,
                 s"${row(0)}, ${row(1)}, spinning $spinning"
               )
-              Gallery.currentNav.foreach(_.pop())
-              eventually(3000)(AppleInspect.pagesDepth == 1 && AppleInspect.liveRowCallbacks == rowsBefore) { _ =>
-                check("leaving it releases its row callback", AppleInspect.liveRowCallbacks == rowsBefore)
-                done()
+              // iOS swipes the row; macOS has the same in its right-click menu.
+              val swipes = AppleInspect.renderer.platform == "uikit"
+              def offers(i: Int) =
+                table.fold(-1)(t =>
+                  if swipes then AppleInspect.swipeActions(t, i)
+                  else AppleInspect.rowView(t, i).fold(-1)(AppleInspect.menuItems(_).size)
+                )
+              def choose(
+                i:      Int,
+                action: Int
+              ) =
+                table.exists(t =>
+                  if swipes then AppleInspect.swipe(t, i, action)
+                  else AppleInspect.rowView(t, i).exists(AppleInspect.activateMenu(_, action))
+                )
+              check(
+                "a row offers what can be done to it, and one with nothing offers nothing",
+                offers(1) == 0 && offers(2) == 2,
+                s"${row(1)}: ${offers(1)}, ${row(2)}: ${offers(2)}"
+              )
+              val starred = choose(3, 1)
+              val removed = choose(2, 0)
+              eventually(3000)(row(2) == "Book 5 ★" && row(3) == "Book 6") {
+                _ =>
+                  check(
+                    "one book is starred and another removed",
+                    starred && removed && row(2) == "Book 5 ★" && row(3) == "Book 6",
+                    s"$starred, $removed: ${row(1)}, ${row(2)}, ${row(3)}"
+                  )
+                Gallery.currentNav.foreach(_.pop())
+                eventually(3000)(AppleInspect.pagesDepth == 1 && AppleInspect.liveRowCallbacks == rowsBefore) { _ =>
+                  check("leaving it releases its row callback", AppleInspect.liveRowCallbacks == rowsBefore)
+                  done()
+                }
               }
             }
           }

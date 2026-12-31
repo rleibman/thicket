@@ -750,6 +750,10 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
 
       case Prop.Actions(as) => alertActions(handle) = as
 
+      case Prop.ContextMenu(items) if items.isEmpty =>
+        handle.setOnLongClickListener(null)
+        handle.setLongClickable(false)
+
       case Prop.ContextMenu(items) =>
         // Long press, which is Android's gesture for this — not right-click, which the
         // desktop renderers use. The app says "this widget has a menu" and each platform
@@ -1310,7 +1314,7 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
   }
 
   override def createVirtualList(source: RowSource[View]): View = {
-    val list = RefreshList(context)
+    val list = RefreshList(context, place => source.sections.at(place).fold(_ => Nil, source.actions))
 
     // Rows and headings are one list of places here.
     def sections = source.sections
@@ -1349,7 +1353,10 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
 
     list.setAdapter(adapter)
     // The platform draws its own dividers here, so rows need not supply them.
-    source.onInvalidate(() => adapter.notifyDataSetChanged())
+    source.onInvalidate { () =>
+      list.swipe.close()
+      adapter.notifyDataSetChanged()
+    }
     list
   }
 

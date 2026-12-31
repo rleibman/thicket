@@ -188,6 +188,15 @@ int32_t sui_table_live(void);
 /* The view the table is showing for `row` now, or NULL when that row is not on screen.
    The platform's answer, so a table that kept a stale row after its data changed shows it. */
 sui_handle sui_table_row_view(sui_handle h, int32_t row);
+/* A row is about to be swiped aside: its number. Answered with one sui_table_add_action for each thing
+   that can be done to it, before returning. AppKit never asks: a right-click menu does this there. */
+void sui_table_on_actions(sui_handle h, sui_int_cb cb, int64_t ctx);
+/* The first is the one nearest the edge. */
+void sui_table_add_action(sui_handle h, const char *title, int32_t destructive,
+                          sui_void_cb cb, int64_t ctx);
+/* Asks the table's delegate what swiping `row` uncovers, as UIKit does, and chooses `action`: 1 if there
+   is one. -1 chooses nothing and answers how many there are. For the self-test. */
+int32_t sui_table_swipe(sui_handle h, int32_t row, int32_t action);
 /* The user asked for a table to be reloaded: UIKit's pull, or Cmd+R while its window is in front. */
 void sui_on_refresh(sui_handle h, sui_void_cb cb, int64_t ctx);
 /* Shows or hides a table's own spinner. */
