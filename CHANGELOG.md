@@ -63,6 +63,7 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 
 - **Fixed on Android:** a live camera preview starts again after another app took the camera. It stayed frozen when the
   user opened the camera screen over it and went straight back (#184).
+- **Fixed on iPhone:** a page opened while the one before it was still sliding away was closed again.
 - **Fixed on Android:** `.safeArea()` works on a page opened later, and on anything shown later. It was drawn under
   the title bar.
 - **The keyboard no longer covers what you type.** On iPhone, a `Scroll`, a `LazyColumn` or a `TextArea`
