@@ -22,9 +22,10 @@ import scala.collection.mutable
 import thicket.core.Rgb
 import thicket.renderer.*
 import thicket.renderer.spi.*
+import sn.gnome.gdk4.internal.GdkModifierType
 import sn.gnome.gtk4.internal.*
 import sn.gnome.gobject.internal.*
-import sn.gnome.glib.internal.{gchar, gpointer}
+import sn.gnome.glib.internal.{GDestroyNotify, gchar, gpointer}
 import sn.gnome.glib.internal.{GSourceFunc, g_idle_add}
 import sn.gnome.gio.internal.{GAsyncReadyCallback, GCancellable, g_cancellable_cancel, g_cancellable_new}
 import sn.gnome.gio.internal.{GListModel, GListStore, g_list_model_get_item, g_list_model_get_n_items}
@@ -868,6 +869,38 @@ final private[thicket] class GtkRenderer extends Renderer {
           scrollChildOf(handle).foreach(applyMargins)
         else applyMargins(handle)
 
+      case Prop.OnRefresh(f) =>
+        // Ctrl+R, wherever in the window the focus is. No button: a desktop app that wants one has its own toolbar.
+        refreshIds.get(handle) match {
+          case Some(id) => Handles.replace(id, f)
+          case None     =>
+            val id = Handles.register(f)
+            refreshIds(handle) = id
+            val keys = gtk_shortcut_controller_new()
+            gtk_shortcut_controller_set_scope(
+              keys.asInstanceOf[Ptr[GtkShortcutController]],
+              GtkShortcutScope.GTK_SHORTCUT_SCOPE_GLOBAL
+            )
+            gtk_shortcut_controller_add_shortcut(
+              keys.asInstanceOf[Ptr[GtkShortcutController]],
+              gtk_shortcut_new(
+                gtk_keyval_trigger_new(toGuint('r'.toInt), GdkModifierType.GDK_CONTROL_MASK),
+                gtk_callback_action_new(
+                  Handles.shortcutFunc,
+                  Handles.idToPointer(id),
+                  null.asInstanceOf[GDestroyNotify]
+                )
+              )
+            )
+            gtk_widget_add_controller(handle, keys)
+        }
+
+      case Prop.Refreshing(on) =>
+        refreshSpinners.get(handle).foreach { spinner =>
+          gtk_spinner_set_spinning(spinner.asInstanceOf[Ptr[GtkSpinner]], Handles.gbool(on))
+          gtk_widget_set_visible(spinner, Handles.gbool(on))
+        }
+
       case Prop.Enabled(v) =>
         gtk_widget_set_sensitive(handle, (if v then 1 else 0).asInstanceOf[sn.gnome.glib.internal.gboolean])
 
@@ -1346,8 +1379,19 @@ final private[thicket] class GtkRenderer extends Renderer {
     // What holds a callback id or a native resource is released here; plain data goes in the
     // sweep at the end. `Handles.liveCount` and the self-tests' callback counts are what
     // catch a release missing from this list.
-    for table <- Seq(tapIds, editIds, submitIds, focusOnMap, toggleIds, valueIds, selectIds, dateIds, sheetCloseId) do
-      table.get(handle).foreach(Handles.release)
+    for table <- Seq(
+        tapIds,
+        editIds,
+        submitIds,
+        refreshIds,
+        focusOnMap,
+        toggleIds,
+        valueIds,
+        selectIds,
+        dateIds,
+        sheetCloseId
+      )
+    do table.get(handle).foreach(Handles.release)
     segments
       .get(handle).foreach(
         _.foreach(
@@ -1586,11 +1630,25 @@ final private[thicket] class GtkRenderer extends Renderer {
       GtkPolicyType.GTK_POLICY_AUTOMATIC
     )
     gtk_scrolled_window_set_child(scroller.asInstanceOf[Ptr[GtkScrolledWindow]], view)
-    gtk_widget_set_vexpand(scroller, Handles.gbool(true))
-    kinds(scroller) = WidgetKind.Scroll
-    setterParent(view) = scroller
 
-    virtualBinders(scroller) = Seq(binderId, unbinderId, teardownId)
+    // The list, and over it the spinner that says it is loading.
+    val whole = gtk_overlay_new()
+    gtk_overlay_set_child(whole.asInstanceOf[Ptr[GtkOverlay]], scroller)
+    val spinner = gtk_spinner_new()
+    gtk_widget_set_size_request(spinner, 32, 32)
+    gtk_widget_set_halign(spinner, GtkAlign.GTK_ALIGN_CENTER)
+    gtk_widget_set_valign(spinner, GtkAlign.GTK_ALIGN_START)
+    gtk_widget_set_margin_top(spinner, 8)
+    // It takes no clicks from the row under it.
+    gtk_widget_set_can_target(spinner, Handles.gbool(false))
+    gtk_widget_set_visible(spinner, Handles.gbool(false))
+    gtk_overlay_add_overlay(whole.asInstanceOf[Ptr[GtkOverlay]], spinner)
+    refreshSpinners(whole) = spinner
+    gtk_widget_set_vexpand(whole, Handles.gbool(true))
+    kinds(whole) = WidgetKind.Scroll
+    setterParent(view) = whole
+
+    virtualBinders(whole) = Seq(binderId, unbinderId, teardownId)
 
     // The headings on screen, re-titled when the data changes for the reason rows are re-bound.
     val headings = mutable.Set.empty[Ptr[GtkListHeader]]
@@ -1616,7 +1674,7 @@ final private[thicket] class GtkRenderer extends Renderer {
         if now then {
           val bindId = Handles.registerListBinder(h => bindHeading(h.asInstanceOf[Ptr[GtkListHeader]]))
           val unbindId = Handles.registerListBinder(h => headings -= h.asInstanceOf[Ptr[GtkListHeader]])
-          virtualBinders(scroller) = virtualBinders(scroller) ++ Seq(bindId, unbindId)
+          virtualBinders(whole) = virtualBinders(whole) ++ Seq(bindId, unbindId)
           val headerFactory = gtk_signal_list_item_factory_new()
           Zone {
             Handles.connect(headerFactory, "bind", Handles.listBindPtr, bindId)
@@ -1628,9 +1686,9 @@ final private[thicket] class GtkRenderer extends Renderer {
         } else {
           gtk_list_view_set_header_factory(view.asInstanceOf[Ptr[GtkListView]], null)
           headings.clear()
-          val (rows, headers) = virtualBinders(scroller).splitAt(3)
+          val (rows, headers) = virtualBinders(whole).splitAt(3)
           headers.foreach(Handles.release)
-          virtualBinders(scroller) = rows
+          virtualBinders(whole) = rows
         }
       }
 
@@ -1649,11 +1707,16 @@ final private[thicket] class GtkRenderer extends Renderer {
       bound.toList.foreach(bindItem)
       headings.toList.foreach(bindHeading)
     }
-    scroller
+    whole
   }
 
   /** Rows the renderer holds a reference on, so they survive GTK freeing the list item that showed them. */
   private val rowRefs = perHandleSet
+
+  private val refreshIds = perHandle[Long]
+
+  /** The spinner over each list. */
+  private val refreshSpinners = perHandle[Ptr[GtkWidget]]
 
   /** The bind callback behind each list. It holds the `RowSource`, and through it every item, so a list that is not
     * released here keeps its whole data set alive after unmounting (review 2026-10-20, P2-2).

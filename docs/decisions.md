@@ -72,6 +72,12 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-31 — **Reloading a list is one option, `refresh = Refresh(loading)(reload())`, not two.** As separate options an
+  app could give the handler without the signal, and the spinner would never stop; now both or neither compile.
+  - **The spinner belongs to the app.** It shows while `loading` is true, however the loading began. On iPhone the
+    system starts it on the pull and it ends at once if the app does not say it is loading.
+  - **No button on a desktop,** only Ctrl+R or ⌘R: an app that wants one has a toolbar.
+
 - 2026-12-30 — **A list's sections are a function of each item, `section = _.day`, not a list of lists.** The items
   stay one keyed list, so moving one to another section is a change of its data, and `RowSource` keeps numbering rows
   as before: the headings are extra information (`RowSections`), which a renderer may ignore.

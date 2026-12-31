@@ -190,6 +190,46 @@ object GtkInspect {
     )
   }
 
+  /** Runs the action behind keyboard shortcut `keys` — `<Control>r` — of `widget` or anything in it, as GTK does when
+    * the keys are pressed. False when none is there or it was refused. GTK 4 has no public way to make a key event, so
+    * the route from the keyboard to here is GTK's own and not covered.
+    */
+  def pressShortcut(
+    widget: Ptr[GtkWidget],
+    keys:   String
+  ): Boolean = {
+    import sn.gnome.gio.internal.{GListModel, g_list_model_get_item, g_list_model_get_n_items}
+    def items(model: Ptr[GListModel]): List[Ptr[Byte]] = {
+      val n = g_list_model_get_n_items(model).asInstanceOf[UInt].toInt
+      (0 until n).toList
+        .map(i =>
+          g_list_model_get_item(model, i.toUInt.asInstanceOf[sn.gnome.glib.internal.guint]).asInstanceOf[Ptr[Byte]]
+        )
+    }
+    val shortcuts = for {
+      w          <- findAll(widget)(_ => true)
+      controller <- items(gtk_widget_observe_controllers(w))
+      if isA(controller.asInstanceOf[Ptr[GtkWidget]], gtk_shortcut_controller_get_type())
+      item <- items(controller.asInstanceOf[Ptr[GListModel]])
+      shortcut = item.asInstanceOf[Ptr[GtkShortcut]]
+      if fromCString(gtk_shortcut_trigger_to_string(gtk_shortcut_get_trigger(shortcut))) == keys
+    } yield (w, shortcut)
+    shortcuts.exists { case (w, shortcut) =>
+      gtk_shortcut_action_activate(
+        gtk_shortcut_get_action(shortcut),
+        GtkShortcutActionFlags.GTK_SHORTCUT_ACTION_EXCLUSIVE,
+        w,
+        null
+      ).asInstanceOf[CInt] != 0
+    }
+  }
+
+  /** Whether a spinner shows and turns in `widget`. */
+  def isSpinning(widget: Ptr[GtkWidget]): Boolean =
+    findAll(widget)(w => isA(w, gtk_spinner_get_type())).exists(w =>
+      isMapped(w) && gtk_spinner_get_spinning(w.asInstanceOf[Ptr[GtkSpinner]]).asInstanceOf[CInt] != 0
+    )
+
   /** Whether it is really drawn: visible itself, and in nothing hidden. */
   def isMapped(widget: Ptr[GtkWidget]): Boolean = gtk_widget_get_mapped(widget).asInstanceOf[CInt] != 0
 

@@ -2220,6 +2220,47 @@ private struct RowSection {
 }
 
 private let rowId = NSUserInterfaceItemIdentifier("sui_row")
+/// A LazyColumn's scroller: Cmd+R asks for a reload, and a spinner over the rows says one is
+/// under way. The window offers a key equivalent to every view in it, so where the focus is
+/// does not matter.
+private final class ListScroll: NSScrollView {
+  var onRefresh: Tap?
+  private(set) var refreshing = false
+  private var spinner: NSProgressIndicator?
+
+  override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    let held = event.modifierFlags.intersection([.command, .shift, .option, .control])
+    if let t = onRefresh, held == .command, event.charactersIgnoringModifiers?.lowercased() == "r",
+      !isHiddenOrHasHiddenAncestor
+    {
+      t.cb(t.ctx)
+      return true
+    }
+    return super.performKeyEquivalent(with: event)
+  }
+
+  func setRefreshing(_ on: Bool) {
+    refreshing = on
+    guard on || spinner != nil else { return }
+    let s = spinner ?? makeSpinner()
+    if on { s.startAnimation(nil) } else { s.stopAnimation(nil) }
+  }
+
+  private func makeSpinner() -> NSProgressIndicator {
+    let s = NSProgressIndicator()
+    s.style = .spinning
+    s.isDisplayedWhenStopped = false
+    s.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(s)
+    NSLayoutConstraint.activate([
+      s.centerXAnchor.constraint(equalTo: centerXAnchor),
+      s.topAnchor.constraint(equalTo: topAnchor, constant: 8)
+    ])
+    spinner = s
+    return s
+  }
+}
+
 private let headingId = NSUserInterfaceItemIdentifier("sui_heading")
 private var tableSources: [ObjectIdentifier: TableSource] = [:]
 
@@ -2240,7 +2281,7 @@ public func sui_create_table(_ cb: @escaping sui_row_cb, _ ctx: Int64) -> Unsafe
 
   // A table virtualises only inside something that scrolls; the scroller is the handle
   // Scala holds, exactly as GTK returns its `GtkScrolledWindow`.
-  let scroll = NSScrollView()
+  let scroll = ListScroll()
   scroll.hasVerticalScroller = true
   scroll.drawsBackground = false
   scroll.documentView = table
@@ -2278,6 +2319,32 @@ public func sui_table_add_section(
 ) {
   guard let (_, s) = table(of: h) else { return }
   s.nextSections.append(RowSection(title: String(cString: title), start: Int(start)))
+}
+
+@_cdecl("sui_on_refresh")
+public func sui_on_refresh(_ h: UnsafeMutableRawPointer, _ cb: @escaping sui_void_cb, _ ctx: Int64) {
+  (view(h) as? ListScroll)?.onRefresh = Tap(cb: cb, ctx: ctx)
+}
+
+@_cdecl("sui_set_refreshing")
+public func sui_set_refreshing(_ h: UnsafeMutableRawPointer, _ on: Int32) {
+  (view(h) as? ListScroll)?.setRefreshing(on != 0)
+}
+
+@_cdecl("sui_is_refreshing")
+public func sui_is_refreshing(_ h: UnsafeMutableRawPointer) -> Int32 {
+  (view(h) as? ListScroll)?.refreshing == true ? 1 : 0
+}
+
+@_cdecl("sui_refresh")
+public func sui_refresh(_ h: UnsafeMutableRawPointer) -> Int32 {
+  guard let window = view(h).window,
+        let e = NSEvent.keyEvent(
+          with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+          windowNumber: window.windowNumber, context: nil, characters: "r",
+          charactersIgnoringModifiers: "r", isARepeat: false, keyCode: 15)
+  else { return 0 }
+  return window.performKeyEquivalent(with: e) ? 1 : 0
 }
 
 @_cdecl("sui_table_heading_view")

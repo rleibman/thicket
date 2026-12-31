@@ -18,8 +18,8 @@ package example.gallery.android
 
 import _root_.android.os.{Handler, Looper, SystemClock}
 import _root_.android.util.Log
-import _root_.android.view.{View, ViewGroup}
-import _root_.android.widget.{Button, EditText, ImageView, Spinner, TextView}
+import _root_.android.view.{MotionEvent, View, ViewGroup}
+import _root_.android.widget.{Button, EditText, ImageView, ListView, Spinner, TextView}
 import example.gallery.{
   AccessDemo,
   ClipboardDemo,
@@ -154,6 +154,28 @@ object GallerySelfTest {
     def text(prefix: String) = texts.find(_.startsWith(prefix)).getOrElse("")
     def button(label: String) =
       findAll(screen) { case b: Button => b.getText.toString == label; case _ => false }.headOption
+    def theList: Option[View] = findAll(screen)(_.isInstanceOf[ListView]).headOption
+
+    /** A finger put down near the top of `v`, drawn `dp` down it in ten moves, and lifted. */
+    def pull(
+      v:  View,
+      dp: Int
+    ): Unit = {
+      val far = dp * activity.getResources.getDisplayMetrics.density
+      val start = SystemClock.uptimeMillis()
+      def send(
+        action: Int,
+        step:   Int
+      ): Unit = {
+        val e = MotionEvent.obtain(start, start + step * 16L, action, v.getWidth / 2f, 20f + far * step / 10, 0)
+        val _ = v.dispatchTouchEvent(e)
+        e.recycle()
+      }
+      send(MotionEvent.ACTION_DOWN, 0)
+      (1 to 10).foreach(send(MotionEvent.ACTION_MOVE, _))
+      send(MotionEvent.ACTION_UP, 10)
+    }
+
     def click(label:   String) = button(label).foreach(_.performClick())
     def buttons(label: String) = findAll(screen) { case b: Button => b.getText.toString == label; case _ => false }
     def label(t:       String) = findAll(screen) { case tv: TextView => tv.getText.toString == t; case _ => false }
@@ -806,6 +828,27 @@ object GallerySelfTest {
             "a section goes with its last row",
             shown.startsWith(List("Loose book", "Shelf 2", "Book 4", "Book 5", "Book 6", "Shelf 3")),
             shown.take(7).toString
+          )
+          val list = theList
+          check("a list that is not loading shows no spinner", list.exists(l => !AndroidInspect.isRefreshing(l)))
+          list.foreach(pull(_, dp = 60))
+          check(
+            "a short pull lets go of it: nothing is asked for",
+            list.exists(l => !AndroidInspect.isRefreshing(l))
+          )
+          list.foreach(pull(_, dp = 220))
+          check(
+            "a finger pulling the list down asks the app to reload, and the spinner turns",
+            list.exists(AndroidInspect.isRefreshing)
+          )
+        },
+        Await(3000, () => Gallery.sectionTexts(texts).contains("New book 1")),
+        () => {
+          val shown = Gallery.sectionTexts(texts)
+          check(
+            "the new row arrives, and the spinner goes",
+            shown.startsWith(List("New book 1", "Loose book")) && theList.exists(l => !AndroidInspect.isRefreshing(l)),
+            shown.take(3).toString
           )
           Gallery.currentNav.foreach(_.pop())
         }

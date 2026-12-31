@@ -229,6 +229,28 @@ final class TestScreen private (
     settle()
   }
 
+  /** Reloads the list on screen by hand: a pull down on a phone, Ctrl+R or ⌘R on a computer. `showing` picks the list
+    * with that text in it, when there are several.
+    */
+  def refresh(showing: String = ""): Unit = {
+    settle()
+    lists.filter(h => showing.isEmpty || under(h).flatMap(words).contains(showing)) match {
+      case Seq(h) => renderer.nodes(h).onRefresh.foreach(_())
+      case found  =>
+        val which = if showing.isEmpty then "" else s""" showing "$showing""""
+        fail(s"wanted one list to refresh$which, and there are ${found.length}")
+    }
+    settle()
+  }
+
+  /** Whether any list on screen shows that it is loading. */
+  def isRefreshing: Boolean = {
+    settle()
+    lists.exists(h => renderer.nodes(h).props.get("refreshing").contains("true"))
+  }
+
+  private def lists = reachable.filter(h => renderer.nodes(h).onRefresh.nonEmpty)
+
   /** Opens the context menu of whatever shows `on` (a right click, or a long press) and chooses `item`. */
   def chooseFromMenu(
     on:   String,

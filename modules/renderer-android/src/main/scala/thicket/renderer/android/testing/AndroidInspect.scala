@@ -39,6 +39,13 @@ object AndroidInspect {
   /** The date dialog on screen, if any: a dialog is in no view tree. */
   def dateDialog: Option[DatePickerDialog] = AndroidRenderer.dateDialog
 
+  /** Whether a list shows its spinner. */
+  def isRefreshing(list: View): Boolean =
+    list match {
+      case l: RefreshList => l.isSpinning
+      case _ => false
+    }
+
   /** Hands every link `body` opens to `opened` instead of to a browser. */
   def interceptingUrls[A](opened: String => Unit)(body: => A): A = {
     val real = AndroidRenderer.urlOpener

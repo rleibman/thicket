@@ -563,6 +563,23 @@ object Abi {
       doc = "The view the table is showing for `row` now, or NULL when that row is not on screen." + "\n" +
         "   The platform's answer, so a table that kept a stale row after its data changed shows it."
     ),
+    setter("sui_on_refresh", "cb" -> VoidCb, "ctx" -> I64).copy(
+      doc = "The user asked for a table to be reloaded: UIKit's pull, or Cmd+R while its window is in front."
+    ),
+    setter("sui_set_refreshing", "on" -> I32).copy(doc = "Shows or hides a table's own spinner."),
+    Fn(
+      "sui_is_refreshing",
+      I32,
+      List(p("h", Handle)),
+      doc = "Whether the table's spinner is turning now, as the platform reports it. For the self-test."
+    ),
+    Fn(
+      "sui_refresh",
+      I32,
+      List(p("h", Handle)),
+      doc = "Asks for a reload as the user does: the refresh control's own event, or a Cmd+R sent through the" + "\n" +
+        "   window. 0 when nothing took it. For the self-test."
+    ),
     Fn(
       "sui_table_heading_view",
       Handle,
