@@ -835,7 +835,7 @@ object Gallery {
         LazyColumn(model.bigRows, key = (r: Row_) => r.id) { row =>
           Row(spacing = 8)(Label(row.map(_.title)).grow)
         }.grow
-      )
+      ).safeArea()
     )
 
   enum Route {

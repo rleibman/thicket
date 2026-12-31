@@ -724,6 +724,25 @@ object GallerySelfTest {
             texts.contains("Row 0"),
             texts.filter(_.startsWith("Row")).take(3).toString
           )
+          // The platform's own title bar, in the same window.
+          val barId = activity.getResources.getIdentifier("action_bar_container", "id", "android")
+          val bar = Option(activity.getWindow.getDecorView.findViewById[View](barId))
+          // Where it is laid out: the page may still be sliding in, which moves it only on screen.
+          def topOf(v: View): Int =
+            v.getParent match {
+              case p: View => v.getTop + topOf(p)
+              case _ => v.getTop
+            }
+          val caption = findAll(screen) {
+            case t: TextView => t.getText.toString.startsWith("LazyColumn")
+            case _ => false
+          }.headOption
+          val barEnds = bar.map(b => topOf(b) + b.getHeight)
+          check(
+            "a page pushed later keeps its safe area: it starts below the title bar",
+            barEnds.exists(_ > 0) && caption.exists(c => barEnds.exists(topOf(c) >= _)),
+            s"the bar ends at $barEnds, the page's first text starts at ${caption.map(topOf)}"
+          )
           click("Delete the first row")
         },
         // The list re-binds on a later layout pass, which on a slow emulator can be more than one turn away.
