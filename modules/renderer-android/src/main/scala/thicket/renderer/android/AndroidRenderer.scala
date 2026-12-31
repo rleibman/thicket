@@ -607,11 +607,11 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
           //
           // So ask once the view is actually in the hierarchy. Measured: without this the
           // listener is never called, which the self-test's inset check is what caught.
-          if handle.isAttachedToWindow then handle.requestApplyInsets()
+          if handle.isAttachedToWindow then askForInsets(handle)
           else
             handle.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener {
 
-              def onViewAttachedToWindow(v: View): Unit = v.requestApplyInsets()
+              def onViewAttachedToWindow(v: View): Unit = askForInsets(v)
 
               def onViewDetachedFromWindow(v: View): Unit = ()
 
@@ -799,7 +799,7 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
         val p = dp(v)
         basePadding(handle) = p
         // With a safe area, the insets listener owns the padding: it adds the insets to this.
-        if safeAreas.contains(handle) then handle.requestApplyInsets()
+        if safeAreas.contains(handle) then askForInsets(handle)
         else handle.setPadding(p, p, p, p)
 
       case Prop.Spacing(v) =>
@@ -999,6 +999,23 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
   private val grows = perView[View, Boolean]
   private val basePadding = perView[View, Int]
   private val safeAreas = perViewSet
+
+  /** The insets last given to the pages, for a view among them; `None` for one in a window of its own, such as a
+    * Sheet's. Set by [[ThicketActivity]].
+    */
+  private[android] var pageInsets: View => Option[WindowInsets] = _ => None
+
+  /** Have a safe area told its insets.
+    *
+    * `requestApplyInsets` alone is not enough below a title bar: the platform's `ActionBarOverlayLayout` passes insets
+    * on to the content only when they differ from the last ones. So a page pushed later, or a view shown later, asked
+    * and was never answered, and was drawn under the bar.
+    */
+  private def askForInsets(v: View): Unit =
+    pageInsets(v) match {
+      case Some(insets) => v.dispatchApplyWindowInsets(insets)
+      case None         => v.requestApplyInsets()
+    }
 
   /** Grow is "along the parent's main axis", so it waits for a parent. It used to be applied at create time, always as
     * `width = 0`: a grown child of a *vertical* Column was zero pixels wide, and the ZStack and Grid guards tested a

@@ -66,6 +66,9 @@ abstract class ThicketActivity extends Activity {
   private[thicket] var renderer:  AndroidRenderer = scala.compiletime.uninitialized
   private[thicket] var container: FrameLayout = scala.compiletime.uninitialized
 
+  /** What the pages were last told of the system's bars, for a page that comes later. */
+  private var lastInsets: Option[WindowInsets] = None
+
   /** One mounted page per entry id, in stack order. */
   private val livePages = scala.collection.mutable.LinkedHashMap.empty[Long, (View, Mounted[View], Owner)]
 
@@ -82,6 +85,7 @@ abstract class ThicketActivity extends Activity {
     Host.install(f => { val _ = main.post(() => f()) })
     Theme.install(theme)
     renderer = AndroidRenderer(this)
+    renderer.pageInsets = v => lastInsets.filter(_ => v.getRootView eq container.getRootView)
     given Owner = rootOwner
     root = createApp(Option(saved))
     // Before the first page is mounted. An Activity made anew still has the link it was first opened with, which is
@@ -130,7 +134,9 @@ abstract class ThicketActivity extends Activity {
           val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
           v.setPadding(0, 0, 0, keyboard)
           // The navigation bar is behind the keyboard, so `SafeArea` leaves it no room of its own meanwhile.
-          if keyboard == 0 then insets else insets.inset(0, 0, 0, keyboard)
+          val forPages = if keyboard == 0 then insets else insets.inset(0, 0, 0, keyboard)
+          lastInsets = Some(forPages)
+          forPages
       }
 
   /** Bring the container in line with `AppRoot.pages`; only the top page is visible. */

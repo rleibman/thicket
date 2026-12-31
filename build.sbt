@@ -961,7 +961,10 @@ lazy val galleryMacos = project
       file("modules") / "services-apple" / "shim" / "pickers" / "build",
       file("modules") / "camera-apple" / "shim" / "preview" / "build"
     ),
-    nativeConfig ~= thicket.sbt.ThicketNativeFlags.appleInfoPlist(file("examples") / "gallery" / "macos" / "Info.plist")
+    nativeConfig ~= thicket.sbt.ThicketNativeFlags.appleInfoPlist(file("examples") / "gallery" / "macos" / "Info.plist"),
+    // `appleLibraries` lists those directories, and packaging the two modules empties and rebuilds them, so not until
+    // that is done.
+    nativeConfig := nativeConfig.dependsOn(servicesApple / Compile / packageBin, cameraApple / Compile / packageBin).value
   )
   .settings(
     name                := "gallery-macos",
