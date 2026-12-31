@@ -352,3 +352,18 @@ final case class AlertAction(
   def onSelect(): Unit = body
 
 }
+
+/** Something to do to one row of a [[thicket.core.dsl.LazyColumn]], uncovered by swiping the row aside.
+  *
+  * `destructive` is a role, as in [[AlertAction]]: the platform draws it as the dangerous one.
+  */
+final case class SwipeAction(
+  title:       String,
+  destructive: Boolean = false
+)(
+  body: => Unit
+) {
+
+  def onSelect(): Unit = body
+
+}

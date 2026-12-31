@@ -1429,15 +1429,37 @@ object GalleryGtk {
           shown.startsWith(List("New book 1", "Loose book")) && !GtkInspect.isSpinning(root),
           s"${shown.take(3)}, spinning ${GtkInspect.isSpinning(root)}"
         )
-        Gallery.currentNav.foreach(_.pop())
-        when(200)(GtkInspect.liveListBinders == 0) {
+        // Looked for in a widget with that book and no other: its row.
+        def choose(
+          book: String,
+          item: String
+        ) =
+          GtkInspect
+            .findAll(root) { w =>
+              val texts = GtkInspect.allTexts(w)
+              Gallery.sectionTexts(texts) == List(book) && texts.contains(item)
+            }.headOption
+            .exists(GtkInspect.clickMenuItem(_, item))
+        check("a row with nothing to do to it has no menu", !choose("Loose book", "Remove"))
+        val starred = choose("Book 5", "Star")
+        val removed = choose("Book 4", "Remove")
+        val left = List("New book 1", "Loose book", "Shelf 2", "Book 5 ★", "Book 6")
+        when(100)(shown.startsWith(left)) {
           check(
-            "leaving the list releases its headings' callbacks too",
-            GtkInspect.liveListBinders == 0,
-            GtkInspect.liveListBinders.toString
+            "a row's menu stars one book and removes another",
+            starred && removed && shown.startsWith(left),
+            s"$starred, $removed, ${shown.take(5)}"
           )
-          check("and its shortcut goes with it", !GtkInspect.pressShortcut(root, "<Control>r"))
-          finish()
+          Gallery.currentNav.foreach(_.pop())
+          when(200)(GtkInspect.liveListBinders == 0) {
+            check(
+              "leaving the list releases its headings' callbacks too",
+              GtkInspect.liveListBinders == 0,
+              GtkInspect.liveListBinders.toString
+            )
+            check("and its shortcut goes with it", !GtkInspect.pressShortcut(root, "<Control>r"))
+            finish()
+          }
         }
       }
     }

@@ -563,6 +563,21 @@ object Abi {
       doc = "The view the table is showing for `row` now, or NULL when that row is not on screen." + "\n" +
         "   The platform's answer, so a table that kept a stale row after its data changed shows it."
     ),
+    setter("sui_table_on_actions", "cb" -> IntCb, "ctx" -> I64).copy(
+      doc =
+        "A row is about to be swiped aside: its number. Answered with one sui_table_add_action for each thing" + "\n" +
+          "   that can be done to it, before returning. AppKit never asks: a right-click menu does this there."
+    ),
+    setter("sui_table_add_action", "title" -> Str, "destructive" -> I32, "cb" -> VoidCb, "ctx" -> I64).copy(
+      doc = "The first is the one nearest the edge."
+    ),
+    Fn(
+      "sui_table_swipe",
+      I32,
+      List(p("h", Handle), p("row", I32), p("action", I32)),
+      doc = "Asks the table's delegate what swiping `row` uncovers, as UIKit does, and chooses `action`: 1 if there" +
+        "\n" + "   is one. -1 chooses nothing and answers how many there are. For the self-test."
+    ),
     setter("sui_on_refresh", "cb" -> VoidCb, "ctx" -> I64).copy(
       doc = "The user asked for a table to be reloaded: UIKit's pull, or Cmd+R while its window is in front."
     ),

@@ -18,6 +18,7 @@ package thicket.renderer.spi
 
 import scala.collection.mutable
 import thicket.core.{Attr, Element, Theme}
+import thicket.renderer.{MenuItem, SwipeAction}
 import thicket.signals.{Owner, Signal, Var}
 
 /** Mounts an [[Element]] tree onto a [[Renderer]] and keeps it in step with its signals.
@@ -130,7 +131,7 @@ private[thicket] object Slot {
             Element.Widget(
               thicket.renderer.spi.WidgetKind.Column,
               l.attrs,
-              Seq(allRows(l))
+              Seq(allRows(l, renderer.rowActionsInMenu))
             ),
             parent,
             anchor
@@ -138,7 +139,10 @@ private[thicket] object Slot {
     }
 
   /** Every row and heading of a list, for a renderer that cannot recycle rows. */
-  private def allRows[A, K](l: Element.LazyColumn[A, K]): Element = {
+  private def allRows[A, K](
+    l:     Element.LazyColumn[A, K],
+    menus: Boolean
+  ): Element = {
     // A heading is keyed by its text and which time it appears: an unsorted list may repeat one.
     type Place = Either[(String, Int), A]
     val places: Signal[Seq[Place]] = l.items.map { items =>
@@ -161,10 +165,42 @@ private[thicket] object Slot {
         place.now match {
           case Left((title, _)) => thicket.core.dsl.Label(title, style = thicket.renderer.TextRole.Caption)
           // A row's key never becomes a heading's, so this place stays a row.
-          case Right(first) => l.body(place.map(_.getOrElse(first)))
+          case Right(first) => row(l, place.map(_.getOrElse(first)), menus)
         }
     )
   }
+
+  /** One row of a list, with what can be done to it in its context menu if `menus`. */
+  private[spi] def row[A, K](
+    l:     Element.LazyColumn[A, K],
+    item:  Signal[A],
+    menus: Boolean
+  ): Element = {
+    val body = l.body(item)
+    l.swipe.filter(_ => menus).fold(body) { swipe =>
+      val own = ownMenu(body)
+      def entries(a: A) =
+        swipe(a).zipWithIndex.map {
+          (
+            action,
+            i
+          ) =>
+            // Looked up again when chosen: the menu is only rebuilt when a title changes, and by then the row may show
+            // another item.
+            MenuItem(action.title)(swipe(item.now).lift(i).filter(_.title == action.title).foreach(_.onSelect()))
+        }
+      thicket.core.dsl.withAttr(body)(Attr.Reactive(item, a => Prop.ContextMenu(own ++ entries(a))))
+    }
+  }
+
+  /** The menu the app gave a row itself. */
+  private def ownMenu(e: Element): Seq[MenuItem] =
+    e match {
+      case w: Element.Widget =>
+        w.attrs.collect { case Attr.Static(Prop.ContextMenu(items)) => items }.lastOption.getOrElse(Nil)
+      case p: Element.Provide => ownMenu(p.child)
+      case _ => Nil
+    }
 
   private def widget[H](
     renderer:    Renderer { type Handle = H },
@@ -421,7 +457,7 @@ final private class VirtualRows[H, A, K](
         val slot = Signal.untracked {
           given Owner = rowOwner
           // No parent: the container places the row itself.
-          Slot.build(renderer, spec.body(v), None, () => None)
+          Slot.build(renderer, Slot.row(spec, v, renderer.rowActionsInMenu), None, () => None)
         }
         val handle = slot.handles.headOption.getOrElse(
           throw new IllegalArgumentException(
@@ -433,6 +469,10 @@ final private class VirtualRows[H, A, K](
         handle
     }
   }
+
+  override def actions(index: Int): Seq[SwipeAction] =
+    if disposed then Nil
+    else items.lift(index).flatMap(item => spec.swipe.map(_(item))).getOrElse(Nil)
 
   def discard(handle: H): Unit =
     rows.remove(handle).foreach { row =>

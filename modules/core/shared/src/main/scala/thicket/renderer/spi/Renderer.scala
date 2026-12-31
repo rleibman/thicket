@@ -16,6 +16,8 @@
 
 package thicket.renderer.spi
 
+import thicket.renderer.SwipeAction
+
 /** Rows for a virtualising container to pull from.
   *
   * This is the one place the framework hands control *to* the renderer. Everywhere else the reconciler builds a tree
@@ -42,6 +44,12 @@ trait RowSource[H] {
     index:    Int,
     recycled: Option[H]
   ): H
+
+  /** What swiping row `index` aside uncovers, the action nearest the edge first; empty for nothing. Ask when the user
+    * begins: it may differ from row to row and change with the data. Each action belongs to the item the row shows now,
+    * even if another is there by the time it is chosen.
+    */
+  def actions(index: Int): Seq[SwipeAction] = Nil
 
   /** The renderer will never show this handle again; the framework may dispose it. */
   def discard(handle: H): Unit
@@ -152,6 +160,11 @@ trait Renderer {
     * on day one.
     */
   def supportsVirtualRows: Boolean = false
+
+  /** Whether a row's [[RowSource.actions]] are put in its context menu as well. False where the platform has the swipe
+    * and tells a screen reader about it by itself.
+    */
+  def rowActionsInMenu: Boolean = true
 
   /** Create a container that pulls rows from `source`. Only called when [[supportsVirtualRows]] is true.
     */

@@ -17,7 +17,7 @@
 package thicket.core
 
 import thicket.core.dsl.*
-import thicket.renderer.{AlertAction, CalendarDate, Icon, MenuItem}
+import thicket.renderer.{AlertAction, CalendarDate, Icon, MenuItem, SwipeAction}
 import thicket.signals.{Checks, Signal, Var}
 import thicket.testing.TestScreen
 import zio.test.*
@@ -215,6 +215,29 @@ object TestScreenSpec extends ZIOSpecDefault {
           chk.eq(s.title, "Home")
           chk.no(s.back(), "a device would leave the app")
         }
+      },
+      test("what a row can be swiped for is in its menu, after its own") {
+        val rows = Var(Seq("Soup", "Stew"))
+        val log = Var("")
+        val s = TestScreen(
+          Column()(
+            LazyColumn(
+              rows,
+              identity,
+              swipe = r =>
+                if r == "Stew" then Nil
+                else Seq(SwipeAction("Delete", destructive = true)(rows.set(rows.now.filterNot(_ == r))))
+            )(r => Row()(Label(r)).contextMenu(MenuItem("Rename")(log.set(r.now))))
+          )
+        )
+        val chk = Checks()
+        s.chooseFromMenu("Soup", "Rename")
+        chk.eq(log.now, "Soup")
+        chk.yes(failure(s.chooseFromMenu("Stew", "Delete")).contains("""only "Rename""""))
+        s.chooseFromMenu("Soup", "Delete")
+        chk.eq(rows.now, Seq("Stew"))
+        s.close()
+        chk.result
       },
       test("a list is reloaded by hand, once at a time") {
         val loading = Var(false)

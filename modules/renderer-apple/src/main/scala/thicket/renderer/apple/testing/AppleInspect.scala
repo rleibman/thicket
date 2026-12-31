@@ -290,6 +290,19 @@ object AppleInspect {
     row:   Int
   ): Option[Shim.Handle] = Option(Shim.sui_table_row_view(table, row))
 
+  /** How many things swiping `row` aside offers. iOS only: 0 on macOS, where they are in the row's menu. */
+  def swipeActions(
+    list: Shim.Handle,
+    row:  Int
+  ): Int = Shim.sui_table_swipe(list, row, -1)
+
+  /** Swipes `row` aside and chooses action `i`, through the table's delegate. False when it offers no such thing. */
+  def swipe(
+    list: Shim.Handle,
+    row:  Int,
+    i:    Int
+  ): Boolean = i >= 0 && Shim.sui_table_swipe(list, row, i) != 0
+
   /** Asks for a list to be reloaded as the user does: the refresh control's event on iOS, ⌘R on macOS. False when
     * nothing took it.
     */

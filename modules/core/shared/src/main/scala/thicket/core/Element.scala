@@ -28,6 +28,7 @@ import thicket.renderer.{
   MenuItem,
   Orientation,
   PlatformView,
+  SwipeAction,
   TextInput,
   TextRole
 }
@@ -123,7 +124,9 @@ object Element {
     // The list's own props — `.grow`, `.padding` — applied to the container the renderer makes.
     attrs: Seq[Attr] = Nil,
     // The heading each item belongs under; blank for none.
-    section: A => String
+    section: A => String,
+    // What can be done to a row by swiping it aside; None for a list without any.
+    swipe: Option[A => Seq[SwipeAction]] = None
   ) extends Element
 
 }
@@ -817,12 +820,21 @@ object dsl {
     * }}}
     *
     * `refresh` lets the list be reloaded by hand: see [[Refresh]].
+    *
+    * `swipe` says what can be done to a row. On a phone the row is swiped aside to uncover it; on a computer it is in
+    * the row's right-click menu, and on Android in its long-press menu too, after whatever `contextMenu` the row has.
+    * The first action is the one nearest the edge.
+    *
+    * {{{
+    * LazyColumn(meals, _.id, swipe = meal => Seq(SwipeAction("Delete", destructive = true)(model.delete(meal))))(row)
+    * }}}
     */
   def LazyColumn[A, K](
     items:   Signal[Seq[A]],
     key:     A => K,
     section: A => String = (_: A) => "",
-    refresh: Refresh = Refresh.none
+    refresh: Refresh = Refresh.none,
+    swipe:   A => Seq[SwipeAction] = noSwipe
   )(
     body: Signal[A] => Element
   ): Element =
@@ -832,8 +844,12 @@ object dsl {
       body,
       attrs = refresh.request.toList
         .flatMap(f => Seq(Static(Prop.OnRefresh(f)), Reactive(refresh.refreshing, Prop.Refreshing(_)))),
-      section = section
+      section = section,
+      swipe = Option.when(swipe ne noSwipe)(swipe)
     )
+
+  /** The default for `swipe`, told apart by identity: a list without actions gets no menus. */
+  private val noSwipe: Any => Seq[SwipeAction] = _ => Nil
 
   /** Group elements without introducing a widget. */
   def Fragment(children: Element*): Element = Element.Fragment(children)
@@ -950,7 +966,7 @@ object dsl {
       * container. `Show`, `ForEach` and `Fragment` have no widget to carry one — they used to swallow it, so
       * `Show(..).padding(8)` compiled and did nothing (review 2026-10-20, P1-4) — and now say so where it is written.
       */
-    private def withAttr(attr: Attr): Element =
+    private[thicket] def withAttr(attr: Attr): Element =
       element match {
         case w: Widget           => w.copy(attrs = w.attrs :+ attr)
         case l: LazyColumn[?, ?] => l.copy(attrs = l.attrs :+ attr)

@@ -16,6 +16,7 @@
 
 package thicket.core
 
+import thicket.renderer.SwipeAction
 import thicket.testing.TestRenderer
 import thicket.renderer.spi.{Reconciler, RowSection, RowSections}
 import zio.test.*
@@ -146,6 +147,36 @@ object VirtualSpec extends ZIOSpecDefault {
         r.scrollTo(500)
         chk.eq(r.visibleRows.map(r.text).head, "Item 501")
         chk.eq(r.createCount, createdAfterFirstScreen, "still no new widgets")
+        o.dispose()
+        chk.result
+      },
+      test("a row's actions are its item's, also after the row is recycled") {
+        val chk = Checks()
+        val o = Owner(); given Owner = o
+        val r = TestRenderer()
+        r.virtualising = true
+        r.windowSize = 5
+        var deleted = Seq.empty[Int]
+        val data = Var((0 until 100).toList)
+        val mounted = Reconciler.mount(
+          r,
+          LazyColumn(data, identity, swipe = n => Seq(SwipeAction("Delete")(deleted :+= n)))(n =>
+            Label(n.map(_.toString))
+          )
+        )
+        r.scrollTo(0)
+        val before = r.rowActions(1).head
+        r.scrollTo(50)
+        // The same title on another item: the menu is not rebuilt, and must still mean the item shown.
+        r.nodes(r.visibleRows.head).menu.head.onSelect()
+        chk.eq(deleted, Seq(50))
+        data.set(data.now.drop(1))
+        r.rowActions(1).head.onSelect()
+        before.onSelect()
+        chk.eq(deleted, Seq(50, 2, 1), "an action uncovered before the change keeps its item")
+        chk.eq(r.rowActions(1000).size, 0)
+        mounted.dispose()
+        chk.eq(r.rowActions(0).size, 0)
         o.dispose()
         chk.result
       },

@@ -72,6 +72,17 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-31 — **What a row can be swiped for is data, `item => Seq[SwipeAction]`, asked when the swipe begins.** So it
+  can differ from row to row, and costs nothing for rows nobody swipes.
+  - **An action keeps the item it was uncovered for.** If the list changes while a row is open, a late tap acts on that
+    item or on nothing, never on the row's new one.
+  - **On a computer it is the right-click menu,** built by the shared code out of `contextMenu`. AppKit has a trackpad
+    swipe too, not used: a mouse could not do it, and the menu is there for everyone.
+  - **A destructive action on iPhone does not take the row away by itself.** The app may ask first; the row goes when
+    the data says so.
+  - **On Android a full swipe does not act,** it only uncovers, so nothing is deleted by one careless movement. On
+    iPhone it does, which is the system's own behaviour.
+
 - 2026-12-31 — **Reloading a list is one option, `refresh = Refresh(loading)(reload())`, not two.** As separate options an
   app could give the handler without the signal, and the spinner would never stop; now both or neither compile.
   - **The spinner belongs to the app.** It shows while `loading` is true, however the loading began. On iPhone the

@@ -249,6 +249,7 @@ every remaining entry before it is built, not after.
 | Virtualised list | `LazyColumn` + `RowSource` | done — all four recycle. Materialised rows for a 10 000-row list: GTK **205**, Android **66**, AppKit **40**, UIKit **34**. Rows the platform lets go of are discarded (disposed) on GTK, Android and UIKit (#78: scrolling all 10 000 rows holds 43 on AppKit and 46 on UIKit; a UIKit memory warning frees 10 cells and their 10 rows are discarded). AppKit was measured never to free one while mounted |
 | List sections | `LazyColumn(section = …)` + `RowSections` | done — `UITableView` sections, `NSTableView` group rows, `GtkListView`'s section headers (GTK 4.12), and on Android a second row type in the platform's `listSeparatorTextViewStyle`. Headings float on Apple only |
 | Reloading a list | `LazyColumn(refresh = Refresh(…)(…))` | done — `UIRefreshControl`; on Android `RefreshList`, a `ListView` with the pull written here, since the platform's own is AndroidX; Ctrl+R on GTK and ⌘R on AppKit with a spinner over the list. Not reachable by a screen reader on a phone yet, nor by a key |
+| What can be done to a row | `LazyColumn(swipe = item => Seq(SwipeAction(…)(…)))` | done — UIKit's own swipe; on Android `RowSwipe`, written here since the platform's is AndroidX, with the same actions in the long-press menu; the row's right-click menu on GTK and AppKit, after the row's own `contextMenu` |
 | Navigation | `Nav`, `NavHost`, `AppRoot` | done — stack, title, Up and toolbar actions are native chrome, and every renderer now consumes `AppRoot.pages` so the stack stays alive: `AdwNavigationView` on GTK (#32), `UINavigationController` on iOS and a sidebar on macOS (#29), a `FrameLayout` plus `android.transition.Slide` on Android. Android deliberately avoids Fragments — `android.app.Fragment` is deprecated and the AndroidX one would be a new dependency |
 | Theming | `Theme`, `ColorRole` | partial — role → platform token, **per-subtree `Provide`**; **`Accent` reaches buttons but not `ProgressBar`**, so two accent-coloured controls render in different colours (visible in `docs/screenshots/android-catalogue.png`) |
 | ZIO bridge | `modules/effect-zio` | done — `asSignal`, `launch`, `RemoteData`, `ErrorPresenter`; runs on iOS |
@@ -361,8 +362,8 @@ someone who did not write the framework, running on all three targets.
 
 | Target | Tests |
 |---|---|
-| `coreJVM` / `coreNative` | 228 / 227 — the signals' 31 among them; `TestScreen`'s 12 and 11 |
-| `coreJS` | 224 — no `ThreadGuardSpec`, JS has no threads |
+| `coreJVM` / `coreNative` | 230 / 229 — the signals' 31 among them; `TestScreen`'s 13 and 12 |
+| `coreJS` | 226 — no `ThreadGuardSpec`, JS has no threads |
 | `effectZioJVM` / `effectZioNative` | 25 |
 | `servicesJVM` / `servicesNative` | 43 — storage 14, device 15, share 5, pickers 4, secrets 2, haptics 2, clipboard 1. The fakes and the shared logic; the real services are checked in the galleries |
 | `servicesGtk` | 6 — storage 4, secrets 2: without libsecret, `open` says so; with the Secret Service, the 11 conformance checks and app isolation (required on CI, which starts a keyring) |

@@ -2321,6 +2321,23 @@ public func sui_table_add_section(
   s.nextSections.append(RowSection(title: String(cString: title), start: Int(start)))
 }
 
+// A row's actions are in its right-click menu here, so the table never asks for them.
+@_cdecl("sui_table_on_actions")
+public func sui_table_on_actions(_ h: UnsafeMutableRawPointer, _ cb: @escaping sui_int_cb, _ ctx: Int64) {
+}
+
+@_cdecl("sui_table_add_action")
+public func sui_table_add_action(
+  _ h: UnsafeMutableRawPointer, _ title: UnsafePointer<CChar>, _ destructive: Int32,
+  _ cb: @escaping sui_void_cb, _ ctx: Int64
+) {
+}
+
+@_cdecl("sui_table_swipe")
+public func sui_table_swipe(_ h: UnsafeMutableRawPointer, _ row: Int32, _ action: Int32) -> Int32 {
+  0
+}
+
 @_cdecl("sui_on_refresh")
 public func sui_on_refresh(_ h: UnsafeMutableRawPointer, _ cb: @escaping sui_void_cb, _ ctx: Int64) {
   (view(h) as? ListScroll)?.onRefresh = Tap(cb: cb, ctx: ctx)
