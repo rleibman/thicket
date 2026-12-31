@@ -96,6 +96,9 @@ final class AndroidCameraPreview(
   private var opening = false
   private var capturing: Option[Capture] = None
 
+  /** Registered from the moment another app takes the camera until it is free, or the preview is stopped. */
+  private var waiting: Option[CameraManager.AvailabilityCallback] = None
+
   // Follows the app in and out of the foreground, and the facing the app asks for.
   locally {
     val _ = Signal.effect {
@@ -275,7 +278,10 @@ final class AndroidCameraPreview(
               }
               def onDisconnected(camera: CameraDevice): Unit = {
                 camera.close()
-                if g == generation then stop("disconnected")
+                if g == generation then {
+                  stop("disconnected")
+                  startWhenFree(id)
+                }
               }
               def onError(
                 camera: CameraDevice,
@@ -296,6 +302,26 @@ final class AndroidCameraPreview(
           holder = holder.filter(_ ne this)
         }
       }
+
+  /** Another app took the camera, the system's own camera screen for one. Starts again once it is free: a screen that
+    * came and went quickly never stopped this app, so nothing else would (#184). Told at once if it is free already.
+    */
+  private def startWhenFree(id: String): Unit = {
+    val callback = new CameraManager.AvailabilityCallback {
+      override def onCameraAvailable(freed: String): Unit =
+        if freed == id && waiting.nonEmpty then {
+          stopWaiting()
+          tryStart()
+        }
+    }
+    waiting = Some(callback)
+    manager.registerAvailabilityCallback(callback, main)
+  }
+
+  private def stopWaiting(): Unit = {
+    waiting.foreach(manager.unregisterAvailabilityCallback)
+    waiting = None
+  }
 
   // createCaptureSession(List, …): SessionConfiguration needs API 28, and the framework's minimum is 26.
   @nowarn("cat=deprecation")
@@ -353,6 +379,7 @@ final class AndroidCameraPreview(
   /** Closes the camera, if open or opening, and answers a capture under way with `None`. `reason` is recorded. */
   private def stop(reason: String): Unit = {
     if open.nonEmpty || opening then stops = stops :+ reason
+    stopWaiting()
     generation += 1
     opening = false
     open.foreach { o =>
