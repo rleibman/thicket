@@ -38,7 +38,6 @@ import android.widget.{
   ImageButton,
   ImageView,
   LinearLayout,
-  ListView,
   PopupMenu,
   ProgressBar,
   RadioButton,
@@ -493,6 +492,18 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
             b.setPaintFlags(b.getPaintFlags | _root_.android.graphics.Paint.UNDERLINE_TEXT_FLAG)
           case v =>
             v.setBackgroundResource(themeAttr(_root_.android.R.attr.selectableItemBackground).resourceId)
+        }
+
+      case Prop.OnRefresh(f) =>
+        handle match {
+          case l: RefreshList => l.onRefresh(() => appCallback(f()))
+          case _ => ()
+        }
+
+      case Prop.Refreshing(on) =>
+        handle match {
+          case l: RefreshList => l.setRefreshing(on)
+          case _ => ()
         }
 
       case Prop.Enabled(v) =>
@@ -1282,7 +1293,7 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
   }
 
   override def createVirtualList(source: RowSource[View]): View = {
-    val list = ListView(context)
+    val list = RefreshList(context)
 
     // Rows and headings are one list of places here.
     def sections = source.sections

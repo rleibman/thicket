@@ -30,6 +30,12 @@ enum Prop {
   case Padding(dp: Int)
   case Enabled(value: Boolean)
 
+  /** A list can be reloaded by hand, with the platform's gesture or its keyboard shortcut. */
+  case OnRefresh(handler: () => Unit)
+
+  /** The list is loading: the platform's own spinner shows. It hides only when this says so. */
+  case Refreshing(value: Boolean)
+
   /** Greyed-out hint shown while a text field is empty. */
   case Placeholder(value: String)
 

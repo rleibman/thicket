@@ -290,6 +290,14 @@ object AppleInspect {
     row:   Int
   ): Option[Shim.Handle] = Option(Shim.sui_table_row_view(table, row))
 
+  /** Asks for a list to be reloaded as the user does: the refresh control's event on iOS, ⌘R on macOS. False when
+    * nothing took it.
+    */
+  def refresh(list: Shim.Handle): Boolean = Shim.sui_refresh(list) != 0
+
+  /** Whether a list's own spinner is turning. */
+  def isRefreshing(list: Shim.Handle): Boolean = Shim.sui_is_refreshing(list) != 0
+
   /** The label of section `section`'s heading, while the table is showing it. */
   def headingView(
     table:   Shim.Handle,

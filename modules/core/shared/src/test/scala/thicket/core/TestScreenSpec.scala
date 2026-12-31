@@ -216,6 +216,28 @@ object TestScreenSpec extends ZIOSpecDefault {
           chk.no(s.back(), "a device would leave the app")
         }
       },
+      test("a list is reloaded by hand, once at a time") {
+        val loading = Var(false)
+        val rows = Var(Seq("one"))
+        var asked = 0
+        val screen = TestScreen(
+          Column()(
+            LazyColumn(rows, identity, refresh = Refresh(loading) { asked += 1; loading.set(true) })(r => Label(r)),
+            LazyColumn(Signal.const(Seq("fixed")), identity)(r => Label(r))
+          )
+        )
+        val before = screen.isRefreshing
+        screen.refresh()
+        val during = screen.isRefreshing
+        screen.refresh() // still loading: ignored
+        rows.set(Seq("one", "two"))
+        loading.set(false)
+        val after = screen.isRefreshing
+        screen.refresh(showing = "two")
+        val wrong = scala.util.Try(screen.refresh(showing = "fixed"))
+        screen.close()
+        assertTrue(!before, during, !after, asked == 2, wrong.isFailure)
+      },
       test("work sent to the UI thread runs at the next question, and close puts the old one back") {
         val before = UiThread.installed
         val state = Var("Loading")

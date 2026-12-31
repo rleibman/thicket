@@ -18,6 +18,9 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 - **Section headings:** `LazyColumn(meals, _.id, section = _.day)` puts a heading wherever that text changes, drawn
   the platform's own way. On iPhone and Mac the heading stays at the top while its rows scroll. Items whose section
   is blank are under none.
+- **Reloading by hand:** `refresh = Refresh(model.loading)(model.reload())` on a `LazyColumn`. On a phone the list is
+  pulled down; on Linux and Mac it is Ctrl+R or ⌘R. The spinner shows for as long as `model.loading` is true. In a
+  test, `TestScreen.refresh()` asks for it and `isRefreshing` says whether it shows.
 
 ### The API that 1.0 promises
 

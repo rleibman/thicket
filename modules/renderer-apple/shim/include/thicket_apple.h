@@ -188,6 +188,15 @@ int32_t sui_table_live(void);
 /* The view the table is showing for `row` now, or NULL when that row is not on screen.
    The platform's answer, so a table that kept a stale row after its data changed shows it. */
 sui_handle sui_table_row_view(sui_handle h, int32_t row);
+/* The user asked for a table to be reloaded: UIKit's pull, or Cmd+R while its window is in front. */
+void sui_on_refresh(sui_handle h, sui_void_cb cb, int64_t ctx);
+/* Shows or hides a table's own spinner. */
+void sui_set_refreshing(sui_handle h, int32_t on);
+/* Whether the table's spinner is turning now, as the platform reports it. For the self-test. */
+int32_t sui_is_refreshing(sui_handle h);
+/* Asks for a reload as the user does: the refresh control's own event, or a Cmd+R sent through the
+   window. 0 when nothing took it. For the self-test. */
+int32_t sui_refresh(sui_handle h);
 /* The label the table is showing for section `section` now, or NULL when it has no heading
    on screen. For the self-test. */
 sui_handle sui_table_heading_view(sui_handle h, int32_t section);

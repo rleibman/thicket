@@ -815,14 +815,25 @@ object dsl {
     * {{{
     * LazyColumn(meals, (m: Meal) => m.id, section = (m: Meal) => m.day)(meal => Label(meal.map(_.name)))
     * }}}
+    *
+    * `refresh` lets the list be reloaded by hand: see [[Refresh]].
     */
   def LazyColumn[A, K](
     items:   Signal[Seq[A]],
     key:     A => K,
-    section: A => String = (_: A) => ""
+    section: A => String = (_: A) => "",
+    refresh: Refresh = Refresh.none
   )(
     body: Signal[A] => Element
-  ): Element = Element.LazyColumn(items, key, body, section = section)
+  ): Element =
+    Element.LazyColumn(
+      items,
+      key,
+      body,
+      attrs = refresh.request.toList
+        .flatMap(f => Seq(Static(Prop.OnRefresh(f)), Reactive(refresh.refreshing, Prop.Refreshing(_)))),
+      section = section
+    )
 
   /** Group elements without introducing a widget. */
   def Fragment(children: Element*): Element = Element.Fragment(children)

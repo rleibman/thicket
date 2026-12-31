@@ -37,6 +37,7 @@ final private[thicket] class TestRenderer extends Renderer {
     var onTextChange:    Option[String => Unit] = None,
     var onCheckedChange: Option[Boolean => Unit] = None,
     var onSubmit:        Option[() => Unit] = None,
+    var onRefresh:       Option[() => Unit] = None,
     var onFocusChange:   Option[Boolean => Unit] = None,
     var input:           thicket.renderer.TextInput = thicket.renderer.TextInput.default,
     var onValueChange:   Option[Double => Unit] = None,
@@ -190,6 +191,8 @@ final private[thicket] class TestRenderer extends Renderer {
       case Prop.Padding(v)         => n.props("padding") = v.toString
       case Prop.Enabled(v)         => n.props("enabled") = v.toString
       case Prop.OnTap(f)           => n.onTap = Some(f)
+      case Prop.OnRefresh(f)       => n.onRefresh = Some(f)
+      case Prop.Refreshing(v)      => n.props("refreshing") = v.toString
       case Prop.Placeholder(v)     => n.props("placeholder") = v
       case Prop.Checked(v)         => n.props("checked") = v.toString
       case Prop.OnTextChange(f)    => n.onTextChange = Some(f)

@@ -919,17 +919,29 @@ object GallerySelfTest {
             s"${heading(1)}, ${row(1)}"
           )
           click("Clear the first shelf")
-          eventually(3000)(heading(1) == "Shelf 2") { _ =>
-            val now = List(heading(1), row(0), row(1), row(3), heading(2))
-            check(
-              "a section goes with its last row",
-              now == List("Shelf 2", "Loose book", "Book 4", "Book 6", "Shelf 3"),
-              now.toString
-            )
-            Gallery.currentNav.foreach(_.pop())
-            eventually(3000)(AppleInspect.pagesDepth == 1 && AppleInspect.liveRowCallbacks == rowsBefore) { _ =>
-              check("leaving it releases its row callback", AppleInspect.liveRowCallbacks == rowsBefore)
-              done()
+          eventually(3000)(heading(1) == "Shelf 2") {
+            _ =>
+              val now = List(heading(1), row(0), row(1), row(3), heading(2))
+              check(
+                "a section goes with its last row",
+                now == List("Shelf 2", "Loose book", "Book 4", "Book 6", "Shelf 3"),
+                now.toString
+              )
+            def spinning = table.exists(AppleInspect.isRefreshing)
+            check("a list that is not loading shows no spinner", table.nonEmpty && !spinning)
+            val taken = table.exists(AppleInspect.refresh)
+            check("asked the platform's way, the app reloads and the spinner turns", taken && spinning)
+            eventually(3000)(row(0) == "New book 1" && !spinning) { _ =>
+              check(
+                "the new row arrives, and the spinner goes",
+                row(0) == "New book 1" && row(1) == "Loose book" && !spinning,
+                s"${row(0)}, ${row(1)}, spinning $spinning"
+              )
+              Gallery.currentNav.foreach(_.pop())
+              eventually(3000)(AppleInspect.pagesDepth == 1 && AppleInspect.liveRowCallbacks == rowsBefore) { _ =>
+                check("leaving it releases its row callback", AppleInspect.liveRowCallbacks == rowsBefore)
+                done()
+              }
             }
           }
         }

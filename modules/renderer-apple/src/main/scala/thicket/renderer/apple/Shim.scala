@@ -86,6 +86,10 @@ private[thicket] object Shim {
   def sui_post_memory_warning(): CInt = extern
   def sui_table_live(): CInt = extern
   def sui_table_row_view(h: Handle, row: CInt): Handle = extern
+  def sui_on_refresh(h: Handle, cb: VoidCb, ctx: Long): Unit = extern
+  def sui_set_refreshing(h: Handle, on: CInt): Unit = extern
+  def sui_is_refreshing(h: Handle): CInt = extern
+  def sui_refresh(h: Handle): CInt = extern
   def sui_table_heading_view(h: Handle, section: CInt): Handle = extern
   def sui_present(h: Handle): Unit = extern
   def sui_dismiss(h: Handle): Unit = extern

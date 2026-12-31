@@ -1409,15 +1409,35 @@ object GalleryGtk {
       step("a heading follows its text", "Loose book", "Shelf A", "Book 1") {
         click("Clear the first shelf")
         step("a section goes with its last row", "Loose book", "Shelf 2", "Book 4", "Book 5", "Book 6", "Shelf 3") {
-          Gallery.currentNav.foreach(_.pop())
-          when(200)(GtkInspect.liveListBinders == 0) {
-            check(
-              "leaving the list releases its headings' callbacks too",
-              GtkInspect.liveListBinders == 0,
-              GtkInspect.liveListBinders.toString
-            )
-            finish()
-          }
+          listRefresh()
+        }
+      }
+    }
+  }
+
+  /** Ctrl+R, and the spinner over the list while it loads. */
+  private def listRefresh(): Unit = {
+    def root = GtkInspect.rootHandle
+    def shown = Gallery.sectionTexts(GtkInspect.allTexts(root))
+    check("a list that is not loading shows no spinner", !GtkInspect.isSpinning(root))
+    val taken = GtkInspect.pressShortcut(root, "<Control>r")
+    when(20)(GtkInspect.isSpinning(root)) {
+      check("Ctrl+R asks the app to reload, and the spinner turns", taken && GtkInspect.isSpinning(root))
+      when(100)(shown.startsWith(List("New book 1"))) {
+        check(
+          "the new row arrives, and the spinner goes",
+          shown.startsWith(List("New book 1", "Loose book")) && !GtkInspect.isSpinning(root),
+          s"${shown.take(3)}, spinning ${GtkInspect.isSpinning(root)}"
+        )
+        Gallery.currentNav.foreach(_.pop())
+        when(200)(GtkInspect.liveListBinders == 0) {
+          check(
+            "leaving the list releases its headings' callbacks too",
+            GtkInspect.liveListBinders == 0,
+            GtkInspect.liveListBinders.toString
+          )
+          check("and its shortcut goes with it", !GtkInspect.pressShortcut(root, "<Control>r"))
+          finish()
         }
       }
     }

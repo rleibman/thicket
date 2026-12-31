@@ -2697,6 +2697,45 @@ private final class ListTable: UITableView {
     super.didMoveToWindow()
     keyboardDismissMode = .interactive
     KeyboardRoom.shared.watch(self)
+    // A spinner started before the table was on screen would stand still.
+    settleRefresh()
+  }
+
+  private var onRefresh: Tap?
+  private var refreshing = false
+
+  func offerRefresh(_ t: Tap) {
+    onRefresh = t
+    guard refreshControl == nil else { return }
+    let c = UIRefreshControl()
+    c.addTarget(self, action: #selector(pulled), for: .valueChanged)
+    refreshControl = c
+    settleRefresh()
+  }
+
+  /// UIKit has started the spinner by itself. If the app does not say it is loading, it ends.
+  @objc private func pulled() {
+    if let t = onRefresh { t.cb(t.ctx) }
+    DispatchQueue.main.async { [weak self] in self?.settleRefresh() }
+  }
+
+  func setRefreshing(_ on: Bool) {
+    refreshing = on
+    settleRefresh()
+  }
+
+  private func settleRefresh() {
+    guard window != nil, let c = refreshControl, c.isRefreshing != refreshing else { return }
+    if refreshing {
+      let atTop = contentOffset.y <= -adjustedContentInset.top + 1
+      c.beginRefreshing()
+      // UIKit makes room for the spinner only when it was pulled out by hand.
+      if atTop {
+        setContentOffset(CGPoint(x: contentOffset.x, y: -adjustedContentInset.top), animated: false)
+      }
+    } else {
+      c.endRefreshing()
+    }
   }
 }
 
@@ -2760,6 +2799,29 @@ public func sui_table_add_section(
 ) {
   guard let (_, s) = table(of: h) else { return }
   s.nextSections.append(RowSection(title: String(cString: title), start: Int(start)))
+}
+
+@_cdecl("sui_on_refresh")
+public func sui_on_refresh(_ h: UnsafeMutableRawPointer, _ cb: @escaping sui_void_cb, _ ctx: Int64) {
+  (view(h) as? ListTable)?.offerRefresh(Tap(cb: cb, ctx: ctx))
+}
+
+@_cdecl("sui_set_refreshing")
+public func sui_set_refreshing(_ h: UnsafeMutableRawPointer, _ on: Int32) {
+  (view(h) as? ListTable)?.setRefreshing(on != 0)
+}
+
+@_cdecl("sui_is_refreshing")
+public func sui_is_refreshing(_ h: UnsafeMutableRawPointer) -> Int32 {
+  (view(h) as? ListTable)?.refreshControl?.isRefreshing == true ? 1 : 0
+}
+
+@_cdecl("sui_refresh")
+public func sui_refresh(_ h: UnsafeMutableRawPointer) -> Int32 {
+  guard let c = (view(h) as? ListTable)?.refreshControl else { return 0 }
+  c.beginRefreshing()
+  c.sendActions(for: .valueChanged)
+  return 1
 }
 
 @_cdecl("sui_table_heading_view")

@@ -40,7 +40,7 @@ import thicket.renderer.spi.Steps
 import example.gallery.buildinfo.BuildInfo
 import thicket.effect.zio.{UiRuntime, asSignal}
 import thicket.signals.{Owner, Signal, Var}
-import _root_.zio.ZIO
+import _root_.zio.{Runtime, Unsafe, ZIO}
 
 /** Every component the framework has, on one screen, on every platform.
   *
@@ -113,6 +113,23 @@ object Gallery {
     /** A list under headings: one book on no shelf, then three on each of forty. */
     val books: Var[Vector[Book]] =
       Var(Book(0, "Loose book", "") +: Vector.tabulate(120)(i => Book(i + 1, s"Book ${i + 1}", s"Shelf ${i / 3 + 1}")))
+
+    /** Whether the Sections list is loading, and what loads: a moment later there is one more book on no shelf. */
+    val fetching: Var[Boolean] = Var(false)
+    private var arrivals = 0
+
+    def fetch(): Unit = {
+      fetching.set(true)
+      val wait = ZIO.sleep(_root_.zio.Duration.fromMillis(600)) *> ZIO.succeed(UiThread.run { () =>
+        arrivals += 1
+        books.set(Book(-arrivals, s"New book $arrivals", "") +: books.now)
+        fetching.set(false)
+      })
+      Unsafe.unsafe { u =>
+        given Unsafe = u
+        val _ = Runtime.default.unsafe.fork(wait)
+      }
+    }
 
     /** What the first heading says, and what happens to the books under it. */
     def firstShelf: String = books.now.map(_.shelf).find(_.nonEmpty).getOrElse("")
@@ -857,6 +874,7 @@ object Gallery {
       title = "Sections",
       content = Column(spacing = 8, padding = 16)(
         Label("LazyColumn with section headings. The first book is under none.", style = TextRole.Caption),
+        Label("Pull it down, or press Ctrl+R or ⌘R, and a new book arrives.", style = TextRole.Caption),
         Row(spacing = 8)(
           // The headings change, and neither the rows nor how many there are.
           Button("Rename the first shelf") {
@@ -868,13 +886,16 @@ object Gallery {
             model.books.set(model.books.now.filterNot(_.shelf == first))
           }
         ),
-        LazyColumn(model.books, _.id, section = _.shelf)(book => Row(spacing = 8)(Label(book.map(_.title)).grow)).grow
+        LazyColumn(model.books, _.id, section = _.shelf, refresh = Refresh(model.fetching)(model.fetch()))(book =>
+          Row(spacing = 8)(Label(book.map(_.title)).grow)
+        ).grow
       ).safeArea()
     )
 
   /** Of the texts on screen, those of the Sections list: its headings and rows, for a host's self-test. */
   def sectionTexts(texts: Seq[String]): List[String] =
-    texts.filter(t => t.startsWith("Shelf ") || t.startsWith("Book ") || t == "Loose book").toList
+    texts
+      .filter(t => t.startsWith("Shelf ") || t.startsWith("Book ") || t.startsWith("New ") || t == "Loose book").toList
 
   enum Route {
 

@@ -21,8 +21,9 @@ import java.util.concurrent.atomic.AtomicLong
 import scala.scalanative.unsafe.*
 import thicket.core.GcState
 import scala.scalanative.runtime.{Intrinsics, fromRawPtr, toRawPtr}
-import sn.gnome.glib.internal.{gboolean, gint, gpointer}
-import sn.gnome.gtk4.internal.{GtkAlertDialog, gtk_alert_dialog_choose_finish}
+import sn.gnome.glib.internal.{GVariant, gboolean, gint, gpointer}
+import sn.gnome.gtk4.internal.{GtkAlertDialog, GtkShortcutFunc, GtkWidget}
+import sn.gnome.gtk4.internal.{gtk_alert_dialog_choose_finish, gtk_widget_get_mapped}
 import sn.gnome.gio.internal.GAsyncResult
 
 /** Callbacks cannot close over local state in Scala Native (compile error), so every C callback is a static trampoline
@@ -214,6 +215,21 @@ private[gtk] object Handles {
       ) =>
         GcState.guarded(invoke(pointerToId(data)))
     }
+
+  /** A keyboard shortcut's `GtkShortcutFunc`. One on a page that is not on screen is left for whoever is. */
+  private val shortcut: CFuncPtr3[Ptr[GtkWidget], Ptr[GVariant], gpointer, gboolean] =
+    CFuncPtr3.fromScalaFunction {
+      (
+        widget: Ptr[GtkWidget],
+        _:      Ptr[GVariant],
+        data:   gpointer
+      ) =>
+        val here = gtk_widget_get_mapped(widget).asInstanceOf[CInt] != 0
+        if here then GcState.guarded(invoke(pointerToId(data)))
+        gbool(here)
+    }
+
+  def shortcutFunc: GtkShortcutFunc = GtkShortcutFunc(shortcut)
 
   def releasedPtr: CVoidPtr = CFuncPtr.toPtr(released)
 
