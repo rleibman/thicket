@@ -27,6 +27,8 @@ XML
   exit $status
 fi
 
+# That bus has no accessibility service either, which GTK would warn about.
+export GTK_A11Y=none
 THICKET_GALLERY_LINKS=1 timeout 60 "$bin" thicketgallery://book/7 >"$log" 2>&1 &
 first=$!
 wait_for() { # line
