@@ -45,7 +45,7 @@
 #
 # Every iOS step starts from a freshly booted simulator: a SIMCTL_CHILD_ variable keeps its
 # first value for the whole boot session, so without a reboot one app's mode leaks into the
-# next launch (docs/decisions.md, #22).
+# next launch (docs/decisions.md, #22). One whose simulator crashes is run once more (#200).
 #
 # The macOS self-tests open real windows, so this must run in a logged-in GUI session — for
 # the CI runner that means a LaunchAgent, not a LaunchDaemon. See .github/workflows/apple.yml.
@@ -82,6 +82,7 @@ rm -rf "$out" && mkdir -p "$out"
 
 results=()
 failed=0
+crashes=0 # of the simulator, in the step being run
 
 # Scala Native links need more than sbt's default 1 GB heap; a caller's own setting wins.
 : "${SBT_OPTS:=-Xms1g -Xmx4g}"
@@ -92,10 +93,11 @@ run() {
   local name=$1; shift
   local log="$out/$name.log" start end status
   echo "== $name =="
+  crashes=0
   start=$(date +%s)
   if "$@" >"$log" 2>&1; then status=PASS; else status=FAIL; failed=$((failed + 1)); fi
   end=$(date +%s)
-  results+=("$(printf '%-14s %-4s %4ss' "$name" "$status" $((end - start)))")
+  results+=("$(printf '%-14s %-4s %4ss' "$name" "$status" $((end - start)))$([ $crashes = 0 ] || echo "  the simulator crashed $crashes time(s)")")
   if [ "$status" = FAIL ]; then
     echo "   FAIL — last lines of $log:"
     tail -n 25 "$log" | sed 's/^/   | /'
@@ -168,7 +170,7 @@ outside_paste() {
 ios_gallery() {
   local log status=0
   log=$(mktemp)
-  examples/gallery/ios/ios-app/build-app.sh "$device" | tee "$log" || status=1
+  examples/gallery/ios/ios-app/build-app.sh "$device" | tee "$log" || status=$?
   [ $status = 0 ] && { outside_paste "$log" "$(xcrun simctl pbpaste "$device")" || status=1; }
   rm -f "$log"
   return $status
@@ -192,12 +194,35 @@ link_all() {
   return $ok
 }
 
-# A freshly booted simulator, then the step.
+# The gallery's own answer to the notifications question, removed while the simulator is shut down.
+# A refusal outlives uninstalling the app when the simulator, or only its SpringBoard, restarted in
+# between: measured 4 times of 4 without this and 0 of 3 with it (#200). A run that was cancelled, or
+# whose simulator crashed, leaves one, and the next run's "not yet asked" check then fails.
+forget_notifications_answer() {
+  local udid
+  udid=$(xcrun simctl list devices available | grep -F "    $device (" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+  /usr/libexec/PlistBuddy -c "Delete :sectionInfo:dev.thicket.galleryios" \
+    "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Library/BulletinBoard/VersionedSectionInfo.plist" \
+    >/dev/null 2>&1 || true # no entry: nothing to forget
+}
+
+# A freshly booted simulator, then the step. Status 75 is the simulator's own crash, not the app's
+# failure (examples/ios-host/run-ios-app.sh, #200): that step alone runs once more, and the summary
+# says so. A step that failed for any other reason is never run again.
 on_fresh_simulator() {
-  xcrun simctl shutdown "$device" >/dev/null 2>&1 || true
-  xcrun simctl boot "$device" || return 1
-  xcrun simctl bootstatus "$device" -b >/dev/null 2>&1 || true
-  "$@"
+  local try status
+  for try in 1 2; do
+    xcrun simctl shutdown "$device" >/dev/null 2>&1 || true
+    forget_notifications_answer
+    xcrun simctl boot "$device" || return 1
+    xcrun simctl bootstatus "$device" -b >/dev/null 2>&1 || true
+    status=0
+    "$@" || status=$?
+    [ $status = 75 ] || return $status
+    crashes=$((crashes + 1))
+    [ $try = 2 ] || echo "=== the simulator crashed; this step once more ==="
+  done
+  return $status
 }
 
 ios_lazy() { SIMCTL_CHILD_THICKET_LAZYTEST=1 examples/todo-apple/ios/ios-app/build-app.sh "$device"; }

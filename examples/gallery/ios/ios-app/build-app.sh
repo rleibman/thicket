@@ -193,4 +193,5 @@ then echo "ok   the tap that started the gallery was heard"
 else echo "FAIL the tap on a notification did not start the gallery, or was not heard"; verdict=1; fi
 xcrun simctl terminate "$DEVICE" "$BUNDLE_ID" 2>/dev/null || true
 xcrun simctl uninstall "$DEVICE" "$BUNDLE_ID" 2>/dev/null || true
+[ $verdict = 0 ] || blame_simulator
 exit $verdict

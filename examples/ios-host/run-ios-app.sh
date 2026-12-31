@@ -26,6 +26,9 @@
 # function `drive <action>`, called once for each `[gallery] DRIVE <action>` line the app prints.
 # For location (#118): a function `before_launch`, run after the install and the grants (the
 # gallery clears the simulated position there).
+#
+# Exit status: 0 when every check passed, 1 when one failed or no verdict came, and 75 when there is
+# no pass and the simulator itself crashed during the run, which says nothing about the app (#200).
 set -euo pipefail
 
 : "${APP_NAME:?}" "${BUNDLE_ID:?}" "${ARCHIVE:?}" "${SWIFT_LIB:?}" "${RUN_ENV:?}" "${DEVICE:?}"
@@ -111,6 +114,24 @@ xcrun simctl install "$DEVICE" "$APP"
 for service in ${PRIVACY_GRANT:-}; do xcrun simctl privacy "$DEVICE" grant "$service" "$BUNDLE_ID"; done
 if declare -F before_launch >/dev/null; then before_launch; fi
 
+# The simulator's own crash (#200): its backboardd, which every app's screen and touches go through,
+# dies with the Mac's SimRenderServer, and the app then prints nothing more. Its crash report names
+# the simulator it ran in, so another project's simulator crashing is not taken for this one.
+UDID=$(xcrun simctl list devices booted | grep -F "    $DEVICE (" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+touch build/launched
+simulator_crash() { # prints the crash report since the launch, if there is one
+  find "$HOME/Library/Logs/DiagnosticReports" -name 'backboardd*.ips' -newer build/launched \
+    -exec grep -l "SimDevice\.${UDID:-none}" {} + 2>/dev/null | head -1 || true
+}
+# For a run that did not pass: ends the script with 75 if the simulator crashed during it.
+blame_simulator() {
+  local report
+  report=$(simulator_crash)
+  [ -n "$report" ] || return 0
+  echo "THE SIMULATOR CRASHED, not the app: $report"
+  exit 75
+}
+
 # SIMCTL_CHILD_ passes an environment variable through to the app, which is how a self-test
 # is switched on.
 #
@@ -137,6 +158,7 @@ launch_and_drive() { # NAME=value for the app, log
         drive "$action" || { echo "=== DRIVE $action failed ==="; drive_failed=1; }
       done
     fi
+    [ -z "$(simulator_crash)" ] || break
     sleep 1
   done
 }
@@ -154,5 +176,6 @@ echo "=== app output ==="
 cat "$LOG"
 echo "=== end ==="
 # A DRIVE that failed (no alert to answer, say) fails the run, whatever the app concluded.
+if [ "${drive_failed:-0}" = 1 ] || ! grep -q "ALL CHECKS PASSED" "$LOG"; then blame_simulator; fi
 if [ "${drive_failed:-0}" = 1 ]; then echo "a DRIVE action failed"; exit 1; fi
 grep -q "ALL CHECKS PASSED" "$LOG"
