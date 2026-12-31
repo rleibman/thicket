@@ -218,6 +218,9 @@ xcrun simctl terminate "$DEVICE" "$BUNDLE_ID"
 xcrun simctl launch "$DEVICE" "$BUNDLE_ID" >/dev/null
 says "closed in the background, it opens where it was" shows "A link opened book 7. Back goes to where you were."
 says "with the screens under it in their order" tap "app $BUNDLE_ID Sections|Book 9|Thicket gallery"
+# The last page is still sliding away. An app ended in the middle of that crashed the simulator's backboardd, and with it
+# the simulator, in each of three runs.
+sleep 3
 xcrun simctl terminate "$DEVICE" "$BUNDLE_ID" 2>/dev/null || true
 xcrun simctl uninstall "$DEVICE" "$BUNDLE_ID" 2>/dev/null || true
 [ $verdict = 0 ] || blame_simulator
