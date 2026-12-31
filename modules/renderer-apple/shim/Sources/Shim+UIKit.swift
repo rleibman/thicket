@@ -1544,6 +1544,43 @@ private func noExtendedLayout(_ vc: UIViewController) {
   vc.navigationController?.view.backgroundColor = .systemBackground
 }
 
+@_cdecl("sui_on_link")
+public func sui_on_link(_ cb: @escaping sui_text_cb, _ ctx: Int64) {
+  onLink(TextEdit(cb: cb, ctx: ctx))
+}
+
+private var openScreens = ""
+private var savedScreens: String?
+
+@_cdecl("sui_set_screens")
+public func sui_set_screens(_ screens: UnsafePointer<CChar>) {
+  openScreens = String(cString: screens)
+}
+
+@_cdecl("sui_saved_screens")
+public func sui_saved_screens() -> UnsafePointer<CChar>? {
+  savedScreens.flatMap(scratch)
+}
+
+/// Called by the host, which is who iOS tells: a link the app was started with, or one followed
+/// while it runs. Before Scala has started it is kept.
+@_cdecl("sui_open_link")
+public func sui_open_link(_ link: UnsafePointer<CChar>) {
+  openLink(String(cString: link))
+}
+
+/// Called by the host before Scala starts: what `sui_screens` gave before iOS closed the app.
+@_cdecl("sui_restore_screens")
+public func sui_restore_screens(_ screens: UnsafePointer<CChar>) {
+  savedScreens = String(cString: screens)
+}
+
+/// Asked by the host when iOS asks it what to keep. Copy it at once, as with every string of the shim's.
+@_cdecl("sui_screens")
+public func sui_screens() -> UnsafePointer<CChar>? {
+  scratch(openScreens)
+}
+
 @_cdecl("sui_app_start")
 public func sui_app_start(
   _ width: Int32, _ height: Int32, _ title: UnsafePointer<CChar>,

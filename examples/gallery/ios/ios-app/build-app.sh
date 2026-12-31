@@ -60,6 +60,8 @@ PREVIEW_LIB="$REPO/modules/camera-apple/shim/preview/build-ios/libthicketpreview
 [ -f "$PREVIEW_LIB" ] || { echo "Missing $PREVIEW_LIB — run modules/camera-apple/shim/preview/build-shim.sh ios-sim" >&2; exit 1; }
 EXTRA_LIBS="$DEVICE_LIB $MOTION_LIB $PICKERS_LIB $CAMERA_LIB $PREVIEW_LIB"
 FRESH_INSTALL=1
+# thicketgallery://book/7 opens the gallery (Gallery.scheme).
+LINK_SCHEME=thicketgallery
 # Location (#118) granted too, with its usage string, without which iOS ignores the request.
 PRIVACY_GRANT="microphone location camera"
 USAGE_STRINGS="NSMicrophoneUsageDescription=The gallery checks that a granted permission answers Granted.
@@ -191,6 +193,31 @@ if "$REPO/examples/ios-host/tapper/tap.sh" "$DEVICE" "notice Kept while away" &&
   "$REPO/examples/ios-host/tapper/tap.sh" "$DEVICE" "text $BUNDLE_ID Opened: kept"
 then echo "ok   the tap that started the gallery was heard"
 else echo "FAIL the tap on a notification did not start the gallery, or was not heard"; verdict=1; fi
+xcrun simctl terminate "$DEVICE" "$BUNDLE_ID" 2>/dev/null || true
+
+# Links to the gallery from outside it, and its screens after it was closed in the background.
+echo "=== links ==="
+tap() { "$REPO/examples/ios-host/tapper/tap.sh" "$DEVICE" "$1"; }
+shows() { tap "text $BUNDLE_ID $1"; }
+# iOS asks "Open in …?" before it follows a link that came from outside any app.
+link() { xcrun simctl openurl "$DEVICE" "thicketgallery://$1" && tap "app com.apple.springboard ?Open"; }
+says() { # what, command...
+  local what=$1
+  shift
+  if "$@"; then echo "ok   $what"; else echo "FAIL $what"; verdict=1; fi
+}
+link book/9 || true
+says "a link starts the gallery when it is not running" shows "A link opened book 9. Back goes to where you were."
+link sections || true
+link book/7 || true
+says "a link followed while it runs opens its screen" shows "A link opened book 7. Back goes to where you were."
+# Away from it, which is when iOS asks for the screens; then its process is ended, as iOS would for its memory.
+xcrun simctl launch "$DEVICE" com.apple.Preferences >/dev/null
+sleep 3
+xcrun simctl terminate "$DEVICE" "$BUNDLE_ID"
+xcrun simctl launch "$DEVICE" "$BUNDLE_ID" >/dev/null
+says "closed in the background, it opens where it was" shows "A link opened book 7. Back goes to where you were."
+says "with the screens under it in their order" tap "app $BUNDLE_ID Sections|Book 9|Thicket gallery"
 xcrun simctl terminate "$DEVICE" "$BUNDLE_ID" 2>/dev/null || true
 xcrun simctl uninstall "$DEVICE" "$BUNDLE_ID" 2>/dev/null || true
 [ $verdict = 0 ] || blame_simulator

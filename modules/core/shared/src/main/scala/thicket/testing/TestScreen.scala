@@ -302,6 +302,14 @@ final class TestScreen private (
     }
   }
 
+  /** Follows a link to the app, as from a web page or a message. False when the app has no screen for it. */
+  def follow(link: String): Boolean = {
+    settle()
+    val opened = root.exists(_.open(link))
+    settle()
+    opened
+  }
+
   // -- effects ------------------------------------------------------------------
 
   /** Runs what effects have sent to the UI thread so far. Every step and question does this first. */

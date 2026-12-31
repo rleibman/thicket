@@ -41,6 +41,8 @@ import thicket.signals.{Disposable, Owner, Signal, Tracking}
   *     on rotation, say — every page's effects stop with it (P2-19).
   *   - **Chrome.** Title, Up and the options menu follow the top screen; Back and Up pop, and Back at the root finishes
   *     the Activity.
+  *   - **Links and saved screens.** With `Links` on the app's `NavHost`, a link opens its screen, and an app Android
+  *     closed in the background shows the screens it had.
   *   - **Device services.** Start, stop, destruction, permission results and activity results go to every
   *     [[ThicketActivity.Listener]], which is how `thicket-services-android` hears them without the app forwarding
   *     anything (`docs/16` §16.7).
@@ -82,6 +84,13 @@ abstract class ThicketActivity extends Activity {
     renderer = AndroidRenderer(this)
     given Owner = rootOwner
     root = createApp(Option(saved))
+    // Before the first page is mounted. An Activity made anew still has the link it was first opened with, which is
+    // among the screens it saved; and so has one opened from the list of recent apps, where the user chose no link.
+    Option(saved) match {
+      case Some(b) => Option(b.getStringArray(ThicketActivity.Screens)).foreach(s => root.restoreScreens(s.toSeq))
+      case None    =>
+        if (getIntent.getFlags & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0 then openLink(getIntent)
+    }
 
     // Not Fragments: `android.app.Fragment` is deprecated and the AndroidX one would be a
     // dependency. A FrameLayout and `android.transition` are platform API, and enough.
@@ -206,6 +215,28 @@ abstract class ThicketActivity extends Activity {
   override def onBackPressed(): Unit =
     if !root.back() then super.onBackPressed()
 
+  /** The link `intent` carries, if it is one: the manifest says which come here. */
+  private def openLink(intent: Intent): Unit =
+    if intent.getAction == Intent.ACTION_VIEW then
+      Option(intent.getDataString).foreach { link =>
+        val _ = root.open(link)
+      }
+
+  /** A link followed while the app is running. The manifest must say `launchMode="singleTop"`, or Android starts a
+    * second copy of the Activity instead.
+    */
+  override def onNewIntent(intent: Intent): Unit = {
+    super.onNewIntent(intent)
+    openLink(intent)
+  }
+
+  /** Android calls this before it may close the app in the background, and gives it back to `onCreate`. */
+  override def onSaveInstanceState(out: Bundle): Unit = {
+    super.onSaveInstanceState(out)
+    val screens = root.savedScreens
+    if screens.nonEmpty then out.putStringArray(ThicketActivity.Screens, screens.toArray)
+  }
+
   override def onStart(): Unit = {
     super.onStart()
     ThicketActivity.startedOnes += this
@@ -244,6 +275,9 @@ abstract class ThicketActivity extends Activity {
 }
 
 object ThicketActivity {
+
+  /** Where the saved state keeps `AppRoot.savedScreens`. */
+  private val Screens = "thicket.screens"
 
   /** What a device service hears from every [[ThicketActivity]], on the main thread. Each method has a default that
     * does nothing.

@@ -37,5 +37,7 @@ run() { # name, env var, binary
 }
 
 run gallery THICKET_GALLERY_SELFTEST "$out/gallery-gtk/gallery-gtk"
+echo "== links to the gallery =="
+bin/gtk-links.sh "$out/gallery-gtk/gallery-gtk" "$logs/links.log" || status=1
 run counter THICKET_SELFTEST "$out/counter-gtk/counter-gtk"
 exit $status

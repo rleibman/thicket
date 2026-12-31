@@ -72,6 +72,19 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-31 — **An app gives its screens addresses once, and both links and saved screens use them.** Two functions on
+  `NavHost`, `Links(write, read)`, rather than a derived codec: an address is public, so it should not change because a
+  case was renamed.
+  - **A link opens on top of what the user was doing,** and Back returns there. When it starts the app, the first
+    screen is under it. One to the screen already open changes nothing.
+  - **An unknown link is ignored, and so is one whose `read` throws,** which is reported as any handler's failure is:
+    a link comes from outside and must not be able to stop the app.
+  - **The host and scheme are dropped,** so `myapp://recipe/7` and `https://example.com/recipe/7` are one address. Which
+    sites and schemes reach the app at all is the manifest's to say.
+  - **Only the phones keep the screens.** They close apps the user has not closed; a desktop does not. A user who
+    swipes the app away starts afresh, as each system intends.
+  - **On iOS the app's own `Host.swift` passes them on,** because the scene delegate cannot be in Scala's library.
+
 - 2026-12-31 — **What a row can be swiped for is data, `item => Seq[SwipeAction]`, asked when the swipe begins.** So it
   can differ from row to row, and costs nothing for rows nobody swipes.
   - **An action keeps the item it was uncovered for.** If the list changes while a row is open, a late tap acts on that

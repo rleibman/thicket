@@ -17,7 +17,7 @@
 package thicket.core
 
 import thicket.core.dsl.*
-import thicket.signals.Signal
+import thicket.signals.{ErrorSink, Signal}
 
 /** Renders the top of a [[Nav]] stack.
   *
@@ -28,6 +28,7 @@ import thicket.signals.Signal
   */
 final class NavHost[R] private (
   nav:       Nav[R],
+  links:     Links[R],
   screenFor: R => Screen
 ) extends AppRoot {
 
@@ -103,6 +104,26 @@ final class NavHost[R] private (
   /** Platform back: pop, or report that there is nowhere to go. */
   def back(): Boolean = nav.pop()
 
+  /** The screen `link` leads to goes on top, unless it is the one shown already. */
+  override def open(link: String): Boolean = {
+    val found = reading(Links.pathOf(link))
+    found.filter(_ != nav.current.now).foreach(nav.push)
+    found.nonEmpty
+  }
+
+  override def savedScreens: Seq[String] =
+    links.write.toSeq.flatMap(write => ErrorSink.catching(Nil)(nav.routes.now.reverse.map(write)))
+
+  /** The first screen is the app's home whatever became of its address, so there is always somewhere for Back to go. */
+  override def restoreScreens(saved: Seq[String]): Unit =
+    if saved.nonEmpty then {
+      val home = reading(saved.head).getOrElse(nav.routes.now.last)
+      nav.restore((home +: saved.tail.flatMap(reading)).reverse.toList)
+    }
+
+  /** A link is anybody's text: one the app's own code throws on is one it does not know. */
+  private def reading(path: String): Option[R] = ErrorSink.catching(None)(links.read(path))
+
   /** The stack itself, for hosts that persist it and for tests that drive it. */
   def navigator: Nav[R] = nav
 
@@ -114,7 +135,15 @@ object NavHost {
 
   /** `screenFor` is a plain function from the route ADT, so the compiler checks that every route has a screen. There is
     * no route registry to forget to update.
+    *
+    * With `links`, a link to the app opens the screen it names, and a phone that closed the app in the background shows
+    * the same screens when the user comes back: see [[Links]].
     */
-  def apply[R](nav: Nav[R])(screenFor: R => Screen): NavHost[R] = new NavHost(nav, screenFor)
+  def apply[R](
+    nav:   Nav[R],
+    links: Links[R] = Links.none[R]
+  )(
+    screenFor: R => Screen
+  ): NavHost[R] = new NavHost(nav, links, screenFor)
 
 }

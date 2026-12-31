@@ -189,7 +189,8 @@ object TodoApp {
   ): NavHost[Route] = {
     val nav = Nav[Route](Route.Items)
 
-    NavHost(nav) {
+    // Android and iOS close an app in the background when they need the memory: with these it opens where it was.
+    NavHost(nav, links = Links(showRoute, parseRoute)) {
       case Route.Items     => itemsScreen(model, nav, logo)
       case Route.Detail(i) => detailScreen(model, nav, i)
       case Route.About     => aboutScreen()

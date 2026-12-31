@@ -888,6 +888,7 @@ object Gallery {
             model.books.set(model.books.now.filterNot(_.shelf == first))
           }
         ),
+        Link("A link to the gallery's own page for book 7", s"$scheme://book/7"),
         LazyColumn(
           model.books,
           _.id,
@@ -916,7 +917,38 @@ object Gallery {
 
     case Catalogue, Big, Sections
 
+    /** Only a link leads here. */
+    case Book(id: Int)
+
   }
+
+  /** What each host declares as the gallery's own: `thicketgallery://book/7`. */
+  val scheme: String = "thicketgallery"
+
+  private val links = Links[Route](
+    write = {
+      case Route.Catalogue => "/"
+      case Route.Big       => "/big"
+      case Route.Sections  => "/sections"
+      case Route.Book(id)  => s"/book/$id"
+    },
+    read = {
+      case "/"          => Some(Route.Catalogue)
+      case "/big"       => Some(Route.Big)
+      case "/sections"  => Some(Route.Sections)
+      case s"/book/$id" => id.toIntOption.map(Route.Book(_))
+      case _            => None
+    }
+  )
+
+  private def bookScreen(id: Int): Screen =
+    Screen(
+      title = s"Book $id",
+      content = Column(spacing = 8, padding = 16)(
+        Label(s"A link opened book $id. Back goes to where you were."),
+        Link("On to the next one", s"$scheme://book/${id + 1}")
+      ).safeArea()
+    )
 
   /** The running app's navigation, for a host's self-test to drive. Set by [[app]]. */
   var currentNav: Option[Nav[Route]] = None
@@ -997,7 +1029,7 @@ object Gallery {
     val loaded = ZIO.succeed(effectResult).asSignal
     val nav = Nav(Route.Catalogue)
     currentNav = Some(nav)
-    NavHost(nav) {
+    NavHost(nav, links) {
       case Route.Catalogue =>
         val s =
           screen(
@@ -1023,6 +1055,7 @@ object Gallery {
         )
       case Route.Big      => listScreen(model)
       case Route.Sections => sectionsScreen(model)
+      case Route.Book(id) => bookScreen(id)
     }
   }
 

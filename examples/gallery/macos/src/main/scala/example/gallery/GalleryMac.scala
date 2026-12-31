@@ -45,6 +45,21 @@ object GalleryMac {
   /** Not read from the bundle: this executable is run outside an `.app`, so it has none. */
   val bundleId: String = "dev.thicket.gallery"
 
+  /** For `examples/gallery/macos/links.sh`, which follows links to the gallery from outside: says which screens are
+    * open each time they change, for `left` tenths of a second.
+    */
+  private def tellScreens(
+    last: String,
+    left: Int
+  ): Unit = {
+    val now = Gallery.currentNav.fold("")(_.routes.now.mkString(" < "))
+    if now != last then {
+      println(s"[links] $now")
+      System.out.flush()
+    }
+    if left > 0 then AppleApp.postToUiAfter(100)(() => tellScreens(now, left - 1)) else sys.exit(0)
+  }
+
   def main(args: Array[String]): Unit =
     AppleApp.run("Thicket gallery", 520, 760) {
       // Same switch as the GTK host, so one command shape checks any platform.
@@ -52,6 +67,7 @@ object GalleryMac {
       // NSOpenPanel and NSSavePanel, as sheets on the gallery's window (#125).
       val pickers = ApplePickers(storage.dirs.cache)
       val device = AppleDevice()
+      if sys.env.contains("THICKET_GALLERY_LINKS") then AppleApp.postToUi(() => tellScreens("", 150))
       if sys.env.contains("THICKET_GALLERY_SELFTEST") then
         AppleApp.postToUi(() =>
           GallerySelfTest.run(Some(storage), bundleId, svgWhereDecoded = true, pickers = Some(pickers -> false))

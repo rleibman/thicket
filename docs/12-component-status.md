@@ -251,6 +251,7 @@ every remaining entry before it is built, not after.
 | Reloading a list | `LazyColumn(refresh = Refresh(…)(…))` | done — `UIRefreshControl`; on Android `RefreshList`, a `ListView` with the pull written here, since the platform's own is AndroidX; Ctrl+R on GTK and ⌘R on AppKit with a spinner over the list. Not reachable by a screen reader on a phone yet, nor by a key |
 | What can be done to a row | `LazyColumn(swipe = item => Seq(SwipeAction(…)(…)))` | done — UIKit's own swipe; on Android `RowSwipe`, written here since the platform's is AndroidX, with the same actions in the long-press menu; the row's right-click menu on GTK and AppKit, after the row's own `contextMenu` |
 | Navigation | `Nav`, `NavHost`, `AppRoot` | done — stack, title, Up and toolbar actions are native chrome, and every renderer now consumes `AppRoot.pages` so the stack stays alive: `AdwNavigationView` on GTK (#32), `UINavigationController` on iOS and a sidebar on macOS (#29), a `FrameLayout` plus `android.transition.Slide` on Android. Android deliberately avoids Fragments — `android.app.Fragment` is deprecated and the AndroidX one would be a new dependency |
+| Links and saved screens | `NavHost(links = Links(write, read))` | done — an intent on Android, whose instance state keeps the screens; the scene delegate in each app's `Host.swift` on iOS, whose state restoration does; `application(_:open:)` on AppKit; `GApplication`'s `open` on GTK, which also hands a second start's link to the running app. Checked from outside the app on all four: `bin/gtk-links.sh`, `examples/gallery/macos/links.sh` and the two galleries' `build` scripts. Web addresses (`https`) are read but not checked on a device: that needs a site that names the app |
 | Theming | `Theme`, `ColorRole` | partial — role → platform token, **per-subtree `Provide`**; **`Accent` reaches buttons but not `ProgressBar`**, so two accent-coloured controls render in different colours (visible in `docs/screenshots/android-catalogue.png`) |
 | ZIO bridge | `modules/effect-zio` | done — `asSignal`, `launch`, `RemoteData`, `ErrorPresenter`; runs on iOS |
 | App directories and preferences | `modules/services`, `services-gtk`, `services-android`, `services-apple` | done on GTK (XDG directories, `FilePreferences`), Android (internal storage, `SharedPreferences`), and macOS and iOS (Application Support, Caches and the per-user temporary directory under the bundle id, matching Foundation's on both; `FilePreferences`, 2026-10-22, #98); a value reads back as the type it was written as on all of them. `docs/16` §16.6 |
@@ -362,8 +363,8 @@ someone who did not write the framework, running on all three targets.
 
 | Target | Tests |
 |---|---|
-| `coreJVM` / `coreNative` | 230 / 229 — the signals' 31 among them; `TestScreen`'s 13 and 12 |
-| `coreJS` | 226 — no `ThreadGuardSpec`, JS has no threads |
+| `coreJVM` / `coreNative` | 234 / 233 — the signals' 31 among them; `TestScreen`'s 13 and 12 |
+| `coreJS` | 230 — no `ThreadGuardSpec`, JS has no threads |
 | `effectZioJVM` / `effectZioNative` | 25 |
 | `servicesJVM` / `servicesNative` | 43 — storage 14, device 15, share 5, pickers 4, secrets 2, haptics 2, clipboard 1. The fakes and the shared logic; the real services are checked in the galleries |
 | `servicesGtk` | 6 — storage 4, secrets 2: without libsecret, `open` says so; with the Secret Service, the 11 conformance checks and app isolation (required on CI, which starts a keyring) |

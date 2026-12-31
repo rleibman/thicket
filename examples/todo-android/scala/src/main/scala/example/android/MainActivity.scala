@@ -27,7 +27,7 @@ import thicket.signals.Owner
 /** The Android host for [[TodoApp]] — the same app the GTK host mounts.
   *
   * Everything a host does — threads, pages, title, Up, the options menu, Back — is `ThicketActivity`'s. What is left
-  * here is what belongs to *this* app: its model, its accent colour, its logo, and saving its back stack.
+  * here is what belongs to *this* app: its model, its accent colour and its logo.
   */
 class MainActivity extends ThicketActivity {
 
@@ -43,11 +43,6 @@ class MainActivity extends ThicketActivity {
     // The logo lives in the APK's assets, which has no filesystem path, so the host reads the
     // bytes and hands the app an ImageSource.
     app = TodoApp(model, logo = logoBytes.map(ImageSource.FromBytes(_)))
-    // Restore the back stack across process death. It is a List of a route ADT, so this is
-    // ordinary serialisation rather than a framework-specific save/restore protocol.
-    saved.flatMap(b => Option(b.getStringArray(StackKey))).foreach { routes =>
-      app.navigator.restore(routes.toList.flatMap(TodoApp.parseRoute))
-    }
     app
   }
 
@@ -62,11 +57,6 @@ class MainActivity extends ThicketActivity {
         () => AndroidInspect.container(this)
       )
 
-  override def onSaveInstanceState(out: Bundle): Unit = {
-    super.onSaveInstanceState(out)
-    out.putStringArray(StackKey, app.navigator.routes.now.map(TodoApp.showRoute).toArray)
-  }
-
   /** The bundled logo, as bytes. `None` rather than a crash if it is missing: a demo that will not start because an
     * image is absent is worse than a demo without a logo.
     */
@@ -76,7 +66,5 @@ class MainActivity extends ThicketActivity {
       try Some(in.readAllBytes())
       finally in.close()
     } catch { case _: java.io.IOException => None }
-
-  private val StackKey = "thicket.backstack"
 
 }

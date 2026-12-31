@@ -190,7 +190,7 @@ tappable `Row`, the screen's `Scroll` with both padding and `.safeArea()`, a pad
 `Scroll` inside it whose child can be replaced by a taller one, keyed `ForEach`, virtualised `LazyColumn` whose first row
 can be deleted and renamed, another under section headings that can be renamed and emptied and which reloads by hand, its rows swiped aside or right-clicked, a per-row `ContextMenu`, subtree theming with `Provide`, a
 handler that throws, a ZIO effect, the two presented widgets (`Alert` and `Sheet`), toolbar
-`Action`s, a navigation push, a `TabView` with a tab inserted in the middle, a `Platform` view
+`Action`s, a navigation push, a screen that only a link opens (`thicketgallery://book/7`), a `TabView` with a tab inserted in the middle, a `Platform` view
 (`docs/17` §17.3) that the host makes itself — a `GtkLabel`, a `TextView`, an `NSTextField`,
 a `UILabel` — and replaces, the self-test checking the host's own widget is the one on screen
 and was released while still alive, beside one that no platform has and says so, and storage: a
