@@ -359,8 +359,8 @@ someone who did not write the framework, running on all three targets.
 
 | Target | Tests |
 |---|---|
-| `coreJVM` / `coreNative` | 208 — the signals' 31 among them |
-| `coreJS` | 205 — no `ThreadGuardSpec`, JS has no threads |
+| `coreJVM` / `coreNative` | 224 / 223 — the signals' 31 among them; `TestScreen`'s 11 and 10 |
+| `coreJS` | 220 — no `ThreadGuardSpec`, JS has no threads |
 | `effectZioJVM` / `effectZioNative` | 25 |
 | `servicesJVM` / `servicesNative` | 43 — storage 14, device 15, share 5, pickers 4, secrets 2, haptics 2, clipboard 1. The fakes and the shared logic; the real services are checked in the galleries |
 | `servicesGtk` | 6 — storage 4, secrets 2: without libsecret, `open` says so; with the Secret Service, the 11 conformance checks and app isolation (required on CI, which starts a keyring) |
@@ -434,7 +434,8 @@ Four rules the migration established:
    diagnosis once already.
 3. **A test's `UiThread` must marshal, not run inline.** `install(f => f())` runs the post
    on whatever thread called it — a ZIO fibre, typically — so signal writes land off the
-   test thread and a spin-wait races on memory visibility. `TestUiThread` queues and drains.
+   test thread and a spin-wait races on memory visibility. `TestUiThread` queues and drains,
+   and so does `TestScreen`, which apps use.
 4. **Never compare a stringified number.** Scala.js renders `7.0` as `"7"`. `TestRenderer`
    keeps numeric props in `nums: Map[String, Double]`, not in the string map.
 

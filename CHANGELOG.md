@@ -7,6 +7,12 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 
 ## Unreleased (1.0.0)
 
+### Testing your screens
+
+- **`thicket.testing.TestScreen`,** in `thicket-core`: a screen in memory that a test reads and uses as a person
+  would (`typeText`, `tap`, `choose`, `shows`), with no device or window and any test library. `TestScreen.app` does
+  the same for a whole app, with its navigation and title bar ([README](README.md#testing-a-screen)).
+
 ### The API that 1.0 promises
 
 - **The renderer contract is in a package of its own,** `thicket.renderer.spi`: `Prop`, `WidgetKind`,
