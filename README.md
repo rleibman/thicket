@@ -266,6 +266,7 @@ Show(model.isEmpty)(Label("Nothing left to do."))            // conditional subt
 Switch(route)(r => screenFor(r))                             // one of N
 ForEach(items, key = (i: Item) => i.id) { item => ... }      // keyed; reorders in place
 LazyColumn(items, key = (i: Item) => i.id) { item => ... }   // virtualised: only visible rows exist
+LazyColumn(meals, _.id, section = _.day) { meal => ... }     // the same, under headings
 ```
 
 **3. Effects at the edges.** The core is synchronous and effect-free. ZIO arrives through a

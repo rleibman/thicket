@@ -79,12 +79,14 @@ private[thicket] object Shim {
   def sui_run_on_main_after(delay_ms: CInt, cb: VoidCb, ctx: Long): Unit = extern
   def sui_create_table(cb: RowCb, ctx: Long): Handle = extern
   def sui_table_reload(h: Handle, count: CInt): Unit = extern
+  def sui_table_add_section(h: Handle, title: CString, start: CInt): Unit = extern
   def sui_table_materialised(h: Handle): CInt = extern
   def sui_table_discarded(h: Handle): CInt = extern
   def sui_table_scroll_to(h: Handle, row: CInt): Unit = extern
   def sui_post_memory_warning(): CInt = extern
   def sui_table_live(): CInt = extern
   def sui_table_row_view(h: Handle, row: CInt): Handle = extern
+  def sui_table_heading_view(h: Handle, section: CInt): Handle = extern
   def sui_present(h: Handle): Unit = extern
   def sui_dismiss(h: Handle): Unit = extern
   def sui_set_message(h: Handle, text: CString): Unit = extern

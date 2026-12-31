@@ -110,6 +110,13 @@ object Gallery {
       */
     val bigRows: Var[Vector[Row_]] = Var(Vector.tabulate(10000)(i => Row_(i, s"Row $i")))
 
+    /** A list under headings: one book on no shelf, then three on each of forty. */
+    val books: Var[Vector[Book]] =
+      Var(Book(0, "Loose book", "") +: Vector.tabulate(120)(i => Book(i + 1, s"Book ${i + 1}", s"Shelf ${i / 3 + 1}")))
+
+    /** What the first heading says, and what happens to the books under it. */
+    def firstShelf: String = books.now.map(_.shelf).find(_.nonEmpty).getOrElse("")
+
     /** Rows for `ForEach`, so keyed reconciliation is exercised rather than described. */
     val rows: Var[Seq[Row_]] = Var(Seq(Row_(1, "First"), Row_(2, "Second"), Row_(3, "Third")))
 
@@ -230,6 +237,12 @@ object Gallery {
   /** The picker's options. On the object so the self-test can name them. */
   val fruit:      Seq[String] = Seq("Apple", "Banana", "Cherry")
   val vegetables: Seq[String] = Seq("Leek", "Okra", "Pea")
+
+  final case class Book(
+    id:    Int,
+    title: String,
+    shelf: String
+  )
 
   final case class Row_(
     id:    Int,
@@ -835,12 +848,37 @@ object Gallery {
         LazyColumn(model.bigRows, key = (r: Row_) => r.id) { row =>
           Row(spacing = 8)(Label(row.map(_.title)).grow)
         }.grow
-      )
+      ).safeArea()
     )
+
+  /** Section headings, each platform's own. */
+  private def sectionsScreen(model: Model): Screen =
+    Screen(
+      title = "Sections",
+      content = Column(spacing = 8, padding = 16)(
+        Label("LazyColumn with section headings. The first book is under none.", style = TextRole.Caption),
+        Row(spacing = 8)(
+          // The headings change, and neither the rows nor how many there are.
+          Button("Rename the first shelf") {
+            val first = model.firstShelf
+            model.books.set(model.books.now.map(b => if b.shelf == first then b.copy(shelf = "Shelf A") else b))
+          },
+          Button("Clear the first shelf") {
+            val first = model.firstShelf
+            model.books.set(model.books.now.filterNot(_.shelf == first))
+          }
+        ),
+        LazyColumn(model.books, _.id, section = _.shelf)(book => Row(spacing = 8)(Label(book.map(_.title)).grow)).grow
+      ).safeArea()
+    )
+
+  /** Of the texts on screen, those of the Sections list: its headings and rows, for a host's self-test. */
+  def sectionTexts(texts: Seq[String]): List[String] =
+    texts.filter(t => t.startsWith("Shelf ") || t.startsWith("Book ") || t == "Loose book").toList
 
   enum Route {
 
-    case Catalogue, Big
+    case Catalogue, Big, Sections
 
   }
 
@@ -944,8 +982,11 @@ object Gallery {
             notices,
             nativeView
           )
-        s.copy(actions = s.actions :+ Action("Big list")(nav.push(Route.Big)))
-      case Route.Big => listScreen(model)
+        s.copy(actions =
+          s.actions :+ Action("Big list")(nav.push(Route.Big)) :+ Action("Sections")(nav.push(Route.Sections))
+        )
+      case Route.Big      => listScreen(model)
+      case Route.Sections => sectionsScreen(model)
     }
   }
 

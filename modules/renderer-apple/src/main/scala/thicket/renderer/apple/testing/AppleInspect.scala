@@ -290,6 +290,12 @@ object AppleInspect {
     row:   Int
   ): Option[Shim.Handle] = Option(Shim.sui_table_row_view(table, row))
 
+  /** The label of section `section`'s heading, while the table is showing it. */
+  def headingView(
+    table:   Shim.Handle,
+    section: Int
+  ): Option[Shim.Handle] = Option(Shim.sui_table_heading_view(table, section))
+
   /** How far a vertical scroller is from the top of its content; 0 at the top, -1 if `h` is not a scroller. */
   def scrollOffset(h: Shim.Handle): Double = Shim.sui_scroll_offset(h)
 

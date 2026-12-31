@@ -121,7 +121,9 @@ object Element {
     key:   A => K,
     body:  Signal[A] => Element,
     // The list's own props — `.grow`, `.padding` — applied to the container the renderer makes.
-    attrs: Seq[Attr] = Nil
+    attrs: Seq[Attr] = Nil,
+    // The heading each item belongs under; blank for none.
+    section: A => String
   ) extends Element
 
 }
@@ -805,13 +807,22 @@ object dsl {
     *
     * Use it when the list can be long. On a renderer without a virtualising container it behaves exactly like
     * `ForEach`.
+    *
+    * `section` divides the list under headings, drawn the platform's own way: a heading appears wherever its text
+    * differs from the item before. The list is shown in the order given, so sort it by section first. Items whose
+    * section is blank are under no heading.
+    *
+    * {{{
+    * LazyColumn(meals, (m: Meal) => m.id, section = (m: Meal) => m.day)(meal => Label(meal.map(_.name)))
+    * }}}
     */
   def LazyColumn[A, K](
-    items: Signal[Seq[A]],
-    key:   A => K
+    items:   Signal[Seq[A]],
+    key:     A => K,
+    section: A => String = (_: A) => ""
   )(
     body: Signal[A] => Element
-  ): Element = Element.LazyColumn(items, key, body)
+  ): Element = Element.LazyColumn(items, key, body, section = section)
 
   /** Group elements without introducing a widget. */
   def Fragment(children: Element*): Element = Element.Fragment(children)

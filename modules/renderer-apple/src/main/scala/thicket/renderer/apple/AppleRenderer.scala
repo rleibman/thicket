@@ -584,8 +584,14 @@ final private[thicket] class AppleRenderer extends Renderer {
     val table = Shim.sui_create_table(Handles.rowTrampoline, id)
     rowIds(table) = id
     kinds(table) = WidgetKind.Scroll
-    Shim.sui_table_reload(table, source.count)
-    source.onInvalidate(() => Shim.sui_table_reload(table, source.count))
+    def reload(): Unit = {
+      Zone {
+        source.sections.sections.foreach(s => Shim.sui_table_add_section(table, toCString(s.title), s.start))
+      }
+      Shim.sui_table_reload(table, source.count)
+    }
+    reload()
+    source.onInvalidate(() => reload())
     table
   }
 

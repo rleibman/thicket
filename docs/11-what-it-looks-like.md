@@ -375,6 +375,7 @@ ones it is not. So `RowSource` is the one interface the *framework* implements a
 ```scala
 trait RowSource[H] {
   def count: Int
+  def sections: RowSections // where the headings go; rows are numbered without them
   def bind(index: Int, recycled: Option[H]): H
   def discard(handle: H): Unit
   def onInvalidate(callback: () => Unit): Unit

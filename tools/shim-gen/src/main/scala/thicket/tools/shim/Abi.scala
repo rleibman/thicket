@@ -509,7 +509,15 @@ object Abi {
       "sui_table_reload",
       Void,
       List(p("h", Handle), p("count", I32)),
-      doc = "The new row count, from RowSource.onInvalidate."
+      doc = "The new row count, from RowSource.onInvalidate. The sections are those added with" + "\n" +
+        "   sui_table_add_section since the last call; none added, none shown."
+    ),
+    Fn(
+      "sui_table_add_section",
+      Void,
+      List(p("h", Handle), p("title", Str), p("start", I32)),
+      doc = "One section of the next sui_table_reload, in order: its heading, and the number of its" + "\n" +
+        "   first row. A blank title has no heading. Rows are numbered without headings throughout."
     ),
     Fn(
       "sui_table_materialised",
@@ -554,6 +562,13 @@ object Abi {
       List(p("h", Handle), p("row", I32)),
       doc = "The view the table is showing for `row` now, or NULL when that row is not on screen." + "\n" +
         "   The platform's answer, so a table that kept a stale row after its data changed shows it."
+    ),
+    Fn(
+      "sui_table_heading_view",
+      Handle,
+      List(p("h", Handle), p("section", I32)),
+      doc = "The label the table is showing for section `section` now, or NULL when it has no heading" + "\n" +
+        "   on screen. For the self-test."
     )
   )
 

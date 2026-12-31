@@ -144,6 +144,10 @@ final private[thicket] class TestRenderer extends Renderer {
   /** Handles currently materialised, in row order. */
   def visibleRows: Seq[Int] = shown.toSeq.sortBy(_._1).map(_._2)
 
+  /** The headings the list was given, each with the number of the row it comes before. */
+  def rowHeadings: Seq[(String, Int)] =
+    rowSource.toList.flatMap(_.sections.sections).filter(_.title.nonEmpty).map(s => s.title -> s.start)
+
   def liveRowCount: Int = shown.size + spare.size
 
   def create(

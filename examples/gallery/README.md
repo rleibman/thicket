@@ -188,7 +188,7 @@ Column, `Grow`, a two-column `Grid` with a row inserted in the middle, `ZStack` 
 badge and as a centred overlay, `Image` in all three fits from a file and from bytes, a
 tappable `Row`, the screen's `Scroll` with both padding and `.safeArea()`, a padded horizontal
 `Scroll` inside it whose child can be replaced by a taller one, keyed `ForEach`, virtualised `LazyColumn` whose first row
-can be deleted and renamed, a per-row `ContextMenu`, subtree theming with `Provide`, a
+can be deleted and renamed, another under section headings that can be renamed and emptied, a per-row `ContextMenu`, subtree theming with `Provide`, a
 handler that throws, a ZIO effect, the two presented widgets (`Alert` and `Sheet`), toolbar
 `Action`s, a navigation push, a `TabView` with a tab inserted in the middle, a `Platform` view
 (`docs/17` §17.3) that the host makes itself — a `GtkLabel`, a `TextView`, an `NSTextField`,

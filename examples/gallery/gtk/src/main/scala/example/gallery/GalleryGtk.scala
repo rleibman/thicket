@@ -1360,7 +1360,64 @@ object GalleryGtk {
             GtkInspect.liveCallbacks <= baseline,
             s"$baseline before, ${GtkInspect.liveCallbacks} after"
           )
-          finish()
+          listSections()
+        }
+      }
+    }
+  }
+
+  /** Section headings: GtkListView draws them from the model's sections, and they follow the data. */
+  private def listSections(): Unit = {
+    def shown = Gallery.sectionTexts(GtkInspect.allTexts(GtkInspect.rootHandle))
+    def click(label: String) =
+      GtkInspect
+        .findAll(GtkInspect.rootHandle)(w => GtkInspect.isButton(w) && GtkInspect.allTexts(w) == List(label))
+        .headOption.foreach(GtkInspect.click)
+    def step(
+      name: String,
+      want: String*
+    )(
+      next: => Unit
+    ): Unit =
+      when(50)(shown.startsWith(want)) {
+        check(name, shown.startsWith(want), shown.take(want.length + 1).toString)
+        next
+      }
+    Gallery.currentNav.foreach(_.push(Gallery.Route.Sections))
+    step(
+      "a list with sections shows a heading before each one's rows",
+      "Loose book",
+      "Shelf 1",
+      "Book 1",
+      "Book 2",
+      "Book 3",
+      "Shelf 2",
+      "Book 4"
+    ) {
+      // The unnamed section's header widget is there, and takes no room.
+      val unnamed = GtkInspect
+        .findAll(GtkInspect.rootHandle)(w =>
+          GtkInspect.hasCssClass(w, "heading") && GtkInspect.allTexts(w).forall(_.isEmpty)
+        ).headOption
+      check(
+        "rows under no heading have no gap above them",
+        unnamed.exists(w => !GtkInspect.isMapped(w)),
+        s"an unnamed heading is ${unnamed.fold("missing")(_ => "drawn")}"
+      )
+      check("and only a bounded set of rows exists", shown.size < 165, shown.size.toString)
+      click("Rename the first shelf")
+      step("a heading follows its text", "Loose book", "Shelf A", "Book 1") {
+        click("Clear the first shelf")
+        step("a section goes with its last row", "Loose book", "Shelf 2", "Book 4", "Book 5", "Book 6", "Shelf 3") {
+          Gallery.currentNav.foreach(_.pop())
+          when(200)(GtkInspect.liveListBinders == 0) {
+            check(
+              "leaving the list releases its headings' callbacks too",
+              GtkInspect.liveListBinders == 0,
+              GtkInspect.liveListBinders.toString
+            )
+            finish()
+          }
         }
       }
     }

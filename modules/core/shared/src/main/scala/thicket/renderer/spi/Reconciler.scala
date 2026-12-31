@@ -130,12 +130,41 @@ private[thicket] object Slot {
             Element.Widget(
               thicket.renderer.spi.WidgetKind.Column,
               l.attrs,
-              Seq(Element.ForEach(l.items, l.key, l.body))
+              Seq(allRows(l))
             ),
             parent,
             anchor
           )
     }
+
+  /** Every row and heading of a list, for a renderer that cannot recycle rows. */
+  private def allRows[A, K](l: Element.LazyColumn[A, K]): Element = {
+    // A heading is keyed by its text and which time it appears: an unsorted list may repeat one.
+    type Place = Either[(String, Int), A]
+    val places: Signal[Seq[Place]] = l.items.map { items =>
+      val sections = RowSections.of(items.map(l.section))
+      val rows = items.toIndexedSeq
+      val seen = mutable.Map.empty[String, Int].withDefaultValue(0)
+      (0 until sections.placeCount).map { i =>
+        sections.at(i) match {
+          case Left(title) =>
+            seen(title) += 1
+            Left((title, seen(title)))
+          case Right(row) => Right(rows(row))
+        }
+      }
+    }
+    Element.ForEach[Place, Any](
+      places,
+      _.fold(identity, a => Right(l.key(a))),
+      place =>
+        place.now match {
+          case Left((title, _)) => thicket.core.dsl.Label(title, style = thicket.renderer.TextRole.Caption)
+          // A row's key never becomes a heading's, so this place stays a row.
+          case Right(first) => l.body(place.map(_.getOrElse(first)))
+        }
+    )
+  }
 
   private def widget[H](
     renderer:    Renderer { type Handle = H },
@@ -357,17 +386,22 @@ final private class VirtualRows[H, A, K](
   // The items as of the last change, indexed: `bind` runs once per row the toolkit shows, and
   // re-reading the signal there — then indexing a `List` — made each bind O(n) (review
   // 2026-10-20, P2-9).
-  private var items: IndexedSeq[A] = IndexedSeq.empty
+  private var items:    IndexedSeq[A] = IndexedSeq.empty
+  private var headings: RowSections = RowSections.flat(0)
   private var disposed = false
 
   // After the container is gone the source reports an empty list and stops notifying, so a
   // late data change cannot mount rows into a destroyed container. The list's *effect* is
   // owned by the enclosing `Owner`, which may outlive the slot — disposing the widgets and
   // disposing the effects are separate acts.
-  def count:                                     Int = if disposed then 0 else items.length
-  private[thicket] def setItems(xs: Seq[A]):     Unit = items = xs.toIndexedSeq
-  def onInvalidate(callback:        () => Unit): Unit = listeners = callback
-  private[thicket] def invalidate():             Unit = if !disposed then listeners()
+  def count:                                 Int = if disposed then 0 else items.length
+  override def sections:                     RowSections = if disposed then RowSections.flat(0) else headings
+  private[thicket] def setItems(xs: Seq[A]): Unit = {
+    items = xs.toIndexedSeq
+    headings = RowSections.of(items.view.map(spec.section))
+  }
+  def onInvalidate(callback: () => Unit): Unit = listeners = callback
+  private[thicket] def invalidate():      Unit = if !disposed then listeners()
 
   def bind(
     index:    Int,
