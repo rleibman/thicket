@@ -16,6 +16,7 @@
 
 package thicket.core
 
+import thicket.testing.TestRenderer
 import thicket.renderer.spi.{Mounted, Reconciler}
 import scala.collection.mutable
 import zio.test.*

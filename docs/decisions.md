@@ -72,6 +72,13 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-30 — **The test kit is `TestScreen`, in `thicket-core`, and `TestRenderer` stays private.** It finds
+  controls by what a person sees or a screen reader says, never by widget kind or handle, so the promise covers a
+  small API and the renderer contract can still change under it.
+  - **Not a library of its own:** core's own tests use the renderer beneath it, which would make the two depend on
+    each other, and the services' fakes already ship beside the real ones.
+  - **It is strict where a device is:** nothing behind an alert or on another tab can be tapped, and an alert whose
+    handler leaves its signal true is a failure, because on a device it could never be shown again.
 - 2026-12-30 — **MiMa checks the 1.0 promise in CI** (sbt-mima-plugin 1.2.1, the newest on Central for sbt 2). It is
   `sbt compatibility`, part of `checkLinux`.
   - **It has nothing to compare with until 1.0.0-RC1,** and 0.6.0 is meant to break. So the baseline is empty now,

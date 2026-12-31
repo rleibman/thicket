@@ -16,6 +16,7 @@
 
 package thicket.effect.zio
 
+import thicket.testing.TestRenderer
 import thicket.renderer.spi.Reconciler
 import thicket.signals.Checks
 

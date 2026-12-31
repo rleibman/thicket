@@ -16,6 +16,7 @@
 
 package thicket.core
 
+import thicket.testing.TestRenderer
 import zio.test.*
 import thicket.signals.Checks
 

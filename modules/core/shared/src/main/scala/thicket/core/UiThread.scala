@@ -37,7 +37,7 @@ object UiThread {
   val notInstalled: (() => Unit) => Unit = _ =>
     throw new IllegalStateException(
       "UiThread.run was called but no host installed a UI-thread poster. Hosts call Host.install at start-up; " +
-        "a test calls UiThread.install with its own (see effect-zio's TestUiThread)."
+        "a test of a screen uses thicket.testing.TestScreen, which does."
     )
 
   // Written once on the UI thread and read from every fibre that posts, hence volatile.

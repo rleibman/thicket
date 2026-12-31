@@ -16,6 +16,7 @@
 
 package thicket.core
 
+import thicket.testing.TestRenderer
 import thicket.core.dsl.*
 import thicket.renderer.spi.{Reconciler, WidgetKind}
 import thicket.signals.{Checks, Owner, Var}

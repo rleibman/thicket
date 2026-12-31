@@ -16,6 +16,7 @@
 
 package thicket.core
 
+import thicket.testing.TestRenderer
 import thicket.core.dsl.*
 import thicket.renderer.Icon
 import thicket.renderer.spi.{Reconciler, WidgetKind}

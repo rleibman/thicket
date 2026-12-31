@@ -312,6 +312,29 @@ class MainActivity extends ThicketActivity {
 `todo-android` and `todo-apple` each mount it in a handful of lines. That is the whole
 porting story.
 
+### Testing a screen
+
+`TestScreen` holds a screen in memory, and a test reads and uses it as a person would. It is in
+`thicket-core`, needs no device or window, and works with any test library:
+
+```scala
+import thicket.testing.TestScreen
+
+val screen = TestScreen(profileScreen(model))
+screen.typeText("Name", "Ann")       // a field, by its placeholder
+screen.tap("Save")                   // a button, by its text
+assert(screen.shows("Saved"))
+screen.close()
+```
+
+A step a person couldn't do, such as tapping a button that is turned off or behind an alert, fails
+and lists what is on the screen. A switch or slider has no text of its own, so it is found by its
+`accessibleLabel`. `TestScreen.app(navHost)` tests a whole app, with its title, title bar actions and
+Back. For something that loads in the background, `screen.waitUntil(screen.shows("Loaded"))`.
+
+Signals belong to one thread, so don't run these tests in parallel with each other. Layout, colours
+and the keyboard are the platform's, and only a device or a window shows those.
+
 ## What it measured
 
 Not asserted — measured, with the method recorded in

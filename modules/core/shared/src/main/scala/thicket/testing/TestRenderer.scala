@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package thicket.core
+package thicket.testing
 
 import scala.collection.mutable
 import thicket.renderer.*
@@ -25,7 +25,7 @@ import thicket.renderer.spi.*
   * This doubles as the reference implementation of the contract: if something cannot be expressed here, the contract is
   * leaking platform assumptions.
   */
-final class TestRenderer extends Renderer {
+final private[thicket] class TestRenderer extends Renderer {
 
   final case class Node(
     id:                  Int,
