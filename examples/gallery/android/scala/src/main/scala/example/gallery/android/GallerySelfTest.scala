@@ -1481,6 +1481,29 @@ object GallerySelfTest {
     var framesBefore = 0
     var bytes: Option[Option[Array[Byte]]] = None
     var filesBefore = Set.empty[String]
+    // The back camera opened from beside the preview, as another app would: Android gives it to whoever asks last. Our
+    // own camera screen does that to it, and a user who backs out of that at once never stops this app (#184).
+    var taken:        Option[android.hardware.camera2.CameraDevice] = None
+    def takeCamera(): Unit = {
+      val m = activity.getSystemService(classOf[android.hardware.camera2.CameraManager])
+      m.openCamera(
+        m.getCameraIdList
+          .find(id =>
+            m.getCameraCharacteristics(id)
+              .get(android.hardware.camera2.CameraCharacteristics.LENS_FACING)
+              .intValue == android.hardware.camera2.CameraMetadata.LENS_FACING_BACK
+          ).get,
+        new android.hardware.camera2.CameraDevice.StateCallback {
+          def onOpened(c:       android.hardware.camera2.CameraDevice): Unit = taken = Some(c)
+          def onDisconnected(c: android.hardware.camera2.CameraDevice): Unit = c.close()
+          def onError(
+            c:     android.hardware.camera2.CameraDevice,
+            error: Int
+          ): Unit = c.close()
+        },
+        Handler(Looper.getMainLooper)
+      )
+    }
     // Every file under the app's cache, by name: a photo kept in memory adds none.
     def cached: Set[String] = {
       val all = java.nio.file.Files.walk(activity.getCacheDir.toPath)
@@ -1608,11 +1631,30 @@ object GallerySelfTest {
         click("Flip the camera")
       },
       Await(15000, () => running),
-      () =>
+      () => {
         check(
           "Preview: flipping back opens the back camera again",
           running && open == 1,
           s"running $running; devices open $open"
+        )
+        takeCamera()
+      },
+      Await(10000, () => taken.isDefined && !running),
+      () => {
+        check(
+          "Preview: a camera taken by someone else stops it",
+          taken.isDefined && !running && preview.exists(_.testing.stopReasons.lastOption.contains("disconnected")),
+          s"taken ${taken.isDefined}; running $running; stops ${preview.map(_.testing.stopReasons)}"
+        )
+        framesBefore = frames
+        taken.foreach(_.close())
+      },
+      Await(10000, () => running && frames > framesBefore + 5),
+      () =>
+        check(
+          "Preview: and given back, it starts again by itself",
+          running && open == 1 && frames > framesBefore + 5,
+          s"running $running; devices open $open; frames $framesBefore then $frames"
         )
     )
   }
