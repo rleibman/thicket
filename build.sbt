@@ -3,6 +3,7 @@
 // sbt-git's autoImport is not in build.sbt scope here (hence the fully-qualified
 // `com.github.sbt.git.GitVersioning` on each project), so its keys need this alias.
 import com.github.sbt.git.SbtGit.GitKeys
+import com.typesafe.tools.mima.core.{Problem, ProblemFilters}
 
 lazy val SCALA = "3.9.0"
 
@@ -141,7 +142,42 @@ lazy val coverageGate = Seq(
   coverageFailOnMinimum         := true
 )
 
-lazy val commonSettings = Seq(
+/** The release each published module is compared with, from 1.0 on (docs/14 §14.2). Add `.orElse(Some("1.0.0-RC1"))`
+  * once that is on Central, and move it to each release after it. Until then there is nothing to compare with.
+  * `-Dthicket.compatibleWith=0.6.0` compares with another version, one from `publishLocal` included.
+  */
+lazy val compatibleWith: Option[String] = sys.props.get("thicket.compatibleWith")
+
+/** Whether a project's API is compared: those under `modules/`, which are the libraries. The Apple ones too, although
+  * only a Mac publishes them: the check reads their Scala half.
+  */
+lazy val apiChecked = settingKey[Boolean]("Whether this module's public API is compared with the last release.")
+
+// The projects that only aggregate others have no baseline, and neither has a new module.
+ThisBuild / mimaFailOnNoPrevious := false
+
+lazy val baselineIsSet = taskKey[Unit]("Fails past 1.0.0-RC1 while `compatibleWith` is empty.")
+// MiMa's own `mimaFailOnNoPrevious` does not fail for a computed empty set (1.2.1), so this asks.
+baselineIsSet := Def.uncached {
+  val v = version.value
+  if compatibleWith.isEmpty && v.startsWith("1.") && v != "1.0.0-RC1" then
+    sys.error(s"$v is past 1.0.0-RC1, and build.sbt names no release to stay compatible with: set `compatibleWith`")
+}
+
+lazy val compatibilitySettings = Def.settings(
+  apiChecked := baseDirectory.value.toPath.startsWith((ThisBuild / baseDirectory).value.toPath.resolve("modules")),
+  mimaPreviousArtifacts := compatibleWith.filter(_ => apiChecked.value).map(organization.value %% name.value % _).toSet,
+  mimaReportSignatureProblems := true,
+  // What the promise leaves out.
+  mimaBinaryIssueFilters ++= Seq(
+    ProblemFilters.exclude[Problem]("thicket.renderer.spi.*"),
+    ProblemFilters.exclude[Problem]("thicket.renderer.gtk.testing.*"),
+    ProblemFilters.exclude[Problem]("thicket.renderer.apple.testing.*"),
+    ProblemFilters.exclude[Problem]("thicket.renderer.android.testing.*")
+  )
+)
+
+lazy val commonSettings = compatibilitySettings ++ Seq(
   // Project scope on purpose — see the note at `ThisBuild / GitKeys.useGitDescribe`.
   GitKeys.useGitDescribe := true,
   scalacOptions ++= Seq(
@@ -1174,4 +1210,7 @@ lazy val root = project
 // What CI runs on Linux, and what to run before pushing. `testFull`, not `test`: sbt 2's `test` is incremental and
 // runs nothing when nothing changed, which reads as a pass.
 // servicesGtk by name: it needs GTK, so it is in `platforms`, not `root`.
-addCommandAlias("checkLinux", ";testFull;servicesGtk/testFull;scalafmtCheckAll;headerCheckAll;platforms/Test/compile")
+addCommandAlias("checkLinux", ";testFull;servicesGtk/testFull;scalafmtCheckAll;headerCheckAll;platforms/Test/compile;compatibility")
+
+// Every published module against `compatibleWith`; nothing to compare until that is set.
+addCommandAlias("compatibility", ";baselineIsSet;mimaReportBinaryIssues;platforms/mimaReportBinaryIssues")
