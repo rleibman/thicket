@@ -3522,7 +3522,11 @@ private final class PagesDelegate: NSObject, UINavigationControllerDelegate {
     animated: Bool
   ) {
     let depth = navigationController.viewControllers.count
-    guard !applyingPages, depth < pageList.count, let p = onPopped else { return }
+    // Compared with the stack UIKit was last given, not with the one the app wants by now: a
+    // page the app pushes while its own pop is still animating waits in the queue, and the end
+    // of that pop then looked like the user's Back and took the new page away.
+    guard !applyingPages, depth < appliedDepth, let p = onPopped else { return }
+    appliedDepth = depth
     pageList = Array(pageList.prefix(depth))
     p.cb(p.ctx, Int32(depth))
   }
@@ -3587,6 +3591,9 @@ public func sui_pages_commit() {
 /// The stack the app wants, applied when UIKit is ready for it.
 private var desiredControllers: [UIViewController] = []
 
+/// How many pages UIKit was last given. Fewer on screen than this means the user went back.
+private var appliedDepth = 0
+
 /// UIKit does not apply a stack change made while a transition is still running, and a
 /// presentation started mid-push leaves the push's transition unfinished. Measured: a push
 /// followed by a pop in one turn left the platform two deep while `Nav` was one — the
@@ -3598,6 +3605,7 @@ private var desiredControllers: [UIViewController] = []
 /// uses whatever the app wants *by then*, so a burst of changes settles in one step.
 private func applyDesired(_ nav: UINavigationController) {
   enqueuePresentation { done in
+    appliedDepth = desiredControllers.count
     guard nav.viewControllers != desiredControllers else { return done() }
     // A push or pop of one page animates, as a user would see it; anything larger is a jump.
     let animated = nav.view.window != nil && abs(desiredControllers.count - nav.viewControllers.count) == 1
