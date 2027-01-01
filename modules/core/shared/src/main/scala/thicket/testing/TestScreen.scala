@@ -127,6 +127,51 @@ final class TestScreen private (
     root.fold("")(_.title.now)
   }
 
+  /** The headings, in reading order: what a person using a screen reader can jump between. */
+  def headings: Seq[String] = {
+    settle()
+    reachable.filter(h => renderer.nodes(h).props.contains("heading")).map(renderer.text)
+  }
+
+  /** Every control and image a screen reader could say nothing useful about, each as its kind and the text before it.
+    * Give them an `accessibleLabel`, empty for an image that is only decoration.
+    *
+    * {{{
+    * assertTrue(screen.unnamed.isEmpty)
+    * }}}
+    *
+    * Like the other questions, it is about what is on screen now, so ask it on each screen.
+    */
+  def unnamed: Seq[String] = {
+    settle()
+    val seen = reachable
+    seen.zipWithIndex.collect {
+      case (h, i) if needsName(h) && !hasName(h) =>
+        val kind = renderer.kind(h).toString
+        val before = seen.take(i).reverseIterator.flatMap(words(_).reverseIterator).find(_.nonEmpty)
+        before.fold(kind)(t => s"""$kind after "$t"""")
+    }
+  }
+
+  /** What a person acts on or has to be told of, and which does not say by itself what it is for. The options of a
+    * radio group or a segmented control do.
+    */
+  private def needsName(h: Int): Boolean =
+    renderer.kind(h) match {
+      case WidgetKind.Button | WidgetKind.Tab | WidgetKind.Image | WidgetKind.ProgressBar | WidgetKind.Picker => true
+      case _                                                                                                  =>
+        isField(h) || isCheckable(h) || isRange(h) || renderer.kind(h) == WidgetKind.DatePicker ||
+        renderer.nodes(h).onTap.isDefined
+    }
+
+  private def hasName(h: Int): Boolean = {
+    val n = renderer.nodes(h)
+    // Something to tap is not only decoration, whatever its label says.
+    val decoration = n.kind == WidgetKind.Image && n.onTap.isEmpty && n.props.get("label").exists(_.isBlank)
+    // A row with `onTap` is announced by what is in it.
+    decoration || (names(h) ++ under(h).drop(1).flatMap(k => names(k) ++ words(k))).exists(_.trim.nonEmpty)
+  }
+
   /** Every address a tapped link would have opened, oldest first. */
   def openedLinks: Seq[String] = opened.toSeq
   private val opened = mutable.ArrayBuffer.empty[String]

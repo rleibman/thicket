@@ -234,7 +234,7 @@ final private[thicket] class AppleRenderer extends Renderer {
       case Prop.Checked(v) =>
         Shim.sui_set_checked(handle, if v then 1 else 0)
 
-      case Prop.OnRefresh(f) =>
+      case Prop.OnRefresh(f, _) =>
         Handles.connect(Handles.taps, refreshIds, handle, f)(Shim.sui_on_refresh(handle, Handles.tapTrampoline, _))
 
       case Prop.Refreshing(on) =>
@@ -370,6 +370,7 @@ final private[thicket] class AppleRenderer extends Renderer {
       // An SF Symbol, named by AppleIcons; the label is VoiceOver's and the tooltip.
       case Prop.Glyph(icon)        => Zone(Shim.sui_set_symbol(handle, toCString(AppleIcons.name(icon))))
       case Prop.AccessibleLabel(t) => Zone(Shim.sui_set_accessible_label(handle, toCString(t)))
+      case Prop.Heading            => Shim.sui_set_heading(handle)
 
       case Prop.OpenUrl(url) => Zone(Shim.sui_set_open_url(handle, toCString(url)))
 

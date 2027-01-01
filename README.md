@@ -371,6 +371,25 @@ Back. For something that loads in the background, `screen.waitUntil(screen.shows
 Signals belong to one thread, so don't run these tests in parallel with each other. Layout, colours
 and the keyboard are the platform's, and only a device or a window shows those.
 
+### Screen readers
+
+The controls are the platform's own, so TalkBack, VoiceOver and Orca already know what each one is. Your app says what
+each is *for*:
+
+```scala
+Label("Ingredients", style = TextRole.Caption).heading           // people jump from heading to heading; a Title is one already
+Toggle(model.hideDone)(model.hideDone.set).accessibleLabel("Hide completed")
+Image(photo).accessibleLabel("The finished soup")
+Image(flourish).accessibleLabel("")                              // decoration: passed over
+```
+
+Buttons and check boxes are announced by their text, and a text field by its placeholder unless it has an
+`accessibleLabel`. A test finds what was forgotten on the screen it shows:
+
+```scala
+assert(screen.unnamed.isEmpty)       // else, for example: Toggle after "Hide completed"
+```
+
 ## What it measured
 
 Not asserted — measured, with the method recorded in

@@ -72,6 +72,15 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2026-12-31 — **A `Title` is a heading, and `.heading` makes one of any other `Label`** (owner). Screen readers jump
+  between headings, and the gallery had none. The style alone was not enough: a section's title is often small.
+  - **Only a `Label`:** on anything else it throws where it is written, since most platforms would ignore it.
+  - **`TestScreen.unnamed` lists what a screen reader could not name.** A test, not a warning at run time or a
+    required parameter: a label is often there already, beside the control, and only the app knows.
+  - **`accessibleLabel("")` on an `Image` is decoration,** as `alt=""` is on the web, so that `unnamed` can be empty.
+  - **TalkBack's name for reloading is a parameter, `Refresh(…, title = "Refresh")`.** Android has no public text of
+    its own for it, and one in English would be wrong in most apps.
+
 - 2026-12-31 — **An app gives its screens addresses once, and both links and saved screens use them.** Two functions on
   `NavHost`, `Links(write, read)`, rather than a derived codec: an address is public, so it should not change because a
   case was renamed.

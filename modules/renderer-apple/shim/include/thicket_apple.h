@@ -103,8 +103,10 @@ void sui_set_padding(sui_handle h, int32_t dp);
 void sui_set_grid_columns(sui_handle h, int32_t count);
 /* An SF Symbol by name. One the SDK lacks leaves no image, which sui_get_symbol reports. */
 void sui_set_symbol(sui_handle h, const char *name);
-/* What VoiceOver announces, and the tooltip: toolTip on AppKit, a UIToolTipInteraction on UIKit. */
+/* What VoiceOver announces, and the tooltip: toolTip on AppKit, a UIToolTipInteraction on UIKit. Blank: decoration, which VoiceOver passes over. */
 void sui_set_accessible_label(sui_handle h, const char *text);
+/* Makes a label a heading, for VoiceOver's rotor. */
+void sui_set_heading(sui_handle h);
 /* role: 0 Title, 1 Body, 2 Caption */
 void sui_set_text_role(sui_handle h, int32_t role);
 /* emphasis: 0 Normal, 1 Secondary */
@@ -372,6 +374,10 @@ int32_t sui_symbol_exists(const char *name);
 const char *sui_get_symbol(sui_handle h);
 /* The label VoiceOver reads, from the view. */
 const char *sui_get_accessible_label(sui_handle h);
+/* Whether VoiceOver counts the view as a heading, or the section header it is in. */
+int32_t sui_is_heading(sui_handle h);
+/* Whether VoiceOver stops on the view itself. */
+int32_t sui_is_read(sui_handle h);
 /* The tooltip the platform shows, from the view. */
 const char *sui_get_tooltip(sui_handle h);
 /* The share of a view's pixels that are painted when the platform draws it into a bitmap;

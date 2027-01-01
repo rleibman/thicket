@@ -158,6 +158,9 @@ object Gallery {
 
   }
 
+  /** What a screen reader calls the SecureField. */
+  val secretName: String = "The secret passphrase"
+
   /** On the object so the self-tests can name it. */
   val inputSection: String = "Text input — what a field is for, Return, and the focus"
 
@@ -274,7 +277,7 @@ object Gallery {
     body: Element*
   ): Element =
     Column(spacing = 8)(
-      Label(name, style = TextRole.Caption, emphasis = Emphasis.Secondary),
+      Label(name, style = TextRole.Caption, emphasis = Emphasis.Secondary).heading,
       Column(spacing = 8)(body*),
       Divider()
     )
@@ -324,7 +327,8 @@ object Gallery {
           ),
           section("TextField and SecureField")(
             TextField(model.text, placeholder = "Type here")(model.text.set),
-            SecureField(model.secret, placeholder = "Passphrase")(model.secret.set),
+            // Announced by its name; the one above has only its placeholder to be announced by.
+            SecureField(model.secret, placeholder = "Passphrase")(model.secret.set).accessibleLabel(secretName),
             // Proves the field is bound both ways rather than just displayed.
             Label(model.text.map(s => if s.isEmpty then "(empty)" else s"You typed: $s"))
           ),
@@ -380,7 +384,7 @@ object Gallery {
             Checkbox(model.checked, label = "Checkbox")(model.checked.set),
             Row(spacing = 8)(
               Label("Toggle").grow,
-              Toggle(model.toggled)(model.toggled.set)
+              Toggle(model.toggled)(model.toggled.set).accessibleLabel("Toggle")
             ),
             Label(model.toggled.map(b => if b then "on" else "off"))
           ),
@@ -388,7 +392,7 @@ object Gallery {
             Picker(model.produce, model.picked) { i =>
               model.reports.set(model.reports.now + 1)
               model.picked.set(i)
-            },
+            }.accessibleLabel("Produce"),
             Label(model.reports.map(n => s"The picker reported $n choices"), style = TextRole.Caption),
             // Observably bound, per the gallery's own rule: the label proves the selection
             // round-tripped rather than the control merely being drawn.
@@ -412,7 +416,7 @@ object Gallery {
             )
           ),
           section("DatePicker — a day, in the platform's own chooser")(
-            DatePicker(model.due)(model.due.set),
+            DatePicker(model.due)(model.due.set).accessibleLabel("Due date"),
             // Bound: the label is the model's date, in ISO form, so it can be compared with
             // what the platform shows in its own format.
             Label(model.due.map(d => s"Due $d")),
@@ -432,9 +436,9 @@ object Gallery {
           section("RadioGroup and Stepper — the platform's own, built where it has none")(
             RadioGroup(Gallery.sizes, model.size)(model.size.set),
             Label(model.size.map(Gallery.sizeLabel)),
-            Stepper(model.count, min = 0, max = 5)(model.count.set),
+            Stepper(model.count, min = 0, max = 5)(model.count.set).accessibleLabel("Count"),
             Label(model.count.map(c => s"Count: ${Steps.format(c, 1)}")),
-            Stepper(model.amount, min = 0, max = 3, step = 0.25)(model.amount.set),
+            Stepper(model.amount, min = 0, max = 3, step = 0.25)(model.amount.set).accessibleLabel("Amount"),
             Label(model.amount.map(a => s"Amount: ${Steps.format(a, 0.25)}"))
           ),
           section("Link — opens a URL, drawn as each platform draws a link")(
@@ -449,11 +453,11 @@ object Gallery {
             Label(model.labelTaps.map(n => s"The label was tapped $n times"), style = TextRole.Caption)
           ),
           section("Slider, ProgressBar, ActivityIndicator")(
-            Slider(model.volume, min = 0, max = 11)(model.volume.set),
+            Slider(model.volume, min = 0, max = 11)(model.volume.set).accessibleLabel("Volume"),
             // Determinate, driven by the slider above, so the binding is visible.
-            ProgressBar(model.progress),
+            ProgressBar(model.progress).accessibleLabel("Volume, of the most there is"),
             // Indeterminate: animates on every platform, which is what tells it apart from 0.
-            ProgressBar(None),
+            ProgressBar(None).accessibleLabel("Something without an end"),
             Row(spacing = 8)(
               Button(model.busy.map(b => if b then "Stop" else "Start"))(model.busy.set(!model.busy.now)),
               Show(model.busy)(Spinner())
@@ -483,7 +487,8 @@ object Gallery {
               // The badge case: trailing and top, so the two axes are told apart. The count is
               // the ForEach section's row count, so "Add" in the toolbar proves it is bound.
               ZStack(Alignment.End, Alignment.Start)(
-                Image(ImageSource.FromFile(logoFile), fit = ContentFit.Contain),
+                // Decoration: the badge says it all.
+                Image(ImageSource.FromFile(logoFile), fit = ContentFit.Contain).accessibleLabel(""),
                 Label(model.rows.map(rs => s"${rs.size} rows"), style = TextRole.Caption)
               ),
               // Centred, the default: a spinner over the content it is waiting on. Always
@@ -540,18 +545,19 @@ object Gallery {
           ),
           section("Image — the three content fits")(
             Row(spacing = 8)(
-              Image(ImageSource.FromFile(logoFile), fit = ContentFit.Contain),
-              Image(ImageSource.FromFile(logoFile), fit = ContentFit.Cover),
+              Image(ImageSource.FromFile(logoFile), fit = ContentFit.Contain).accessibleLabel("The logo, whole"),
+              Image(ImageSource.FromFile(logoFile), fit = ContentFit.Cover).accessibleLabel("The logo, cropped"),
               // The third fit, and the other source: bytes the app already holds, decoded by the
               // platform (review 2026-10-20, P2-23).
-              Image(ImageSource.FromBytes(logo), fit = ContentFit.Fill)
+              Image(ImageSource.FromBytes(logo), fit = ContentFit.Fill).accessibleLabel("The logo, stretched")
             ),
             // 9 MB, decoded on another thread: the button lets go at once and the picture comes when it is ready.
             Button("Large picture")(model.large.set(Some(Gallery.largeBmp()))),
             Button("No large picture")(model.large.set(None)),
             Switch(model.large) {
               case None       => Label("(no large picture)")
-              case Some(data) => Image(ImageSource.FromBytes(data), fit = ContentFit.Contain)
+              case Some(data) =>
+                Image(ImageSource.FromBytes(data), fit = ContentFit.Contain).accessibleLabel("A large picture")
             }
           ),
           section("Scroll — horizontal, inside a vertical one")(

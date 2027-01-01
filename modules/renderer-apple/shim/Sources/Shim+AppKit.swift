@@ -1488,7 +1488,11 @@ public func sui_set_text(_ h: UnsafeMutableRawPointer, _ text: UnsafePointer<CCh
 
 @_cdecl("sui_set_placeholder")
 public func sui_set_placeholder(_ h: UnsafeMutableRawPointer, _ text: UnsafePointer<CChar>) {
-  if let a = view(h) as? TextAreaView { a.text.placeholder = String(cString: text) }
+  if let a = view(h) as? TextAreaView {
+    a.text.placeholder = String(cString: text)
+    // AppKit gives an NSTextField's placeholder to VoiceOver; a text view has none to give.
+    a.text.setAccessibilityLabel(a.text.placeholder)
+  }
   (view(h) as? NSTextField)?.placeholderString = String(cString: text)
 }
 
@@ -1631,10 +1635,24 @@ public func sui_set_symbol(_ h: UnsafeMutableRawPointer, _ name: UnsafePointer<C
 public func sui_set_accessible_label(_ h: UnsafeMutableRawPointer, _ text: UnsafePointer<CChar>) {
   let s = String(cString: text)
   let v = view(h)
+  if s.trimmingCharacters(in: .whitespaces).isEmpty {
+    v.setAccessibilityElement(false)
+    (v as? NSControl)?.cell?.setAccessibilityElement(false)
+    return
+  }
   v.setAccessibilityLabel(s)
+  (v as? StepperView)?.stepper.setAccessibilityLabel(s)
   // VoiceOver stops on the text, not on the scroll view around it.
   (v as? TextAreaView)?.text.setAccessibilityLabel(s)
   v.toolTip = s
+}
+
+/// AppKit has no name for the role, which VoiceOver knows from web pages and SwiftUI.
+private let headingRole = NSAccessibility.Role(rawValue: "AXHeading")
+
+@_cdecl("sui_set_heading")
+public func sui_set_heading(_ h: UnsafeMutableRawPointer) {
+  (view(h) as? NSTextField)?.cell?.setAccessibilityRole(headingRole)
 }
 
 @_cdecl("sui_set_text_role")
@@ -2213,6 +2231,7 @@ private final class TableSource: NSObject, NSTableViewDataSource, NSTableViewDel
       cell = NSTableCellView()
       cell.identifier = headingId
       let field = NSTextField(labelWithString: "")
+      field.cell?.setAccessibilityRole(headingRole)
       field.translatesAutoresizingMaskIntoConstraints = false
       cell.addSubview(field)
       cell.textField = field
@@ -2668,6 +2687,7 @@ private func presentAlert(_ a: AlertView, over parent: NSWindow) {
 
 private func presentSheet(_ s: SheetView, over parent: NSWindow) {
   let heading = NSTextField(labelWithString: s.title)
+  heading.cell?.setAccessibilityRole(headingRole)
   heading.font = NSFont.preferredFont(forTextStyle: .headline)
   s.heading = heading
   let content = NSStackView(views: [heading, s])
@@ -3424,9 +3444,21 @@ public func sui_get_symbol(_ h: UnsafeMutableRawPointer) -> UnsafePointer<CChar>
   return scratch(n)
 }
 
+@_cdecl("sui_is_heading")
+public func sui_is_heading(_ h: UnsafeMutableRawPointer) -> Int32 {
+  (view(h) as? NSTextField)?.cell?.accessibilityRole() == headingRole ? 1 : 0
+}
+
+@_cdecl("sui_is_read")
+public func sui_is_read(_ h: UnsafeMutableRawPointer) -> Int32 {
+  let v = view(h)
+  return v.isAccessibilityElement() || (v as? NSControl)?.cell?.isAccessibilityElement() == true ? 1 : 0
+}
+
 @_cdecl("sui_get_accessible_label")
 public func sui_get_accessible_label(_ h: UnsafeMutableRawPointer) -> UnsafePointer<CChar>? {
-  guard let s = view(h).accessibilityLabel() else { return nil }
+  let v = view(h)
+  guard let s = ((v as? TextAreaView)?.text ?? v).accessibilityLabel() else { return nil }
   return scratch(s)
 }
 

@@ -163,7 +163,9 @@ private[thicket] object Slot {
       _.fold(identity, a => Right(l.key(a))),
       place =>
         place.now match {
-          case Left((title, _)) => thicket.core.dsl.Label(title, style = thicket.renderer.TextRole.Caption)
+          case Left((title, _)) =>
+            import thicket.core.dsl.*
+            Label(title, style = thicket.renderer.TextRole.Caption).heading
           // A row's key never becomes a heading's, so this place stays a row.
           case Right(first) => row(l, place.map(_.getOrElse(first)), menus)
         }

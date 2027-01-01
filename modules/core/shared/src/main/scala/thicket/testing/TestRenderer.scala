@@ -195,7 +195,7 @@ final private[thicket] class TestRenderer extends Renderer {
       case Prop.Padding(v)         => n.props("padding") = v.toString
       case Prop.Enabled(v)         => n.props("enabled") = v.toString
       case Prop.OnTap(f)           => n.onTap = Some(f)
-      case Prop.OnRefresh(f)       => n.onRefresh = Some(f)
+      case Prop.OnRefresh(f, _)    => n.onRefresh = Some(f)
       case Prop.Refreshing(v)      => n.props("refreshing") = v.toString
       case Prop.Placeholder(v)     => n.props("placeholder") = v
       case Prop.Checked(v)         => n.props("checked") = v.toString
@@ -240,6 +240,7 @@ final private[thicket] class TestRenderer extends Renderer {
       case Prop.Columns(count)       => n.nums("columns") = count.toDouble
       case Prop.Glyph(icon)          => n.props("icon") = icon.toString
       case Prop.AccessibleLabel(t)   => n.props("label") = t
+      case Prop.Heading              => n.props("heading") = "true"
       case Prop.OpenUrl(u)           => n.props("url") = u
       case Prop.View(v)              => n.props("view") = v.description
       case Prop.Step(by)             => n.props("step") = by.toString

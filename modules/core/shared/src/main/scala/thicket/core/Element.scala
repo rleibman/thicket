@@ -160,6 +160,8 @@ object dsl {
 
   /** Text. `value` may be a signal; `style` picks the platform's own type role, `align` its horizontal alignment (start
     * and end follow the reading direction where the platform does), `emphasis` a secondary colour.
+    *
+    * A `Title` is also a heading to a screen reader. For a heading in another style, see `heading`.
     */
   def Label(
     value:    String | Signal[String],
@@ -178,7 +180,7 @@ object dsl {
           case Emphasis.Secondary => ColorRole.OnSurfaceSecondary
           case Emphasis.Normal    => ColorRole.OnSurface
         })))
-      ),
+      ) ++ Option.when(style == TextRole.Title)(Static(Prop.Heading)),
       Nil
     )
 
@@ -199,7 +201,8 @@ object dsl {
     Widget(WidgetKind.Platform, Seq(attr), Nil)
   }
 
-  /** A picture from local data.
+  /** A picture from local data. Say what it shows with `accessibleLabel`, or that it is decoration with
+    * `accessibleLabel("")`: a screen reader can't tell.
     *
     * There is no URL overload on purpose. Fetch with the app's effect system and render the result —
     * `RemoteData(imageBytes) { case Loading => …; case Done(src) => Image(src) }` — so loading and failure are handled
@@ -843,7 +846,7 @@ object dsl {
       key,
       body,
       attrs = refresh.request.toList
-        .flatMap(f => Seq(Static(Prop.OnRefresh(f)), Reactive(refresh.refreshing, Prop.Refreshing(_)))),
+        .flatMap(f => Seq(Static(Prop.OnRefresh(f, refresh.title)), Reactive(refresh.refreshing, Prop.Refreshing(_)))),
       section = section,
       swipe = Option.when(swipe ne noSwipe)(swipe)
     )
@@ -908,8 +911,30 @@ object dsl {
 
     def padding(dp: Int): Element = withAttr(Static(Prop.Padding(dp)))
 
-    /** What a screen reader announces for this element, and its tooltip where the platform has them. */
+    /** What a screen reader announces for this element, and its tooltip where the platform has them.
+      *
+      * Give one to every control that has no text of its own: a switch, a slider, a picker, a progress bar. A text
+      * field without one is announced by its placeholder. An empty one on an `Image` says that it is decoration, and a
+      * screen reader passes over it. `TestScreen.unnamed` finds what was forgotten.
+      */
     def accessibleLabel(text: String): Element = withAttr(Static(Prop.AccessibleLabel(text)))
+
+    /** Make this `Label` a heading, which people using a screen reader jump between to find their way round a screen.
+      * It looks no different. A `Label` in the `Title` style is one already.
+      *
+      * {{{
+      * Label("Ingredients", style = TextRole.Caption).heading
+      * }}}
+      */
+    def heading: Element =
+      element match {
+        case w: Widget if w.kind == WidgetKind.Label => w.withAttr(Static(Prop.Heading))
+        case p: Provide                              => p.copy(child = p.child.heading)
+        case _ =>
+          throw new IllegalArgumentException(
+            "only a Label can be a heading: put it on the Label that says what follows"
+          )
+      }
 
     /** Turn a control off while `value`, which may be a signal, is false. For a control: a field, a check box, a
       * slider, a picker. What it does to a container differs between platforms, so turn off the controls inside

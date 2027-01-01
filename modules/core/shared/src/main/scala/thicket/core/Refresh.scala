@@ -26,18 +26,26 @@ import thicket.signals.Signal
   *
   * `refreshing` is what the spinner shows, so the app must make it true while it loads and false when it is done. A
   * request made while it is true is ignored.
+  *
+  * `title` is what TalkBack calls it among a row's actions, since pulling is hard with a screen reader on; give it in
+  * your app's language.
   */
 final class Refresh private (
   private[thicket] val refreshing: Signal[Boolean],
-  private[thicket] val request:    Option[() => Unit]
+  private[thicket] val request:    Option[() => Unit],
+  private[thicket] val title:      String
 )
 
 object Refresh {
 
   /** The list cannot be reloaded by hand. */
-  val none: Refresh = new Refresh(Signal.const(false), None)
+  val none: Refresh = new Refresh(Signal.const(false), None, "")
 
-  def apply(refreshing: Signal[Boolean])(onRefresh: => Unit): Refresh =
-    new Refresh(refreshing, Some(() => if !refreshing.now then onRefresh))
+  def apply(
+    refreshing: Signal[Boolean],
+    title:      String = "Refresh"
+  )(
+    onRefresh: => Unit
+  ): Refresh = new Refresh(refreshing, Some(() => if !refreshing.now then onRefresh), title)
 
 }

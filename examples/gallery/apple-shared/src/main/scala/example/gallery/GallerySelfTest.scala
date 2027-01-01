@@ -166,6 +166,30 @@ object GallerySelfTest {
       "Effects — a ZIO effect, its result posted back to the UI thread",
       "Presented — Sheet and Alert are shown over the app, never inserted"
     ).foreach(h => check(s"section is on screen: $h", texts.contains(h)))
+    def ofKind(k: WidgetKind) = all.filter(h => AppleInspect.renderer.kindOf(h).contains(k))
+    val headings =
+      ofKind(WidgetKind.Label).filter(AppleInspect.isHeading).flatMap(AppleInspect.text(_)).toSet
+    check(
+      "a Title and a section's title are headings to VoiceOver, and other labels are not",
+      headings("Title") && headings("Label — every text role") && !headings("Body") && !headings("Caption"),
+      headings.toString
+    )
+    val pictures = ofKind(WidgetKind.Image)
+    val passedOver = pictures.filterNot(AppleInspect.isRead)
+    check(
+      "VoiceOver stops on every picture with a name, and passes over the one that is decoration",
+      pictures.size >= 4 && passedOver.size == 1 && passedOver.forall(
+        AppleInspect.accessibleLabel(_).forall(_.isEmpty)
+      ),
+      pictures.map(p => s"${AppleInspect.accessibleLabel(p)} ${AppleInspect.isRead(p)}").toString
+    )
+    val secret = ofKind(WidgetKind.SecureField).flatMap(AppleInspect.accessibleLabel(_))
+    val area = ofKind(WidgetKind.TextArea).flatMap(AppleInspect.accessibleLabel(_))
+    check(
+      "a field is called by its name, and a text area without one by its placeholder",
+      secret.contains(Gallery.secretName) && area.contains("Notes"),
+      s"$secret, $area"
+    )
 
     check(
       "labels in every role",
@@ -938,6 +962,10 @@ object GallerySelfTest {
     def click(label: String) = buttonIn(AppleInspect.all(AppleInspect.rootHandle), label).foreach(AppleInspect.click)
 
     eventually(3000)(row(0).nonEmpty && heading(1).nonEmpty) { _ =>
+      check(
+        "a list's own headings are headings to VoiceOver",
+        table.flatMap(AppleInspect.headingView(_, 1)).exists(AppleInspect.isHeading)
+      )
       val shown = List(heading(0), row(0), heading(1), row(1), row(3), heading(2), row(4))
       check(
         "a list with sections shows a heading before each one's rows",

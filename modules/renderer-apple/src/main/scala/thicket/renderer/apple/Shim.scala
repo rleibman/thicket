@@ -54,6 +54,7 @@ private[thicket] object Shim {
   def sui_set_grid_columns(h: Handle, count: CInt): Unit = extern
   def sui_set_symbol(h: Handle, name: CString): Unit = extern
   def sui_set_accessible_label(h: Handle, text: CString): Unit = extern
+  def sui_set_heading(h: Handle): Unit = extern
   def sui_set_text_role(h: Handle, role: CInt): Unit = extern
   def sui_set_text_emphasis(h: Handle, emphasis: CInt): Unit = extern
   def sui_set_grow(h: Handle, on: CInt): Unit = extern
@@ -158,6 +159,8 @@ private[thicket] object Shim {
   def sui_symbol_exists(name: CString): CInt = extern
   def sui_get_symbol(h: Handle): CString = extern
   def sui_get_accessible_label(h: Handle): CString = extern
+  def sui_is_heading(h: Handle): CInt = extern
+  def sui_is_read(h: Handle): CInt = extern
   def sui_get_tooltip(h: Handle): CString = extern
   def sui_painted_fraction(h: Handle): CDouble = extern
   def sui_grid_cell(h: Handle, child: Handle, outRow: Ptr[CDouble], outColumn: Ptr[CDouble]): CInt = extern

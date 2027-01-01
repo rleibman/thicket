@@ -259,6 +259,13 @@ object GalleryGtk {
       texts.contains("Title") && texts.contains("Body") &&
         texts.contains("Caption") && texts.contains("Secondary")
     )
+    val labels = GtkInspect.findAll(GtkInspect.rootHandle)(GtkInspect.isLabel)
+    def headings = labels.filter(GtkInspect.isHeading).map(GtkInspect.allTexts(_).mkString).toSet
+    check(
+      "a Title and a section's title are headings to a screen reader, and other labels are not",
+      headings("Title") && headings("Label — every text role") && !headings("Body") && !headings("Caption"),
+      headings.toString
+    )
     check("a disabled button is on screen, not just a reachable state", texts.contains("Disabled"))
 
     // BuildInfo is generated per module, so this proves the gallery's own object was wired

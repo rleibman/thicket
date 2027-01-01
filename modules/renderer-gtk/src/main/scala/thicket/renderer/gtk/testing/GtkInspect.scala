@@ -131,7 +131,13 @@ object GtkInspect {
     * On a toolkit where a container owns its children, freeing a container frees its descendants, so a renderer can be
     * handed a pointer the toolkit has already reclaimed.
     */
-  def isLabel(widget:   Ptr[GtkWidget]): Boolean = isA(widget, gtk_label_get_type())
+  def isLabel(widget: Ptr[GtkWidget]): Boolean = isA(widget, gtk_label_get_type())
+
+  /** Whether a screen reader counts it as a heading. */
+  def isHeading(widget: Ptr[GtkWidget]): Boolean =
+    gtk_accessible_get_accessible_role(widget.asInstanceOf[Ptr[GtkAccessible]]) ==
+      GtkAccessibleRole.GTK_ACCESSIBLE_ROLE_HEADING
+
   def isEntry(widget:   Ptr[GtkWidget]): Boolean = isA(widget, gtk_entry_get_type())
   def isSwitch(widget:  Ptr[GtkWidget]): Boolean = isA(widget, gtk_switch_get_type())
   def isSpinner(widget: Ptr[GtkWidget]): Boolean = isA(widget, gtk_spinner_get_type())

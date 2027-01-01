@@ -30,8 +30,13 @@ enum Prop {
   case Padding(dp: Int)
   case Enabled(value: Boolean)
 
-  /** A list can be reloaded by hand, with the platform's gesture or its keyboard shortcut. */
-  case OnRefresh(handler: () => Unit)
+  /** A list can be reloaded by hand, with the platform's gesture or its keyboard shortcut. `title` is for a screen
+    * reader's menu, where the platform doesn't have a name of its own for it.
+    */
+  case OnRefresh(
+    handler: () => Unit,
+    title:   String
+  )
 
   /** The list is loading: the platform's own spinner shows. It hides only when this says so. */
   case Refreshing(value: Boolean)
@@ -191,8 +196,17 @@ enum Prop {
   /** What a screen reader announces for this widget, and what the platform shows as its tooltip where it has one.
     *
     * Required for anything that shows no text of its own — an [[WidgetKind.IconButton]] — and available on any widget.
+    * Blank on an [[WidgetKind.Image]] says that it is decoration, which a screen reader is to pass over.
+    *
+    * A text field without one is announced by its [[Placeholder]].
     */
   case AccessibleLabel(text: String)
+
+  /** This [[WidgetKind.Label]] is a heading, which a screen reader can jump to. It looks no different.
+    *
+    * Create-only: GTK fixes what a widget is when it is first shown.
+    */
+  case Heading
 
   /** How many columns a [[WidgetKind.Grid]]'s children flow into. At least 1. */
   case Columns(count: Int)

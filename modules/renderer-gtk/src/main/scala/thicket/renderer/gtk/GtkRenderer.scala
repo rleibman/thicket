@@ -413,6 +413,8 @@ final private[thicket] class GtkRenderer extends Renderer {
         if isEntryKind(handle) then
           Zone(gtk_entry_set_placeholder_text(handle.asInstanceOf[Ptr[GtkEntry]], toCString(v)))
         else if textAreas.has(handle) then textAreas.setPlaceholder(handle, v)
+        // Its name too, until an AccessibleLabel, which always comes later, gives it another.
+        if v.nonEmpty then Accessible.setName(focusTarget(handle), v)
 
       case Prop.Lines(count) => if textAreas.has(handle) then textAreas.setLines(handle, count)
 
@@ -845,16 +847,13 @@ final private[thicket] class GtkRenderer extends Renderer {
 
       // Both the accessible name and the tooltip: GNOME shows a tooltip on every icon-only
       // button, and a screen reader reads the label rather than the icon's file name.
+      case Prop.AccessibleLabel(text) if text.isBlank => Accessible.hide(handle)
+
       case Prop.AccessibleLabel(text) =>
-        Zone {
-          gtk_widget_set_tooltip_text(handle, toCString(text))
-          gtk_accessible_update_property(
-            focusTarget(handle).asInstanceOf[Ptr[GtkAccessible]],
-            GtkAccessibleProperty.GTK_ACCESSIBLE_PROPERTY_LABEL,
-            toCString(text),
-            -1
-          )
-        }
+        Zone(gtk_widget_set_tooltip_text(handle, toCString(text)))
+        Accessible.setName(focusTarget(handle), text)
+
+      case Prop.Heading => Accessible.makeHeading(handle)
 
       case Prop.Columns(count) =>
         gridColumns(handle) = count
@@ -869,7 +868,7 @@ final private[thicket] class GtkRenderer extends Renderer {
           scrollChildOf(handle).foreach(applyMargins)
         else applyMargins(handle)
 
-      case Prop.OnRefresh(f) =>
+      case Prop.OnRefresh(f, _) =>
         // Ctrl+R, wherever in the window the focus is. No button: a desktop app that wants one has its own toolbar.
         refreshIds.get(handle) match {
           case Some(id) => Handles.replace(id, f)
@@ -1663,6 +1662,7 @@ final private[thicket] class GtkRenderer extends Renderer {
       val label = Option(gtk_list_header_get_child(header)).getOrElse {
         val l = gtk_label_new(null)
         Zone(gtk_widget_add_css_class(l, c"heading"))
+        Accessible.makeHeading(l)
         gtk_widget_set_halign(l, GtkAlign.GTK_ALIGN_START)
         gtk_list_header_set_child(header, l)
         l
