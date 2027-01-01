@@ -363,6 +363,8 @@ private final class EditField: UITextField {
   override init(frame: CGRect) {
     super.init(frame: frame)
     borderStyle = .roundedRect
+    font = .preferredFont(forTextStyle: .body)
+    adjustsFontForContentSizeCategory = true
     addTarget(proxy, action: #selector(Proxy.edited(_:)), for: .editingChanged)
     addTarget(proxy, action: #selector(Proxy.submitted(_:)), for: .editingDidEndOnExit)
     addTarget(proxy, action: #selector(Proxy.focusGained(_:)), for: .editingDidBegin)
@@ -1669,6 +1671,7 @@ public func sui_create(_ kind: Int32) -> UnsafeMutableRawPointer {
     let l = TextLabel()
     l.numberOfLines = 0
     l.font = .preferredFont(forTextStyle: .body)
+    l.adjustsFontForContentSizeCategory = true
     return retained(l)
 
   case 3:

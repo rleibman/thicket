@@ -234,9 +234,10 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
         s
 
       case WidgetKind.Spacer =>
-        val v = View(context)
-        v.setLayoutParams(LinearLayout.LayoutParams(0, 0))
-        v
+        // Its parent's own params, as a label gets: as wide as its Column. With a width of 0 instead, a Column inside a
+        // Row had none either, because Android sizes one to children that fill it only when all of them do. And a
+        // Space, not a View, which takes all the room it is offered.
+        _root_.android.widget.Space(context)
 
       // The style is fixed at construction on Android — a horizontal bar and a circular
       // spinner are the same class with different styles, and the style cannot be changed
@@ -850,11 +851,11 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
       val child = g.getChildAt(i)
       child.getLayoutParams match {
         case lp: GridLayout.LayoutParams =>
-          val left = if i % columns == 0 then 0 else gap
+          val start = if i % columns == 0 then 0 else gap
           val top = if i / columns == 0 then 0 else gap
           // Only a change is written: every write is a requestLayout.
-          if lp.leftMargin != left || lp.topMargin != top then {
-            lp.leftMargin = left
+          if lp.getMarginStart != start || lp.topMargin != top then {
+            lp.setMarginStart(start)
             lp.topMargin = top
             child.setLayoutParams(lp)
           }
@@ -887,14 +888,14 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
       val lead = if i == 0 then 0 else gap
       child.getLayoutParams match {
         case p: LinearLayout.LayoutParams =>
-          val current = if horizontal then p.leftMargin else p.topMargin
+          val current = if horizontal then p.getMarginStart else p.topMargin
           if current != lead then {
-            if horizontal then p.leftMargin = lead else p.topMargin = lead
+            if horizontal then p.setMarginStart(lead) else p.topMargin = lead
             child.setLayoutParams(p)
           }
         case _ =>
           val p = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-          if horizontal then p.leftMargin = lead else p.topMargin = lead
+          if horizontal then p.setMarginStart(lead) else p.topMargin = lead
           child.setLayoutParams(p)
       }
       i += 1

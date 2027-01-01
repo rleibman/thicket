@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="Hello Thicket" android:allowBackup="false"
+    <application android:label="Hello Thicket" android:allowBackup="false" android:supportsRtl="true"
                  android:enableOnBackInvokedCallback="true">
         <activity android:name="hello.MainActivity" android:exported="true">
             <intent-filter>
