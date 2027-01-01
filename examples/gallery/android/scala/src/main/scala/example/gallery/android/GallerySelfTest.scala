@@ -350,7 +350,7 @@ object GallerySelfTest {
           ) =
             at.grouped(2).collect { case List(a, b) => if rtl then a._1 - b._2 else b._1 - a._2 }.toList
           val eight = (8 * density).round
-          def right(g: List[Int]) = g.size == 2 && g.forall(x => x >= eight - 1) && math.abs(g.head - eight) <= 1
+          def right(g: List[Int]) = g.size == 2 && g.forall(x => math.abs(x - eight) <= 1)
           check(
             "in a right-to-left language a Row and a Grid start at the right, with the same gaps",
             right(gaps(usual, rtl = false)) && right(gaps(mirrored, rtl = true)),
