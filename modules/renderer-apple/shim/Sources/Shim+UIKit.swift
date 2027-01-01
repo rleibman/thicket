@@ -158,6 +158,13 @@ private final class TapRecognizer: UITapGestureRecognizer {}
 /// on any view; before this, `Image(...).onTap` did nothing on iOS.
 private func makeTappable(_ v: UIView) {
   if v is UIButton { return }
+  // Each time: a link that is given a tap as well becomes a button. VoiceOver's double tap lands in
+  // the middle of these, where the recogniser hears it.
+  if v is UILabel || v is UIImageView {
+    v.isAccessibilityElement = true
+    v.accessibilityTraits.subtract([.link, .button])
+    v.accessibilityTraits.insert(pressTrait(v))
+  }
   if v.gestureRecognizers?.contains(where: { $0 is TapRecognizer }) == true { return }
   let g = TapRecognizer(target: proxy, action: #selector(Proxy.containerTapped(_:)))
   g.delegate = proxy
@@ -166,11 +173,6 @@ private func makeTappable(_ v: UIView) {
   v.addGestureRecognizer(g)
   // UILabel and UIImageView ignore touches by default.
   v.isUserInteractionEnabled = true
-  // VoiceOver's double tap lands in the middle of these, where the recogniser hears it.
-  if v is UILabel || v is UIImageView {
-    v.isAccessibilityElement = true
-    v.accessibilityTraits.insert(pressTrait(v))
-  }
 }
 
 private func isPressable(_ v: UIView) -> Bool {

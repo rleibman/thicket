@@ -509,17 +509,17 @@ private class PressableView: NSView {
 /// recognises on mouse-up inside the view, so a press dragged off it does not fire.
 private func makeTappable(_ v: NSView) {
   if v is NSButton || v is TapView { return }
+  let isLabel = (v as? NSTextField).map { !$0.isEditable } ?? false
+  // Each time: a link that is given a tap as well becomes a button. A heading stays one.
+  if isLabel || v is NSImageView, let cell = (v as? NSControl)?.cell, cell.accessibilityRole() != headingRole {
+    cell.setAccessibilityElement(true)
+    cell.setAccessibilityRole(pressRole(v))
+  }
   if v.gestureRecognizers.contains(where: { $0 is ClickRecognizer }) { return }
   let g = ClickRecognizer(target: proxy, action: #selector(Proxy.clicked(_:)))
   // A control other than a label keeps its own mouse-down: a tappable slider still slides.
-  let isLabel = (v as? NSTextField).map { !$0.isEditable } ?? false
   if v is NSControl && !isLabel { g.delaysPrimaryMouseButtonEvents = false }
   v.addGestureRecognizer(g)
-  if isLabel || v is NSImageView {
-    let cell = (v as? NSControl)?.cell
-    cell?.setAccessibilityElement(true)
-    cell?.setAccessibilityRole(pressRole(v))
-  }
 }
 
 /// `Alignment` against a layout direction. AppKit's `.natural` follows the *text's* script, not

@@ -1140,7 +1140,7 @@ final private[thicket] class GtkRenderer extends Renderer {
   /** Connect the platform's tap signal once per widget. Re-applying a prop changes what the maps hold, never how many
     * handlers are connected, so repeated property updates cannot stack them.
     */
-  private def connectTap(handle: Handle): Unit =
+  private def connectTap(handle: Handle): Unit = {
     if !tapIds.contains(handle) then {
       val id = Handles.register(() => fireTap(handle))
       tapIds(handle) = id
@@ -1158,12 +1158,13 @@ final private[thicket] class GtkRenderer extends Renderer {
         val gesture = gtk_gesture_click_new()
         Handles.connect(gesture, "released", Handles.releasedPtr, id)
         gtk_widget_add_controller(handle, gesture.asInstanceOf[Ptr[GtkEventController]])
-        if kinds.get(handle).exists(pressable) then {
-          Accessible.makeButton(handle, link = links.contains(handle) && !appTaps.contains(handle))
-          pressWithKeys(handle, id)
-        }
+        if kinds.get(handle).exists(pressable) then pressWithKeys(handle, id)
       }
     }
+    // Each time: a link that is given a tap as well becomes a button.
+    if kinds.get(handle).exists(pressable) then
+      Accessible.makeButton(handle, link = links.contains(handle) && !appTaps.contains(handle))
+  }
 
   /** What is a button once it can be tapped. A control keeps its own role and its own keys. */
   private val pressable: Set[WidgetKind] =

@@ -274,6 +274,12 @@ object GalleryGtk {
         "a Row and a Label with onTap are buttons to a screen reader, and Tab stops on them",
         (row ++ label).size == 2 && (row ++ label).forall(GtkInspect.isPressable)
       )
+      check(
+        "and so is a Label that opens a page as well",
+        labels.exists(l =>
+          GtkInspect.allTexts(l).contains("A label with a page and a tap") && GtkInspect.isPressable(l)
+        )
+      )
       // Not by its answer: the Label in the Row has a Return of its own, for links in its text.
       row.foreach(GtkInspect.pressShortcut(_, "Return"))
       check(

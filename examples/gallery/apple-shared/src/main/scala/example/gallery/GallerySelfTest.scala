@@ -2291,8 +2291,9 @@ object GallerySelfTest {
         ofKind(WidgetKind.Row).filter(AppleInspect.isButton).map(AppleInspect.allTexts).toString
       )
       check(
-        "a tappable Label is a button too",
-        ofKind(WidgetKind.Label).filter(AppleInspect.isButton).flatMap(AppleInspect.text(_)) == List("Tap this label")
+        "a tappable Label is a button too, also one that opens a page as well",
+        ofKind(WidgetKind.Label).filter(AppleInspect.isButton).flatMap(AppleInspect.text(_)) ==
+          List("Tap this label", "A label with a page and a tap")
       )
     }
   }
