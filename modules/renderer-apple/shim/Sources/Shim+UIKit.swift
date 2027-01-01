@@ -158,6 +158,12 @@ private final class TapRecognizer: UITapGestureRecognizer {}
 /// on any view; before this, `Image(...).onTap` did nothing on iOS.
 private func makeTappable(_ v: UIView) {
   if v is UIButton { return }
+  // Each time: a link that is given a tap as well becomes a button.
+  if v is UILabel || v is UIImageView {
+    v.isAccessibilityElement = true
+    v.accessibilityTraits.subtract([.link, .button])
+    v.accessibilityTraits.insert(pressTrait(v))
+  }
   if v.gestureRecognizers?.contains(where: { $0 is TapRecognizer }) == true { return }
   let g = TapRecognizer(target: proxy, action: #selector(Proxy.containerTapped(_:)))
   g.delegate = proxy
@@ -166,6 +172,35 @@ private func makeTappable(_ v: UIView) {
   v.addGestureRecognizer(g)
   // UILabel and UIImageView ignore touches by default.
   v.isUserInteractionEnabled = true
+}
+
+private func isPressable(_ v: UIView) -> Bool {
+  let id = ObjectIdentifier(v)
+  return taps[id] != nil || links[id] != nil
+}
+
+/// Something in `v` that is used by itself: a control, a field, a list, or another tappable view.
+private func holdsControl(_ v: UIView) -> Bool {
+  v.subviews.contains { $0 is UIControl || $0 is UITextView || $0 is UIScrollView || isPressable($0) || holdsControl($0) }
+}
+
+/// Whether VoiceOver takes a tappable container as one button. Not when something in it is used by
+/// itself: a view that is an element hides everything in it from VoiceOver.
+private func isOneButton(_ v: UIView) -> Bool { isPressable(v) && !holdsControl(v) }
+
+/// What is read in `v`, in order: the name of a button that was given none.
+private func wordsIn(_ v: UIView) -> String {
+  v.subviews.filter { !$0.isHidden }.compactMap { c in
+    // UIKit answers for its own views' accessibility only while something asks, such as VoiceOver,
+    // so a label's text is taken from the label.
+    let own = (c as? UILabel).map { $0.accessibilityLabel ?? $0.text ?? "" } ?? (c.isAccessibilityElement ? c.accessibilityLabel : nil)
+    let words = own ?? wordsIn(c)
+    return words.isEmpty ? nil : words
+  }.joined(separator: ", ")
+}
+
+private func pressTrait(_ v: UIView) -> UIAccessibilityTraits {
+  taps[ObjectIdentifier(v)] == nil ? .link : .button
 }
 
 /// The least a finger is asked to hit, in points: Apple's own minimum.
@@ -515,9 +550,34 @@ private final class TextLabel: UILabel {
     didSet { textAlignment = thicketAlignment }
   }
   var thicketAlignment: NSTextAlignment { resolvedAlignment(logicalAlign, self) }
+  override func accessibilityActivate() -> Bool {
+    guard isPressable(self) else { return super.accessibilityActivate() }
+    fireTap(ObjectIdentifier(self))
+    return true
+  }
 }
 
 private let proxy = Proxy()
+
+/// A container VoiceOver takes as one button once it can be tapped. `StackView` says the same.
+private class PressableView: UIView {  override var isAccessibilityElement: Bool {
+    get { isOneButton(self) || super.isAccessibilityElement }
+    set { super.isAccessibilityElement = newValue }
+  }
+  override var accessibilityLabel: String? {
+    get { super.accessibilityLabel ?? (isOneButton(self) ? wordsIn(self) : nil) }
+    set { super.accessibilityLabel = newValue }
+  }
+  override var accessibilityTraits: UIAccessibilityTraits {
+    get { isOneButton(self) ? super.accessibilityTraits.union(pressTrait(self)) : super.accessibilityTraits }
+    set { super.accessibilityTraits = newValue }
+  }
+  override func accessibilityActivate() -> Bool {
+    guard isPressable(self) else { return super.accessibilityActivate() }
+    fireTap(ObjectIdentifier(self))
+    return true
+  }
+}
 
 /// Kinds 0 and 1, a `Column` or `Row`: a stack that hears about its safe area (#76), lets a
 /// grown label go past half a row (#87), and leaves its slack after its children (#96).
@@ -533,6 +593,24 @@ private let proxy = Proxy()
 /// and 181 pt on a 370 pt row. A grown label is already disambiguated by its lower hugging, so
 /// its cap is let go each time the stack rebuilds its constraints; a plain label keeps its own.
 private final class StackView: UIStackView {
+  override var isAccessibilityElement: Bool {
+    get { isOneButton(self) || super.isAccessibilityElement }
+    set { super.isAccessibilityElement = newValue }
+  }
+  override var accessibilityLabel: String? {
+    get { super.accessibilityLabel ?? (isOneButton(self) ? wordsIn(self) : nil) }
+    set { super.accessibilityLabel = newValue }
+  }
+  override var accessibilityTraits: UIAccessibilityTraits {
+    get { isOneButton(self) ? super.accessibilityTraits.union(pressTrait(self)) : super.accessibilityTraits }
+    set { super.accessibilityTraits = newValue }
+  }
+  override func accessibilityActivate() -> Bool {
+    guard isPressable(self) else { return super.accessibilityActivate() }
+    fireTap(ObjectIdentifier(self))
+    return true
+  }
+
   private let slack = SlackView()
   /// The children, without the slack. Counted, so that neither an insert nor a removal reads
   /// the arranged subviews back.
@@ -697,6 +775,12 @@ private final class ImageView: UIImageView {
 
   override var image: UIImage? {
     didSet { pictureChanged() }
+  }
+
+  override func accessibilityActivate() -> Bool {
+    guard isPressable(self) else { return super.accessibilityActivate() }
+    fireTap(ObjectIdentifier(self))
+    return true
   }
 
   func untie() {
@@ -988,7 +1072,7 @@ private var sheetDelegates: [ObjectIdentifier: SheetDelegate] = [:]
 /// it and four inequalities that keep it inside; the stack's own wish to be 0×0 is weaker
 /// than anything a child asks for, so it settles at exactly its largest child — the size
 /// GTK gets from `measure` on each overlay and Android from `FrameLayout`.
-private final class ZStackView: UIView {
+private final class ZStackView: PressableView {
   /// 0 start, 1 centre, 2 end, per axis. Centred until told otherwise, as in the contract.
   var horizontal: Int32 = 1
   var vertical: Int32 = 1
@@ -1071,7 +1155,7 @@ private final class ZStackView: UIView {
 /// constraint pass, so a teardown that removes every cell rebuilds once rather than once per
 /// cell. Every way a cell leaves comes through [[remove]]: `sui_remove_child` and
 /// `sui_destroy` call it.
-private final class GridView: UIView {
+private final class GridView: PressableView {
   var columns = 1 {
     didSet { if columns != oldValue { relayout() } }
   }
@@ -4039,6 +4123,22 @@ public func sui_is_heading(_ h: UnsafeMutableRawPointer) -> Int32 {
     v = at is UITableViewHeaderFooterView ? nil : at.superview
   }
   return 0
+}
+
+@_cdecl("sui_is_button")
+public func sui_is_button(_ h: UnsafeMutableRawPointer) -> Int32 {
+  let v = view(h)
+  return v.isAccessibilityElement && v.accessibilityTraits.contains(.button) ? 1 : 0
+}
+
+@_cdecl("sui_perform_accessibility_press")
+public func sui_perform_accessibility_press(_ h: UnsafeMutableRawPointer) -> Int32 {
+  view(h).accessibilityActivate() ? 1 : 0
+}
+
+@_cdecl("sui_press_space")
+public func sui_press_space(_ h: UnsafeMutableRawPointer) -> Int32 {
+  0
 }
 
 @_cdecl("sui_is_read")

@@ -1981,6 +1981,11 @@ object GallerySelfTest {
         texts.contains("The label was tapped 1 times"),
         texts.filter(_.startsWith("The label was")).toString
       )
+      check(
+        "and so does VoiceOver's press",
+        AppleInspect.pressByVoiceOver(l) && texts.contains("The label was tapped 2 times"),
+        texts.filter(_.startsWith("The label was")).toString
+      )
     }
 
     // --- Checkbox: its caption is the platform's — NSButton's title, the UILabel beside the
@@ -2270,6 +2275,31 @@ object GallerySelfTest {
           "[gallery]   (UIKit offers no public way to synthesise a touch; its container tap is a " +
             "UITapGestureRecognizer, which recognises on touch-up)"
         )
+      def count = tapped.filter(_.isDigit).toIntOption.getOrElse(-1)
+      check(
+        "a tappable Row is one button to VoiceOver, called by what is in it",
+        AppleInspect
+          .isButton(row) && AppleInspect.accessibleLabel(row).exists(_.startsWith("Tap this row, Row tapped")),
+        AppleInspect.accessibleLabel(row).toString
+      )
+      val before = count
+      check(
+        "and VoiceOver's press taps it",
+        AppleInspect.pressByVoiceOver(row) && count == before + 1,
+        s"$before, then $count"
+      )
+      if AppleInspect.pressSpace(row) then
+        check("and so does Space, on the Mac", count == before + 2, s"$before, then $count")
+      check(
+        "a Row that does nothing is not a button",
+        ofKind(WidgetKind.Row).filter(AppleInspect.isButton) == List(row),
+        ofKind(WidgetKind.Row).filter(AppleInspect.isButton).map(AppleInspect.allTexts).toString
+      )
+      check(
+        "a tappable Label is a button too, also one that opens a page as well",
+        ofKind(WidgetKind.Label).filter(AppleInspect.isButton).flatMap(AppleInspect.text(_)) ==
+          List("Tap this label", "A label with a page and a tap")
+      )
     }
   }
 

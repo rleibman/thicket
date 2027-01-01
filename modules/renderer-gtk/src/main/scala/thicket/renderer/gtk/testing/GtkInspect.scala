@@ -138,6 +138,15 @@ object GtkInspect {
     gtk_accessible_get_accessible_role(widget.asInstanceOf[Ptr[GtkAccessible]]) ==
       GtkAccessibleRole.GTK_ACCESSIBLE_ROLE_HEADING
 
+  /** Whether a screen reader is told that `widget` is a button, and Tab stops on it. */
+  def isPressable(widget: Ptr[GtkWidget]): Boolean =
+    gtk_accessible_get_accessible_role(widget.asInstanceOf[Ptr[GtkAccessible]]) ==
+      GtkAccessibleRole.GTK_ACCESSIBLE_ROLE_BUTTON && gtk_widget_get_focusable(widget).asInstanceOf[CInt] != 0
+
+  def parent(widget: Ptr[GtkWidget]): Ptr[GtkWidget] = gtk_widget_get_parent(widget)
+
+  def focus(widget: Ptr[GtkWidget]): Boolean = gtk_widget_grab_focus(widget).asInstanceOf[CInt] != 0
+
   def isEntry(widget:   Ptr[GtkWidget]): Boolean = isA(widget, gtk_entry_get_type())
   def isSwitch(widget:  Ptr[GtkWidget]): Boolean = isA(widget, gtk_switch_get_type())
   def isSpinner(widget: Ptr[GtkWidget]): Boolean = isA(widget, gtk_spinner_get_type())

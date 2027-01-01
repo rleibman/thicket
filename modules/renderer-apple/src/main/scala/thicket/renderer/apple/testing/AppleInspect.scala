@@ -443,6 +443,15 @@ object AppleInspect {
   /** Whether VoiceOver stops on the view itself, rather than only on what is in it. */
   def isRead(h: Shim.Handle): Boolean = Shim.sui_is_read(h) != 0
 
+  /** Whether VoiceOver takes the view as one button. */
+  def isButton(h: Shim.Handle): Boolean = Shim.sui_is_button(h) != 0
+
+  /** Presses a view as VoiceOver does; false when VoiceOver would touch the middle of it instead. */
+  def pressByVoiceOver(h: Shim.Handle): Boolean = Shim.sui_perform_accessibility_press(h) != 0
+
+  /** Space on a tappable view, as if it had the focus; false on UIKit. */
+  def pressSpace(h: Shim.Handle): Boolean = Shim.sui_press_space(h) != 0
+
   def tooltip(h: Shim.Handle): Option[String] = str(Shim.sui_get_tooltip(h))
 
   /** The share of a view's pixels the platform paints when drawing it into a bitmap. */

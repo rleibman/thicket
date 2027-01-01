@@ -53,6 +53,19 @@ private[gtk] object Accessible {
     */
   def hide(widget: Ptr[GtkWidget]): Unit = setRole(widget, GtkAccessibleRole.GTK_ACCESSIBLE_ROLE_NONE)
 
+  /** Something to press: read by its name or, without one, by what is in it. A heading stays one. */
+  def makeButton(
+    widget: Ptr[GtkWidget],
+    link:   Boolean
+  ): Unit =
+    if gtk_accessible_get_accessible_role(widget.asInstanceOf[Ptr[GtkAccessible]]) !=
+        GtkAccessibleRole.GTK_ACCESSIBLE_ROLE_HEADING
+    then
+      setRole(
+        widget,
+        if link then GtkAccessibleRole.GTK_ACCESSIBLE_ROLE_LINK else GtkAccessibleRole.GTK_ACCESSIBLE_ROLE_BUTTON
+      )
+
   /** GTK takes a widget's role only until it is first shown. */
   private def setRole(
     widget: Ptr[GtkWidget],

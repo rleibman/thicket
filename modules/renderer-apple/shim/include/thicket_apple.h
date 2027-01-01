@@ -376,6 +376,12 @@ const char *sui_get_symbol(sui_handle h);
 const char *sui_get_accessible_label(sui_handle h);
 /* Whether VoiceOver counts the view as a heading, or the section header it is in. */
 int32_t sui_is_heading(sui_handle h);
+/* Whether VoiceOver takes the view itself as a button. */
+int32_t sui_is_button(sui_handle h);
+/* Presses the view as VoiceOver does. 0 when it leaves the press to a touch in its middle. */
+int32_t sui_perform_accessibility_press(sui_handle h);
+/* AppKit: Space, given to a tappable view as if it had the focus. UIKit: 0. For the self-tests. */
+int32_t sui_press_space(sui_handle h);
 /* Whether VoiceOver stops on the view itself. */
 int32_t sui_is_read(sui_handle h);
 /* The tooltip the platform shows, from the view. */

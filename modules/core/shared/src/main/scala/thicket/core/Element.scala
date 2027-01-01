@@ -891,7 +891,9 @@ object dsl {
     /** Make any element respond to a tap, not just a `Button`.
       *
       * This is what a list row needs: a tappable container, with the platform's own press feedback, rather than a
-      * button pretending to be a row.
+      * button pretending to be a row. For a container, a `Label` or an `Image`, a screen reader is told it is a button,
+      * called by the text in it, and on a desktop the keyboard reaches it. A control, such as a field or a slider,
+      * keeps its own role and keys.
       */
     def onTap(handler: => Unit): Element = withAttr(Static(Prop.OnTap(() => handler)))
 

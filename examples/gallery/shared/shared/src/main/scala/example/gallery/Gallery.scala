@@ -450,6 +450,9 @@ object Gallery {
             // A leaf with no action of its own, made tappable: OnTap must fire on any element, not
             // only on a Button or a container (review 2026-10-20 M6, #75).
             Label("Tap this label").onTap(model.labelTaps.set(model.labelTaps.now + 1)),
+            // Both: a button to a screen reader, not a link.
+            Label("A label with a page and a tap")
+              .link(Gallery.licenceUrl).onTap(model.linkTaps.set(model.linkTaps.now + 1)),
             Label(model.labelTaps.map(n => s"The label was tapped $n times"), style = TextRole.Caption)
           ),
           section("Slider, ProgressBar, ActivityIndicator")(

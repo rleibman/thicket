@@ -383,6 +383,11 @@ Image(photo).accessibleLabel("The finished soup")
 Image(flourish).accessibleLabel("")                              // decoration: passed over
 ```
 
+A container, `Label` or `Image` that has `onTap` is a button to a screen reader, and on a desktop to the keyboard: a
+tappable `Row` is announced by the text in it. A control, such as a field, a slider or a toggle, keeps its own role and
+keys. On iPhone a tappable container that also holds a button or a field is read part by part instead, or what
+it holds could not be reached.
+
 Buttons and check boxes are announced by their text, and a text field by its placeholder unless it has an
 `accessibleLabel`. A test finds what was forgotten on the screen it shows:
 
