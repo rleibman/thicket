@@ -221,3 +221,41 @@ user should choose between in the covering discussion, not repeated here.
 *Added 2026-10-20.* "All eight" was true when this was written; **S9** (the ZIO bridge on iOS,
 #2) ran later and passed — `spikes/s9-zio-bridge-ios/REPORT.md`. The spike code is archived
 at commit `8eccd90`; every brief and report is still in `spikes/`.
+
+## 10.9 The budgets again, before 1.0 (2026-12-31)
+
+Everything above is phase 0's, on spikes. These are the real to-do app and gallery, in release builds, at `854dbd4`. No
+real phone was used, so N-01 and N-02 are still open on the devices they name.
+
+| Requirement | Budget | To-do app | Gallery |
+|---|---|---|---|
+| Android APK (N-03) | ≤ 4 MB over an empty app | **276 KB** | 681 KB |
+| iOS binary, stripped, `releaseFast` + `LTO.full` (N-03) | ≤ 6 MB for a hello-world | **3.62 MB** | 8.53 MB, with camera, SQLite and HTTP |
+| Android memory, PSS, emulator (N-04 says RSS, for a phone) | ≤ 60 MB | 22 MB (RSS 126 MB) | 45 MB (RSS 160 MB) |
+| Android cold start, emulator (N-01) | ≤ 500 ms on a phone | 829 ms | 803 ms † |
+| Linux, process start to first picture (N-01) | ≤ 300 ms | **432 ms: over** | 681 ms † |
+| Android scrolling, emulator (N-02) | no frame > 32 ms | 99th percentile 125 ms | 150 ms |
+
+† Another session than the to-do app's figure, so the two do not compare.
+
+**Start-up is mostly the platform's.** Each figure was compared with an app written by hand with much the same widgets,
+in one session and launched in turn:
+
+| | With Thicket | By hand | One line of text |
+|---|---|---|---|
+| Android emulator, median of 12 | 829 ms | 775 ms (Java) | 426 ms |
+| Linux, headless GNOME Shell, two rounds of 10 | 432 ms, 432 ms | 360 ms, 361 ms (C, libadwaita) | – |
+
+- **Android:** in a system trace the to-do app's first frame compiles eight shaders, about 450 ms, one for each kind of
+  thing drawn: text, a picture, a field's outline, a button's shadow. The app with one line of text compiles one. The
+  emulator draws in software; a phone should be faster, which is to be measured.
+- **Linux:** libadwaita is 125 to 135 ms of it. The same C app without it starts in 225 to 236 ms. So N-01's 300 ms was
+  not met by the hand-written app either.
+- **Method:** Android's `TotalTime` from `am start -S -W`, the first start left out. On Linux the time from starting the
+  process to the first `wl_surface.attach` in `WAYLAND_DEBUG`'s log, which itself costs a little.
+
+**iOS, 10 000 rows:** scrolling through all of them built 46 row views (`THICKET_LAZYTEST=1`, simulator, the same release
+build), and the gallery's whole self-test passes in that build.
+
+**Not measured:** start-up, memory and smoothness on a real iPhone or Android phone, start-up on macOS, and N-06's
+collector pauses.

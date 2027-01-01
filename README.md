@@ -397,14 +397,15 @@ assert(screen.unnamed.isEmpty)       // else, for example: Toggle after "Hide co
 ## What it measured
 
 Not asserted — measured, with the method recorded in
-[docs/10](docs/10-phase-0-findings.md) and the spike reports.
+[docs/10](docs/10-phase-0-findings.md) (the to-do app's figures in §10.9) and the spike reports.
 
 | | |
 |---|---|
-| App size (iOS hello app) | **0.53 MB** vs React Native 26.0 MB, Gluon 60.1 MB |
-| Cold start (iOS simulator) | **425 ms** vs React Native 702 ms |
-| Android cold start | 388 ms, against hand-written Kotlin's 418 ms |
-| Android release APK | 165 KB |
+| To-do app's size, iPhone | **3.6 MB**, in the smallest release build |
+| To-do app's size, Android | **276 KB** release APK |
+| Start-up, Android emulator | 829 ms, against 775 ms for much the same screen in plain Java |
+| Start-up, Linux | 432 ms, against 361 ms for much the same screen in C with libadwaita |
+| Start-up, iPhone simulator | 425 ms for the first prototype, vs React Native 702 ms |
 | Signal update | 77 / 219 / 419 ns per node (JVM / Native / JS), budget 1 000 ns |
 | Mount 10 000 rows | ~56 ms; single-row update ~1.5 ms |
 | 10 000-row list | ~66 live views on Android, ~205 on GTK |
