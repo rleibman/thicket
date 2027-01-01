@@ -274,6 +274,23 @@ private func isOn(_ v: NSView) -> Bool {
 /// Taps on a plain container: NSStackView emits no action, so a click recogniser is
 /// attached the way GTK needs a GtkGestureClick on a GtkBox.
 private final class TapView: NSStackView {
+  override var acceptsFirstResponder: Bool { takesKeys(self) || super.acceptsFirstResponder }
+  override func keyDown(with event: NSEvent) {
+    if !pressed(self, by: event) { super.keyDown(with: event) }
+  }
+  override var focusRingMaskBounds: NSRect { bounds }
+  override func drawFocusRingMask() { bounds.fill() }
+  // One button to VoiceOver, which can still go into it for what it holds.
+  override func isAccessibilityElement() -> Bool { isPressable(self) || super.isAccessibilityElement() }
+  override func accessibilityRole() -> NSAccessibility.Role? {
+    isPressable(self) ? pressRole(self) : super.accessibilityRole()
+  }
+  override func accessibilityLabel() -> String? {
+    let own = super.accessibilityLabel()
+    return isPressable(self) && (own ?? "").isEmpty ? wordsIn(self) : own
+  }
+  override func accessibilityPerformPress() -> Bool { press(self) || super.accessibilityPerformPress() }
+
   /// Top-left origin, as on UIKit and in reading order. It matters as a scroll view's document
   /// view: AppKit keeps an unflipped document's *bottom* edge in view, so a Column taller than
   /// its window opened scrolled to the bottom with its first row under the title bar — 48pt
@@ -286,7 +303,7 @@ private final class TapView: NSStackView {
   }
 
   /// True between a press this view claimed and its release.
-  private var pressed = false
+  private var claimed = false
 
   /// A tap is a press *and* a release inside the view, as on GTK (`released`), Android and
   /// UIKit (touch-up). Firing on the press, as this did, activated a row the user then dragged
@@ -294,15 +311,15 @@ private final class TapView: NSStackView {
   /// mouse-up to the view that took the mouse-down, wherever the pointer is by then.
   override func mouseDown(with event: NSEvent) {
     let id = ObjectIdentifier(self)
-    if taps[id] != nil || links[id] != nil { pressed = true } else { super.mouseDown(with: event) }
+    if taps[id] != nil || links[id] != nil { claimed = true } else { super.mouseDown(with: event) }
   }
 
   override func mouseUp(with event: NSEvent) {
-    guard pressed else {
+    guard claimed else {
       super.mouseUp(with: event)
       return
     }
-    pressed = false
+    claimed = false
     if bounds.contains(convert(event.locationInWindow, from: nil)) { fireTap(ObjectIdentifier(self)) }
   }
 
@@ -418,6 +435,73 @@ private func refreshInsets(_ v: NSView) {
 /// so the shim can tell it from any other.
 private final class ClickRecognizer: NSClickGestureRecognizer {}
 
+private func isPressable(_ v: NSView) -> Bool {
+  let id = ObjectIdentifier(v)
+  return taps[id] != nil || links[id] != nil
+}
+
+private func pressRole(_ v: NSView) -> NSAccessibility.Role {
+  taps[ObjectIdentifier(v)] == nil ? .link : .button
+}
+
+/// Whether Tab stops on a tappable view: when it stops on buttons, which is the user's setting.
+private func takesKeys(_ v: NSView) -> Bool { isPressable(v) && NSApp.isFullKeyboardAccessEnabled }
+
+/// Space, Return or the keypad's Enter in a tappable view that has the focus. False for any other key.
+private func pressed(_ v: NSView, by event: NSEvent) -> Bool {
+  guard isPressable(v), [49, 36, 76].contains(event.keyCode),
+    event.modifierFlags.intersection([.command, .control, .option]).isEmpty
+  else { return false }
+  if !event.isARepeat { fireTap(ObjectIdentifier(v)) }
+  return true
+}
+
+/// What is read in `v`, in order: the name of a button that was given none.
+private func wordsIn(_ v: NSView) -> String {
+  v.subviews.filter { !$0.isHidden }.compactMap { c in
+    // A label's text, and never what was typed in a field.
+    let label = (c as? NSTextField).flatMap { $0.isEditable ? nil : $0.stringValue }
+    let own = (c as? NSButton)?.title ?? label ?? c.accessibilityLabel()
+    let words = own.flatMap { $0.isEmpty ? nil : $0 } ?? wordsIn(c)
+    return words.isEmpty ? nil : words
+  }.joined(separator: ", ")
+}
+
+/// The cells of a label and a picture, which are what VoiceOver stops on and presses.
+private final class LabelCell: NSTextFieldCell {
+  override func accessibilityPerformPress() -> Bool { press(controlView) || super.accessibilityPerformPress() }
+}
+
+private final class PictureCell: NSImageCell {
+  override func accessibilityPerformPress() -> Bool { press(controlView) || super.accessibilityPerformPress() }
+}
+
+private func press(_ v: NSView?) -> Bool {
+  guard let v, isPressable(v) else { return false }
+  fireTap(ObjectIdentifier(v))
+  return true
+}
+
+/// A container that is a button once it can be clicked. `TapView` says the same.
+private class PressableView: NSView {
+  override var acceptsFirstResponder: Bool { takesKeys(self) || super.acceptsFirstResponder }
+  override func keyDown(with event: NSEvent) {
+    if !pressed(self, by: event) { super.keyDown(with: event) }
+  }
+  override var focusRingMaskBounds: NSRect { bounds }
+  override func drawFocusRingMask() { bounds.fill() }
+  // One button to VoiceOver, which can still go into it for what it holds.
+  override func isAccessibilityElement() -> Bool { isPressable(self) || super.isAccessibilityElement() }
+  override func accessibilityRole() -> NSAccessibility.Role? {
+    isPressable(self) ? pressRole(self) : super.accessibilityRole()
+  }
+  override func accessibilityLabel() -> String? {
+    let own = super.accessibilityLabel()
+    return isPressable(self) && (own ?? "").isEmpty ? wordsIn(self) : own
+  }
+  override func accessibilityPerformPress() -> Bool { press(self) || super.accessibilityPerformPress() }
+}
+
 /// Makes any view report clicks (#75): a Label, an Image, a ZStack — not only a Button, whose
 /// target/action already goes through `fireTap`, and a Column or Row, whose `TapView` takes
 /// its own mouse-down. GTK puts a click gesture on any widget and Android a click listener on
@@ -431,6 +515,11 @@ private func makeTappable(_ v: NSView) {
   let isLabel = (v as? NSTextField).map { !$0.isEditable } ?? false
   if v is NSControl && !isLabel { g.delaysPrimaryMouseButtonEvents = false }
   v.addGestureRecognizer(g)
+  if isLabel || v is NSImageView {
+    let cell = (v as? NSControl)?.cell
+    cell?.setAccessibilityElement(true)
+    cell?.setAccessibilityRole(pressRole(v))
+  }
 }
 
 /// `Alignment` against a layout direction. AppKit's `.natural` follows the *text's* script, not
@@ -450,6 +539,17 @@ private func resolvedAlignment(_ align: Int32, _ direction: NSUserInterfaceLayou
 /// direction moves its text. A view's direction starts as the app's, which a right-to-left
 /// locale makes `.rightToLeft`.
 private final class LabelField: NSTextField {
+  override class var cellClass: AnyClass? {
+    get { LabelCell.self }
+    set {}
+  }
+  override var acceptsFirstResponder: Bool { takesKeys(self) || super.acceptsFirstResponder }
+  override func keyDown(with event: NSEvent) {
+    if !pressed(self, by: event) { super.keyDown(with: event) }
+  }
+  override var focusRingMaskBounds: NSRect { bounds }
+  override func drawFocusRingMask() { bounds.fill() }
+
   var logicalAlign: Int32 = 0
   override var userInterfaceLayoutDirection: NSUserInterfaceLayoutDirection {
     didSet { alignment = resolvedAlignment(logicalAlign, userInterfaceLayoutDirection) }
@@ -511,6 +611,17 @@ private final class StepperView: NSStackView {
 /// Drawn rather than done with a layer's `contentsGravity`: `NSImageView` draws its own
 /// image, so setting layer contents underneath it fights the view instead of replacing it.
 private final class ImageView: NSImageView {
+  override class var cellClass: AnyClass? {
+    get { PictureCell.self }
+    set {}
+  }
+  override var acceptsFirstResponder: Bool { takesKeys(self) || super.acceptsFirstResponder }
+  override func keyDown(with event: NSEvent) {
+    if !pressed(self, by: event) { super.keyDown(with: event) }
+  }
+  override var focusRingMaskBounds: NSRect { bounds }
+  override func drawFocusRingMask() { bounds.fill() }
+
   var cover = false
 
   override func draw(_ dirtyRect: NSRect) {
@@ -575,7 +686,7 @@ private final class SheetView: NSStackView {
 /// it and four inequalities that keep it inside; the stack's own wish to be 0×0 is weaker
 /// than anything a child asks for, so it settles at exactly its largest child — the size
 /// GTK gets from `measure` on each overlay and Android from `FrameLayout`.
-private final class ZStackView: NSView {
+private final class ZStackView: PressableView {
   /// 0 start, 1 centre, 2 end, per axis. Centred until told otherwise, as in the contract.
   var horizontal: Int32 = 1
   var vertical: Int32 = 1
@@ -658,7 +769,7 @@ private final class ZStackView: NSView {
 ///
 /// Every way a cell leaves comes through [[remove]]: `sui_remove_child` and `sui_destroy`
 /// call it before detaching, because a removed view would otherwise linger in the row arrays.
-private final class GridView: NSView {
+private final class GridView: PressableView {
   let grid = NSGridView()
   var columns = 1 {
     didSet { if columns != oldValue { reflow() } }
@@ -3447,6 +3558,32 @@ public func sui_get_symbol(_ h: UnsafeMutableRawPointer) -> UnsafePointer<CChar>
 @_cdecl("sui_is_heading")
 public func sui_is_heading(_ h: UnsafeMutableRawPointer) -> Int32 {
   (view(h) as? NSTextField)?.cell?.accessibilityRole() == headingRole ? 1 : 0
+}
+
+@_cdecl("sui_is_button")
+public func sui_is_button(_ h: UnsafeMutableRawPointer) -> Int32 {
+  let v = view(h)
+  if let cell = (v as? NSControl)?.cell { return cell.isAccessibilityElement() && cell.accessibilityRole() == .button ? 1 : 0 }
+  return v.isAccessibilityElement() && v.accessibilityRole() == .button ? 1 : 0
+}
+
+@_cdecl("sui_perform_accessibility_press")
+public func sui_perform_accessibility_press(_ h: UnsafeMutableRawPointer) -> Int32 {
+  let v = view(h)
+  return ((v as? NSControl)?.cell?.accessibilityPerformPress() ?? v.accessibilityPerformPress()) ? 1 : 0
+}
+
+@_cdecl("sui_press_space")
+public func sui_press_space(_ h: UnsafeMutableRawPointer) -> Int32 {
+  let v = view(h)
+  guard isPressable(v), let w = v.window,
+    let e = NSEvent.keyEvent(
+      with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+      windowNumber: w.windowNumber, context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false,
+      keyCode: 49)
+  else { return 0 }
+  v.keyDown(with: e)
+  return 1
 }
 
 @_cdecl("sui_is_read")

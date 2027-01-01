@@ -23,7 +23,7 @@ import thicket.core.GcState
 import scala.scalanative.runtime.{Intrinsics, fromRawPtr, toRawPtr}
 import sn.gnome.glib.internal.{GVariant, gboolean, gint, gpointer}
 import sn.gnome.gtk4.internal.{GtkAlertDialog, GtkShortcutFunc, GtkWidget}
-import sn.gnome.gtk4.internal.{gtk_alert_dialog_choose_finish, gtk_widget_get_mapped}
+import sn.gnome.gtk4.internal.{gtk_alert_dialog_choose_finish, gtk_widget_get_mapped, gtk_widget_is_focus}
 import sn.gnome.gio.internal.GAsyncResult
 
 /** Callbacks cannot close over local state in Scala Native (compile error), so every C callback is a static trampoline
@@ -230,6 +230,23 @@ private[gtk] object Handles {
     }
 
   def shortcutFunc: GtkShortcutFunc = GtkShortcutFunc(shortcut)
+
+  /** Enter and Space on a tappable widget: only when the focus is on the widget itself. Under a field or a button in it
+    * they are that one's.
+    */
+  private val ownKey: CFuncPtr3[Ptr[GtkWidget], Ptr[GVariant], gpointer, gboolean] =
+    CFuncPtr3.fromScalaFunction {
+      (
+        widget: Ptr[GtkWidget],
+        _:      Ptr[GVariant],
+        data:   gpointer
+      ) =>
+        val mine = gtk_widget_is_focus(widget).asInstanceOf[CInt] != 0
+        if mine then GcState.guarded(invoke(pointerToId(data)))
+        gbool(mine)
+    }
+
+  def ownKeyFunc: GtkShortcutFunc = GtkShortcutFunc(ownKey)
 
   def releasedPtr: CVoidPtr = CFuncPtr.toPtr(released)
 

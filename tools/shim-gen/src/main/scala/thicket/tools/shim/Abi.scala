@@ -956,6 +956,24 @@ object Abi {
       List(p("h", Handle)),
       doc = "Whether VoiceOver counts the view as a heading, or the section header it is in."
     ),
+    Fn(
+      "sui_is_button",
+      I32,
+      List(p("h", Handle)),
+      doc = "Whether VoiceOver takes the view itself as a button."
+    ),
+    Fn(
+      "sui_perform_accessibility_press",
+      I32,
+      List(p("h", Handle)),
+      doc = "Presses the view as VoiceOver does. 0 when it leaves the press to a touch in its middle."
+    ),
+    Fn(
+      "sui_press_space",
+      I32,
+      List(p("h", Handle)),
+      doc = "AppKit: Space, given to a tappable view as if it had the focus. UIKit: 0. For the self-tests."
+    ),
     Fn("sui_is_read", I32, List(p("h", Handle)), doc = "Whether VoiceOver stops on the view itself."),
     Fn("sui_get_tooltip", Str, List(p("h", Handle)), doc = "The tooltip the platform shows, from the view."),
     Fn(

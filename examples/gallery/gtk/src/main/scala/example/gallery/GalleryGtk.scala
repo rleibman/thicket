@@ -266,6 +266,26 @@ object GalleryGtk {
       headings("Title") && headings("Label — every text role") && !headings("Body") && !headings("Caption"),
       headings.toString
     )
+    locally {
+      val row = labels.find(GtkInspect.allTexts(_).contains("Tap this row")).map(GtkInspect.parent)
+      val label = labels.find(GtkInspect.allTexts(_).contains("Tap this label"))
+      def tapped = GtkInspect.allTexts(GtkInspect.rootHandle).find(_.startsWith("Row tapped")).getOrElse("(none)")
+      check(
+        "a Row and a Label with onTap are buttons to a screen reader, and Tab stops on them",
+        (row ++ label).size == 2 && (row ++ label).forall(GtkInspect.isPressable)
+      )
+      // Not by its answer: the Label in the Row has a Return of its own, for links in its text.
+      row.foreach(GtkInspect.pressShortcut(_, "Return"))
+      check(
+        "Enter does nothing to a Row while the focus is elsewhere",
+        tapped == "Row tapped 0 times",
+        tapped
+      )
+      val pressed = row.exists(r => GtkInspect.focus(r) && GtkInspect.pressShortcut(r, "Return"))
+      check("with the focus on the Row, Enter taps it", pressed && tapped == "Row tapped 1 times", tapped)
+      val spaced = row.exists(GtkInspect.pressShortcut(_, "space"))
+      check("and so does Space", spaced && tapped == "Row tapped 2 times", tapped)
+    }
     check("a disabled button is on screen, not just a reachable state", texts.contains("Disabled"))
 
     // BuildInfo is generated per module, so this proves the gallery's own object was wired

@@ -37,6 +37,10 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
   image with a label is now announced; VoiceOver used to skip it.
 - **On Android, TalkBack offers a row's swipe actions and reloading** in its actions menu. Reloading is called
   "Refresh" there; `Refresh(loading, title = "Actualizar")(…)` gives it a name in your app's language.
+- **Anything with `onTap` is a button:** a tappable `Row`, `Column`, `Label` or `Image` is announced as one on iPhone,
+  Mac and Linux, a container by the text in it. On Linux Tab stops on it and Enter or Space taps it; on a Mac too, for
+  people who have keyboard navigation on. Before, it could only be clicked. On Android nothing changes: TalkBack
+  already says it can be tapped.
 - **On Android, a field's `accessibleLabel`** no longer hides what was typed from TalkBack.
 
 ### Large text and right-to-left

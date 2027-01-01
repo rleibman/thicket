@@ -160,6 +160,9 @@ private[thicket] object Shim {
   def sui_get_symbol(h: Handle): CString = extern
   def sui_get_accessible_label(h: Handle): CString = extern
   def sui_is_heading(h: Handle): CInt = extern
+  def sui_is_button(h: Handle): CInt = extern
+  def sui_perform_accessibility_press(h: Handle): CInt = extern
+  def sui_press_space(h: Handle): CInt = extern
   def sui_is_read(h: Handle): CInt = extern
   def sui_get_tooltip(h: Handle): CString = extern
   def sui_painted_fraction(h: Handle): CDouble = extern

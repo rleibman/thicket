@@ -847,7 +847,8 @@ final private[thicket] class GtkRenderer extends Renderer {
 
       // Both the accessible name and the tooltip: GNOME shows a tooltip on every icon-only
       // button, and a screen reader reads the label rather than the icon's file name.
-      case Prop.AccessibleLabel(text) if text.isBlank => Accessible.hide(handle)
+      // Something to tap is read all the same, and `TestScreen.unnamed` finds that it has no name.
+      case Prop.AccessibleLabel(text) if text.isBlank => if !tapIds.contains(handle) then Accessible.hide(handle)
 
       case Prop.AccessibleLabel(text) =>
         Zone(gtk_widget_set_tooltip_text(handle, toCString(text)))
@@ -1157,8 +1158,69 @@ final private[thicket] class GtkRenderer extends Renderer {
         val gesture = gtk_gesture_click_new()
         Handles.connect(gesture, "released", Handles.releasedPtr, id)
         gtk_widget_add_controller(handle, gesture.asInstanceOf[Ptr[GtkEventController]])
+        if kinds.get(handle).exists(pressable) then {
+          Accessible.makeButton(handle, link = links.contains(handle) && !appTaps.contains(handle))
+          pressWithKeys(handle, id)
+        }
       }
     }
+
+  /** What is a button once it can be tapped. A control keeps its own role and its own keys. */
+  private val pressable: Set[WidgetKind] =
+    Set(
+      WidgetKind.Row,
+      WidgetKind.Column,
+      WidgetKind.ZStack,
+      WidgetKind.Grid,
+      WidgetKind.Label,
+      WidgetKind.Image
+    )
+
+  /** The theme draws the focus on its own controls only. One sheet for every tappable widget, made on the first. */
+  private var focusRingMade = false
+
+  private def focusRing(handle: Handle): Unit =
+    if !focusRingMade then {
+      focusRingMade = true
+      val provider = gtk_css_provider_new()
+      Zone(
+        gtk_css_provider_load_from_string(
+          provider,
+          c".thicket-pressable:focus-visible { outline: 2px solid alpha(currentColor, 0.5); outline-offset: 1px; }"
+        )
+      )
+      gtk_style_context_add_provider_for_display(
+        gtk_widget_get_display(handle),
+        provider.asInstanceOf[Ptr[GtkStyleProvider]],
+        600.toUInt.asInstanceOf[sn.gnome.glib.internal.guint]
+      )
+    }
+
+  /** Tab stops on `handle`, and Enter and Space do what a click does. */
+  private def pressWithKeys(
+    handle: Handle,
+    id:     Long
+  ): Unit = {
+    gtk_widget_set_focusable(handle, Handles.gbool(true))
+    focusRing(handle)
+    Zone(gtk_widget_add_css_class(handle, toCString("thicket-pressable")))
+    val keys = gtk_shortcut_controller_new()
+    // GDK's key values: Return, the keypad's Enter, and Space.
+    Seq(0xff0d, 0xff8d, 0x20).foreach { key =>
+      gtk_shortcut_controller_add_shortcut(
+        keys.asInstanceOf[Ptr[GtkShortcutController]],
+        gtk_shortcut_new(
+          gtk_keyval_trigger_new(toGuint(key), GdkModifierType.GDK_NO_MODIFIER_MASK),
+          gtk_callback_action_new(
+            Handles.ownKeyFunc,
+            Handles.idToPointer(id),
+            null.asInstanceOf[GDestroyNotify]
+          )
+        )
+      )
+    }
+    gtk_widget_add_controller(handle, keys)
+  }
 
   // -- Grid ------------------------------------------------------------------
 
