@@ -156,13 +156,27 @@ object GalleryTextInputChecks {
         val height = tall
         check("text area: its placeholder shows while it is empty", hint.contains("Notes") && height > 0, state)
         press("Write a note")
-        eventually(AppleInspect.isFocused(a)) { () =>
+        // Once in a while it has no focus here (#191), so a failure says what the focus did, and when.
+        val pressed = System.nanoTime()
+        var heard = List.empty[(Long, String)]
+        def hear(): Unit = {
+          val now = s"${text("Focus:")}, focus ${AppleInspect.isFocused(a)}"
+          if !heard.headOption.exists(_._2 == now) then heard ::= ((System.nanoTime() - pressed) / 1000000, now)
+        }
+        hear()
+        eventually { hear(); AppleInspect.isFocused(a) } { () =>
           AppleInspect.typeText(a, "one\ntwo\nthree")
           AppleApp.postToUiAfter(200) { () =>
             check(
               "text area: three typed lines reach the app and fit a TextArea of three, the placeholder gone",
               text("Note:") == "Note: 3 lines" && overflow <= 1 && hint.isEmpty && text("Focus:") == "Focus: note",
-              state
+              s"$state; after the press: ${heard.reverse
+                  .map(
+                    (
+                      ms,
+                      what
+                    ) => s"$ms ms $what"
+                  ).mkString("; ")}"
             )
             // Return by the way the key takes: a new line here, not a submit.
             AppleInspect.typeText(a, "\n")
