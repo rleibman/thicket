@@ -158,8 +158,7 @@ private final class TapRecognizer: UITapGestureRecognizer {}
 /// on any view; before this, `Image(...).onTap` did nothing on iOS.
 private func makeTappable(_ v: UIView) {
   if v is UIButton { return }
-  // Each time: a link that is given a tap as well becomes a button. VoiceOver's double tap lands in
-  // the middle of these, where the recogniser hears it.
+  // Each time: a link that is given a tap as well becomes a button.
   if v is UILabel || v is UIImageView {
     v.isAccessibilityElement = true
     v.accessibilityTraits.subtract([.link, .button])
@@ -551,6 +550,11 @@ private final class TextLabel: UILabel {
     didSet { textAlignment = thicketAlignment }
   }
   var thicketAlignment: NSTextAlignment { resolvedAlignment(logicalAlign, self) }
+  override func accessibilityActivate() -> Bool {
+    guard isPressable(self) else { return super.accessibilityActivate() }
+    fireTap(ObjectIdentifier(self))
+    return true
+  }
 }
 
 private let proxy = Proxy()
@@ -771,6 +775,12 @@ private final class ImageView: UIImageView {
 
   override var image: UIImage? {
     didSet { pictureChanged() }
+  }
+
+  override func accessibilityActivate() -> Bool {
+    guard isPressable(self) else { return super.accessibilityActivate() }
+    fireTap(ObjectIdentifier(self))
+    return true
   }
 
   func untie() {

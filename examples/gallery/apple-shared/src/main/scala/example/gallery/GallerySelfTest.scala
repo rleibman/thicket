@@ -1981,6 +1981,11 @@ object GallerySelfTest {
         texts.contains("The label was tapped 1 times"),
         texts.filter(_.startsWith("The label was")).toString
       )
+      check(
+        "and so does VoiceOver's press",
+        AppleInspect.pressByVoiceOver(l) && texts.contains("The label was tapped 2 times"),
+        texts.filter(_.startsWith("The label was")).toString
+      )
     }
 
     // --- Checkbox: its caption is the platform's — NSButton's title, the UILabel beside the
