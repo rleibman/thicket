@@ -15,7 +15,7 @@
     <!-- The Notifications section: those to come are set again after a restart, and are shown at their time. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    <application android:label="Thicket gallery" android:allowBackup="false"
+    <application android:label="Thicket gallery" android:allowBackup="false" android:supportsRtl="true"
                  android:networkSecurityConfig="@xml/network_security_config"
                  android:enableOnBackInvokedCallback="true">
         <!-- Thicket's file provider, which serves the files the gallery shares (thicket-services-android). -->

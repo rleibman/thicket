@@ -229,6 +229,19 @@ object GalleryTextInputChecks {
     )
     val long = button(Gallery.longTitle)
     val before = long.fold(0.0)(tall)
+    val screenNow = AppleInspect.all(AppleInspect.rootHandle)
+    def labelled(text: String) =
+      screenNow.find(h =>
+        AppleInspect.renderer.kindOf(h).contains(WidgetKind.Label) && AppleInspect.text(h).contains(text)
+      )
+    // A label of each size, and a field, each with its height before.
+    val texts = (List("Title", "Body", "Caption").map(t => t -> labelled(t)) :+
+      ("a field" -> screenNow.find(h => AppleInspect.renderer.kindOf(h).contains(WidgetKind.TextField)))).map {
+      (
+        name,
+        h
+      ) => (name, h, h.fold(0.0)(tall))
+    }
     AppleInspect.largestText(true)
     AppleApp.postToUiAfter(300) { () =>
       val (large, cut) = (long.fold(0.0)(tall), long.fold(99.0)(AppleInspect.titleCut))
@@ -236,6 +249,12 @@ object GalleryTextInputChecks {
         "at the largest text size a long title takes the lines it needs, none of it cut",
         large > 2 * before && cut <= 0.5,
         s"$before tall, then $large; $cut cut"
+      )
+      val grown = texts.map { case (name, h, was) => (name, was, h.fold(0.0)(tall)) }
+      check(
+        "labels and fields follow the text size too, while the app runs",
+        grown.forall { case (_, was, now) => was > 0 && now > 1.3 * was },
+        grown.map { case (name, was, now) => f"$name $was%.0f to $now%.0f" }.mkString(", ")
       )
       AppleInspect.largestText(false)
       AppleApp.postToUiAfter(300)(() => keyboard(check, button)(next))

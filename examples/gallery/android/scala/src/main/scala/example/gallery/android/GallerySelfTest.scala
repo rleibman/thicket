@@ -326,6 +326,36 @@ object GallerySelfTest {
             spoken.contains((Gallery.secretName, null)),
             spoken.toString
           )
+          // Laid out at once rather than waited for, in the place it has.
+          def placed(direction: Int): List[(Int, Int)] = {
+            screen.setLayoutDirection(direction)
+            screen.measure(
+              View.MeasureSpec.makeMeasureSpec(screen.getWidth, View.MeasureSpec.EXACTLY),
+              View.MeasureSpec.makeMeasureSpec(screen.getHeight, View.MeasureSpec.EXACTLY)
+            )
+            screen.layout(screen.getLeft, screen.getTop, screen.getRight, screen.getBottom)
+            List("Tap this row", "Row tapped 0 times", "A much longer label than the others", "short")
+              .flatMap(label(_).take(1)).map { v =>
+                val at = Array(0, 0)
+                v.getLocationInWindow(at)
+                (at(0), at(0) + v.getWidth)
+              }
+          }
+          val mirrored = placed(View.LAYOUT_DIRECTION_RTL)
+          val usual = placed(View.LAYOUT_DIRECTION_INHERIT)
+          // The space from the first of two to the second, in the reading direction: 8 dp in this Row and this Grid.
+          def gaps(
+            at:  List[(Int, Int)],
+            rtl: Boolean
+          ) =
+            at.grouped(2).collect { case List(a, b) => if rtl then a._1 - b._2 else b._1 - a._2 }.toList
+          val eight = (8 * density).round
+          def right(g: List[Int]) = g.size == 2 && g.forall(x => x >= eight - 1) && math.abs(g.head - eight) <= 1
+          check(
+            "in a right-to-left language a Row and a Grid start at the right, with the same gaps",
+            right(gaps(usual, rtl = false)) && right(gaps(mirrored, rtl = true)),
+            s"$eight px apart: ${gaps(usual, rtl = false)}, then ${gaps(mirrored, rtl = true)}"
+          )
           val passedOver = findAll(screen) {
             case i: ImageView => i.getImportantForAccessibility == View.IMPORTANT_FOR_ACCESSIBILITY_NO
             case _ => false
@@ -719,6 +749,11 @@ object GallerySelfTest {
             "a Spacer in a Column pushes the last label down to line up with its taller neighbour",
             (for t <- top; b <- bottom; f <- four yield b.getTop - t.getTop > f.getHeight).contains(true),
             s"top ${top.map(_.getTop)}, bottom ${bottom.map(_.getTop)}"
+          )
+          check(
+            "and the Column is as wide as its text, which shows",
+            (top ++ bottom ++ four).size == 3 && (top ++ bottom ++ four).forall(_.getWidth > 0),
+            s"top ${top.map(_.getWidth)}, bottom ${bottom.map(_.getWidth)}, four ${four.map(_.getWidth)} wide"
           )
           reportsBefore = text("The picker reported")
           click("Clear")

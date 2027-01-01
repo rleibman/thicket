@@ -39,6 +39,18 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
   "Refresh" there; `Refresh(loading, title = "Actualizar")(…)` gives it a name in your app's language.
 - **On Android, a field's `accessibleLabel`** no longer hides what was typed from TalkBack.
 
+### Large text and right-to-left
+
+- **On Android, right-to-left languages need `android:supportsRtl="true"`** on `<application>` in `AndroidManifest.xml`.
+  Without it Android lays every app out left to right. New apps have it; add it to an app made before 1.0.
+  With it, the gaps in a `Row` and a `Grid` are mirrored too.
+- **On iPhone, labels and text fields follow the text size** while the app is open, as buttons already did, and a text
+  field uses the system's body text size.
+
+### Fixed on Android
+
+- **A `Column` with a `Spacer` in it, inside a `Row`,** had no width, so nothing in it showed.
+
 ### Links and keeping your place
 
 - **Links open your app at the right screen:** `NavHost(nav, links = Links(write, read))` gives each screen an address,
