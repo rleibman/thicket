@@ -527,7 +527,7 @@ extension UITextView: KeyboardInput {}
 
 /// `Alignment` as UIKit draws it, for the direction the view has now: a `TextLabel` resolves it
 /// again as it lays out, a field only when it is set. Start is not `.natural`, which does not
-/// follow a direction that comes from the traits (#215).
+/// follow a direction that comes from the traits (#215); a field, set once, keeps that.
 private func resolvedAlignment(_ align: Int32, _ v: UIView) -> NSTextAlignment {
   switch align {
   case 1: return .center
@@ -2210,7 +2210,7 @@ public func sui_set_align(_ h: UnsafeMutableRawPointer, _ align: Int32) {
     l.logicalAlign = align
     l.textAlignment = l.thicketAlignment
   case let l as UILabel: l.textAlignment = resolvedAlignment(align, l)
-  case let f as UITextField: f.textAlignment = resolvedAlignment(align, f)
+  case let f as UITextField: f.textAlignment = align == 0 ? .natural : resolvedAlignment(align, f)
   default: break
   }
 }
