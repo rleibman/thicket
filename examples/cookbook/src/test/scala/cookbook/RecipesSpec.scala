@@ -16,7 +16,10 @@
 
 package cookbook
 
+import java.lang.reflect.Proxy
 import java.nio.file.Files
+import java.sql.{Connection, SQLException, Statement}
+import java.util.concurrent.CountDownLatch
 import sttp.client4.testing.{ResponseStub, SyncBackendStub}
 import sttp.model.StatusCode
 import thicket.device.PermissionStatus
@@ -25,9 +28,10 @@ import thicket.effect.zio.UiRuntime
 import thicket.notifications.testing.FakeNotifications
 import thicket.pickers.testing.FakePhotos
 import thicket.sqlite.{Sqlite, SqliteDriver}
+import thicket.storage.AppDirs
 import thicket.storage.testing.{MemoryPreferences, MemoryStorage}
 import thicket.testing.TestScreen
-import zio.ZIO
+import zio.{Task, ZIO}
 import zio.test.*
 
 /** Every recipe of the cookbook (`site/_docs/cookbook`), used as a person would. The pages show these same files. */
@@ -76,6 +80,25 @@ object RecipesSpec extends ZIOSpecDefault {
       val (soup, pie) = (screen.shows("Soup"), screen.shows("Pie"))
       screen.close()
       assertTrue(!soup, pie, opened == Seq("Stew"))
+    },
+    test("a row that comes back does not bring back another that went meanwhile") {
+      val answer = CountDownLatch(1)
+      val screen = TestScreen {
+        val model = Meals(
+          ZIO.succeed(meals),
+          m => (ZIO.attemptBlocking(answer.await()).orDie *> ZIO.fail("Pie is for guests.")).when(m.name == "Pie").unit
+        )
+        model.reload()
+        mealsScreen(model)(_ => ())
+      }
+      screen.waitUntil(screen.shows("Soup"))
+      screen.chooseFromMenu("Pie", "Delete")
+      screen.chooseFromMenu("Soup", "Delete")
+      answer.countDown()
+      screen.waitUntil(screen.shows("Pie is for guests."))
+      val rows = screen.texts.filter(t => meals.exists(_.name == t))
+      screen.close()
+      assertTrue(rows == Seq("Pie", "Stew"))
     },
     test("with nothing in it says so") {
       val screen = TestScreen {
@@ -159,25 +182,66 @@ object RecipesSpec extends ZIOSpecDefault {
     }
   )
 
-  private val database = test("the database keeps its items, and an old one is brought up to date") {
-    given SqliteDriver = SqliteDriver.fromJdbc(new org.sqlite.JDBC())
-    val dirs = MemoryStorage().dirs
-    for {
-      // As the first version of the app left it.
-      _ <- ZIO.attempt {
-        val c = Sqlite.open(dirs, "shopping.db")
-        val s = c.createStatement()
-        s.executeUpdate("create table item(id integer primary key, name text not null)")
-        s.executeUpdate("insert into item(name) values ('leeks')")
-        s.executeUpdate("pragma user_version = 1")
-        c.close()
-      }
-      first  <- Shopping.open(Sqlite.open(dirs, "shopping.db"))
-      _      <- first.add("onions")
-      second <- Shopping.open(Sqlite.open(dirs, "shopping.db"))
-      items  <- second.all
-    } yield assertTrue(items == Seq("leeks", "onions"))
-  }
+  private given SqliteDriver = SqliteDriver.fromJdbc(new org.sqlite.JDBC())
+
+  /** The database as the first version of the app left it. */
+  private def oldDatabase: Task[AppDirs] =
+    ZIO.attempt {
+      val dirs = MemoryStorage().dirs
+      val c = Sqlite.open(dirs, "shopping.db")
+      val s = c.createStatement()
+      s.executeUpdate("create table item(id integer primary key, name text not null)")
+      s.executeUpdate("insert into item(name) values ('leeks')")
+      s.executeUpdate("pragma user_version = 1")
+      c.close()
+      dirs
+    }
+
+  /** `real`, which fails as soon as it is asked to run something with `words` in it. */
+  private def failingAt[A](
+    words: String,
+    real:  A,
+    kind:  Class[A]
+  ): A =
+    kind.cast(
+      Proxy.newProxyInstance(
+        kind.getClassLoader,
+        Array(kind),
+        (
+          _,
+          method,
+          args
+        ) => {
+          val arguments = Option(args).fold(Array.empty[AnyRef])(identity)
+          if arguments.exists(_.toString.contains(words)) then throw SQLException("stopped here")
+          method.invoke(real, arguments*) match {
+            case s: Statement => failingAt(words, s, classOf[Statement])
+            case other => other
+          }
+        }
+      )
+    )
+
+  private val database = suite("the database")(
+    test("keeps its items, and an old one is brought up to date") {
+      for {
+        dirs   <- oldDatabase
+        first  <- Shopping.open(Sqlite.open(dirs, "shopping.db"))
+        _      <- first.add("onions")
+        second <- Shopping.open(Sqlite.open(dirs, "shopping.db"))
+        items  <- second.all
+      } yield assertTrue(items == Seq("leeks", "onions"))
+    },
+    test("stopped in the middle of a change, it opens the next time") {
+      for {
+        dirs <- oldDatabase
+        real = Sqlite.open(dirs, "shopping.db")
+        stopped <- Shopping.open(failingAt("user_version = 2", real, classOf[Connection])).exit
+        again   <- Shopping.open(Sqlite.open(dirs, "shopping.db"))
+        items   <- again.all
+      } yield assertTrue(stopped.isFailure, real.isClosed, items == Seq("leeks"))
+    }
+  )
 
   private val server = test("the server's answer is shown, and so is its refusal") {
     val backend = SyncBackendStub.whenRequestMatchesPartial {

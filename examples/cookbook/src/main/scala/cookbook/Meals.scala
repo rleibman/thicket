@@ -57,15 +57,18 @@ final class Meals(
       .launch
   }
 
-  /** The row goes at once, and comes back if the server refuses. */
+  /** The row goes at once, and comes back before those it stood before if the server refuses. */
   def remove(meal: Meal): Unit = {
-    val before = all.now
+    val below = all.now.dropWhile(_.id != meal.id).drop(1).map(_.id).toSet
     all.update(_.filterNot(_.id == meal.id))
     delete(meal).launch(
       using summon,
       summon,
       ErrorPresenter { why =>
-        all.set(before)
+        all.update { now => // others may have gone meanwhile, so only this one is put back
+          val (above, rest) = now.filterNot(_.id == meal.id).span(m => !below(m.id))
+          (above :+ meal) ++ rest
+        }
         problem.set(why)
       }
     )

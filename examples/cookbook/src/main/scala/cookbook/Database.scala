@@ -60,8 +60,14 @@ object Shopping {
       one    <- Semaphore.make(1)
       opened <- ZIO.attemptBlocking {
         val c = connect
-        bringUpToDate(c)
-        c
+        try {
+          bringUpToDate(c)
+          c
+        } catch {
+          case e: Throwable =>
+            c.close()
+            throw e
+        }
       }
     } yield Shopping(opened, one)
 
@@ -70,10 +76,14 @@ object Shopping {
       val done = Using.resource(s.executeQuery("pragma user_version")) { r =>
         if r.next() then r.getInt(1) else 0
       }
+      // A change and its number are kept together or not at all, whenever the app is stopped.
+      c.setAutoCommit(false)
       changes.zipWithIndex.drop(done).foreach { case (change, i) =>
         s.executeUpdate(change)
         s.executeUpdate(s"pragma user_version = ${i + 1}")
+        c.commit()
       }
+      c.setAutoCommit(true)
     }
 
 }
