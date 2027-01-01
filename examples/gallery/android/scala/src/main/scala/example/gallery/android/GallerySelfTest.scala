@@ -745,10 +745,15 @@ object GallerySelfTest {
           val top = label("top").headOption
           val bottom = label("bottom").headOption
           val four = label("four").headOption
+          def endsAt(v: View): Int = {
+            val at = Array(0, 0)
+            v.getLocationInWindow(at)
+            at(1) + v.getHeight
+          }
           check(
             "a Spacer in a Column pushes the last label down to line up with its taller neighbour",
-            (for t <- top; b <- bottom; f <- four yield b.getTop - t.getTop > f.getHeight).contains(true),
-            s"top ${top.map(_.getTop)}, bottom ${bottom.map(_.getTop)}"
+            (for b <- bottom; f <- four yield endsAt(b) == endsAt(f)).contains(true),
+            s"bottom ends at ${bottom.map(endsAt)}, four at ${four.map(endsAt)}"
           )
           check(
             "and the Column is as wide as its text, which shows",
