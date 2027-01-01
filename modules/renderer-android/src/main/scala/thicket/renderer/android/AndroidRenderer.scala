@@ -494,9 +494,9 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
             v.setBackgroundResource(themeAttr(_root_.android.R.attr.selectableItemBackground).resourceId)
         }
 
-      case Prop.OnRefresh(f) =>
+      case Prop.OnRefresh(f, title) =>
         handle match {
-          case l: RefreshList => l.onRefresh(() => appCallback(f()))
+          case l: RefreshList => l.onRefresh(title)(() => appCallback(f()))
           case _ => ()
         }
 
@@ -527,9 +527,18 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
 
       // A screen reader reads contentDescription; the tooltip is what a long press or a mouse
       // hover shows on API 26+.
+      case Prop.AccessibleLabel(text) if text.isBlank =>
+        handle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO)
+
       case Prop.AccessibleLabel(text) =>
-        handle.setContentDescription(text)
+        handle match {
+          // On a field, a contentDescription is read instead of what was typed.
+          case e: EditText => e.setAccessibilityDelegate(FieldName(text))
+          case _ => handle.setContentDescription(text)
+        }
         handle.setTooltipText(text)
+
+      case Prop.Heading => if Build.VERSION.SDK_INT >= Build.VERSION_CODES.P then handle.setAccessibilityHeading(true)
 
       // Create-only: honouring a change would mean swapping ScrollView for
       // HorizontalScrollView under a live subtree. See Prop.Axis.
@@ -1332,7 +1341,10 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
         ErrorSink.catching(View(context))(sections.at(position) match {
           // Handing `convertView` back to the framework is what turns a scroll into a few
           // property writes: it re-binds that row's signal rather than building widgets.
-          case Right(row)  => source.bind(row, Option(convertView))
+          case Right(row) =>
+            val view = source.bind(row, Option(convertView))
+            list.offerActions(view)
+            view
           case Left(title) =>
             val heading = convertView match {
               case t: TextView => t

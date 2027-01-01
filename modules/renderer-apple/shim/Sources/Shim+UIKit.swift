@@ -1920,7 +1920,8 @@ public func sui_set_text(_ h: UnsafeMutableRawPointer, _ text: UnsafePointer<CCh
 public func sui_set_placeholder(_ h: UnsafeMutableRawPointer, _ text: UnsafePointer<CChar>) {
   if let a = view(h) as? TextAreaView {
     a.hint.text = String(cString: text)
-    a.accessibilityHint = a.hint.text
+    // Its name, as UIKit makes it for a UITextField, until `sui_set_accessible_label` gives another.
+    a.accessibilityLabel = a.hint.text
     a.setNeedsLayout()
   }
   (view(h) as? UITextField)?.placeholder = String(cString: text)
@@ -2057,9 +2058,28 @@ public func sui_set_symbol(_ h: UnsafeMutableRawPointer, _ name: UnsafePointer<C
 public func sui_set_accessible_label(_ h: UnsafeMutableRawPointer, _ text: UnsafePointer<CChar>) {
   let s = String(cString: text)
   let v = view(h)
+  if s.trimmingCharacters(in: .whitespaces).isEmpty {
+    v.isAccessibilityElement = false
+    return
+  }
   v.accessibilityLabel = s
+  switch v {
+  // VoiceOver passes over a UIImageView unless told not to.
+  case is UIImageView:
+    v.isAccessibilityElement = true
+    v.accessibilityTraits.insert(.image)
+  // It stops on the stepper, not on the views around it.
+  case let s as StepperView: s.stepper.accessibilityLabel = String(cString: text)
+  case let a as TextAreaView: a.accessibilityHint = a.hint.text
+  default: break
+  }
   for old in v.interactions where old is UIToolTipInteraction { v.removeInteraction(old) }
   v.addInteraction(UIToolTipInteraction(defaultToolTip: s))
+}
+
+@_cdecl("sui_set_heading")
+public func sui_set_heading(_ h: UnsafeMutableRawPointer) {
+  view(h).accessibilityTraits.insert(.header)
 }
 
 @_cdecl("sui_set_text_role")
@@ -4005,6 +4025,22 @@ public func sui_get_symbol(_ h: UnsafeMutableRawPointer) -> UnsafePointer<CChar>
   }
   guard shown?.isSymbolImage == true, let n = symbols[ObjectIdentifier(v)] else { return nil }
   return scratch(n)
+}
+
+@_cdecl("sui_is_heading")
+public func sui_is_heading(_ h: UnsafeMutableRawPointer) -> Int32 {
+  var v: UIView? = view(h)
+  while let at = v {
+    if at.accessibilityTraits.contains(.header) { return 1 }
+    // No further than the section header it may be in.
+    v = at is UITableViewHeaderFooterView ? nil : at.superview
+  }
+  return 0
+}
+
+@_cdecl("sui_is_read")
+public func sui_is_read(_ h: UnsafeMutableRawPointer) -> Int32 {
+  view(h).isAccessibilityElement ? 1 : 0
 }
 
 @_cdecl("sui_get_accessible_label")

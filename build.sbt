@@ -895,6 +895,8 @@ lazy val galleryShared = crossProject(JVMPlatform, NativePlatform)
   .settings(thicketBuildInfo("example.gallery.buildinfo", buildTime = true))
   .settings(commonSettings, name := "thicket-gallery-shared", publish / skip := true)
   .jvmSettings(scalacOptions ++= Seq("-release", "17"))
+  // Its tests use the test kit as an app's would, on every screen here; `checkLinux` runs them.
+  .jvmSettings(zioTestFramework, libraryDependencies ++= zioTestJvm)
   // Magnum, the typed layer over JDBC the docs point apps to (docs/16 §16.5), checked against the Native driver. Native
   // only: the official build does not run on Android, 1.3.1 or 2.0.0 (see MagnumChecks).
   .nativeSettings(libraryDependencies += "com.github.lolgab" % "magnum_native0.5_3" % "1.3.1")
@@ -1213,7 +1215,7 @@ lazy val root = project
 // What CI runs on Linux, and what to run before pushing. `testFull`, not `test`: sbt 2's `test` is incremental and
 // runs nothing when nothing changed, which reads as a pass.
 // servicesGtk by name: it needs GTK, so it is in `platforms`, not `root`.
-addCommandAlias("checkLinux", ";testFull;servicesGtk/testFull;scalafmtCheckAll;headerCheckAll;platforms/Test/compile;compatibility")
+addCommandAlias("checkLinux", ";testFull;servicesGtk/testFull;gallerySharedJVM/testFull;scalafmtCheckAll;headerCheckAll;platforms/Test/compile;compatibility")
 
 // Every published module against `compatibleWith`; nothing to compare until that is set.
 addCommandAlias("compatibility", ";baselineIsSet;mimaReportBinaryIssues;platforms/mimaReportBinaryIssues")

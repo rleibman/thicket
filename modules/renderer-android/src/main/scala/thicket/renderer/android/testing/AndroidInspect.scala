@@ -56,6 +56,21 @@ object AndroidInspect {
       case _ => None
     }
 
+  /** What a screen reader offers to do with `view`, beyond what Android offers for every view. */
+  def readerActions(view: View): Seq[String] = {
+    val all = view.createAccessibilityNodeInfo().getActionList
+    (0 until all.size).map(all.get).filter(_.getId >= RowActions.FirstId).map(_.getLabel.toString)
+  }
+
+  /** Does the one of [[readerActions]] called `title`, as a screen reader does. */
+  def doReaderAction(
+    view:  View,
+    title: String
+  ): Boolean = {
+    val i = readerActions(view).indexOf(title)
+    i >= 0 && view.performAccessibilityAction(RowActions.FirstId + i, null)
+  }
+
   /** Whether a list shows its spinner. */
   def isRefreshing(list: View): Boolean =
     list match {

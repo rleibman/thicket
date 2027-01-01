@@ -25,6 +25,20 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
   `LazyColumn`. On Linux and Mac the same actions are in the row's right-click menu, and on Android in its long-press
   menu too. In a test, `TestScreen.chooseFromMenu` chooses one.
 
+### Screen readers
+
+- **Headings:** a `Label` in the `Title` style is now one to a screen reader, so people can jump to it, and
+  `Label("Ingredients", style = TextRole.Caption).heading` makes one of a smaller label. A list's section headings
+  are too. Nothing looks different.
+- **`TestScreen.unnamed`** lists every control and image a screen reader could say nothing useful about, so a test can
+  ask for none: `assert(screen.unnamed.isEmpty)`. `TestScreen.headings` lists the headings.
+- **A text field without an `accessibleLabel`** is announced by its placeholder on every platform.
+- **`accessibleLabel("")` on an `Image`** says it is only decoration, and a screen reader passes over it. On iPhone an
+  image with a label is now announced; VoiceOver used to skip it.
+- **On Android, TalkBack offers a row's swipe actions and reloading** in its actions menu. Reloading is called
+  "Refresh" there; `Refresh(loading, title = "Actualizar")(…)` gives it a name in your app's language.
+- **On Android, a field's `accessibleLabel`** no longer hides what was typed from TalkBack.
+
 ### Links and keeping your place
 
 - **Links open your app at the right screen:** `NavHost(nav, links = Links(write, read))` gives each screen an address,

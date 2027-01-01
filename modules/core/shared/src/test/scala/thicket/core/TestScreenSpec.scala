@@ -17,7 +17,7 @@
 package thicket.core
 
 import thicket.core.dsl.*
-import thicket.renderer.{AlertAction, CalendarDate, Icon, MenuItem, SwipeAction}
+import thicket.renderer.{AlertAction, CalendarDate, Icon, ImageSource, MenuItem, SwipeAction, TextRole}
 import thicket.signals.{Checks, Signal, Var}
 import thicket.testing.TestScreen
 import zio.test.*
@@ -260,6 +260,53 @@ object TestScreenSpec extends ZIOSpecDefault {
         val wrong = scala.util.Try(screen.refresh(showing = "fixed"))
         screen.close()
         assertTrue(!before, during, !after, asked == 2, wrong.isFailure)
+      },
+      test("a Title is a heading, and so is a Label that says it is") {
+        val s = TestScreen(
+          Column()(
+            Label("Soup", style = TextRole.Title),
+            Provide(Theme.platform)(Label("Ingredients", style = TextRole.Caption)).heading,
+            Label("Leeks")
+          )
+        )
+        val found = s.headings
+        s.close()
+        val wrong = scala.util.Try(Row()(Label("Soup")).heading)
+        assertTrue(found == Seq("Soup", "Ingredients"), wrong.isFailure)
+      },
+      test("what a screen reader could not name is listed, with the text before it") {
+        val picture = ImageSource.FromBytes(Array[Byte](1))
+        val on = Var(false)
+        val s = TestScreen(
+          Column()(
+            Label("Hide done"),
+            Toggle(on)(on.set),
+            Toggle(on)(on.set).accessibleLabel("Hide done"),
+            TextField("")(_ => ()),
+            TextField("", placeholder = "Name")(_ => ()),
+            Slider(1, min = 0, max = 2)(_ => ()).accessibleLabel("Volume"),
+            ProgressBar(None),
+            RadioGroup(Seq("S", "M"), 0)(_ => ()),
+            Image(picture),
+            Image(picture).accessibleLabel(""),
+            Image(picture).accessibleLabel("A leek"),
+            Row()(Label("Row")).onTap(()),
+            Row()(Image(picture).accessibleLabel("")).onTap(()),
+            Image(picture).accessibleLabel("").onTap(())
+          )
+        )
+        val found = s.unnamed
+        s.close()
+        assertTrue(
+          found == Seq(
+            """Toggle after "Hide done"""",
+            """TextField after "Hide done"""",
+            """ProgressBar after "Name"""",
+            """Image after "M"""",
+            """Row after "Row"""",
+            """Image after "Row""""
+          )
+        )
       },
       test("work sent to the UI thread runs at the next question, and close puts the old one back") {
         val before = UiThread.installed

@@ -428,8 +428,10 @@ object Abi {
       doc = "An SF Symbol by name. One the SDK lacks leaves no image, which sui_get_symbol reports."
     ),
     setter("sui_set_accessible_label", "text" -> Str).copy(
-      doc = "What VoiceOver announces, and the tooltip: toolTip on AppKit, a UIToolTipInteraction on UIKit."
+      doc = "What VoiceOver announces, and the tooltip: toolTip on AppKit, a UIToolTipInteraction on UIKit. " +
+        "Blank: decoration, which VoiceOver passes over."
     ),
+    setter("sui_set_heading").copy(doc = "Makes a label a heading, for VoiceOver's rotor."),
     setter("sui_set_text_role", "role" -> I32).copy(doc = "role: 0 Title, 1 Body, 2 Caption"),
     setter("sui_set_text_emphasis", "emphasis" -> I32)
       .copy(doc = "emphasis: 0 Normal, 1 Secondary"),
@@ -948,6 +950,13 @@ object Abi {
       List(p("h", Handle)),
       doc = "The label VoiceOver reads, from the view."
     ),
+    Fn(
+      "sui_is_heading",
+      I32,
+      List(p("h", Handle)),
+      doc = "Whether VoiceOver counts the view as a heading, or the section header it is in."
+    ),
+    Fn("sui_is_read", I32, List(p("h", Handle)), doc = "Whether VoiceOver stops on the view itself."),
     Fn("sui_get_tooltip", Str, List(p("h", Handle)), doc = "The tooltip the platform shows, from the view."),
     Fn(
       "sui_painted_fraction",

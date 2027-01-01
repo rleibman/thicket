@@ -224,7 +224,7 @@ object TodoApp {
           // The spinner is drawn *over* it while busy: a ZStack, with the spinner last so it
           // paints on top, and mounted after the picture so its insert has to land above it.
           ZStack()(
-            Fragment(logo.map(src => Image(src, fit = ContentFit.Contain)).toSeq*),
+            Fragment(logo.map(src => Image(src, fit = ContentFit.Contain).accessibleLabel("")).toSeq*),
             // The spinner has no "running" prop. `Show` is what starts and stops it.
             Show(model.busy)(Spinner())
           ),
@@ -294,12 +294,12 @@ object TodoApp {
           Row(spacing = 8)(
             Label("Hide completed"),
             Spacer(),
-            Toggle(model.hideDone)(model.hideDone.set)
+            Toggle(model.hideDone)(model.hideDone.set).accessibleLabel("Hide completed")
           ),
           Row(spacing = 8)(
             Label("Review by"),
             Spacer(),
-            DatePicker(model.reviewBy)(model.reviewBy.set)
+            DatePicker(model.reviewBy)(model.reviewBy.set).accessibleLabel("Review by")
           ),
           // Two short options, both worth seeing: a segmented control rather than a Picker.
           SegmentedControl(Seq("Oldest first", "Newest first"), model.order)(model.order.set),
@@ -328,7 +328,7 @@ object TodoApp {
           // view of the data, exactly as the caption above it is.
           ProgressBar(model.items.map { xs =>
             if xs.isEmpty then None else Some(xs.count(_.done).toDouble / xs.size)
-          }),
+          }).accessibleLabel("Done so far"),
 
           // A slider in the app's own units: 0 to 11, never a fraction. The renderer whose
           // control is integral underneath does that conversion, because only it knows its
@@ -338,7 +338,7 @@ object TodoApp {
             Spacer(),
             Label(model.volume.map(v => f"$v%.1f"), style = TextRole.Caption)
           ),
-          Slider(model.volume, min = 0, max = 11)(model.volume.set),
+          Slider(model.volume, min = 0, max = 11)(model.volume.set).accessibleLabel("Volume"),
 
           // Same shape as TextField; a separate widget only because NSSecureTextField is a
           // separate class.

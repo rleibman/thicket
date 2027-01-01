@@ -106,6 +106,8 @@ object VirtualSpec extends ZIOSpecDefault {
         )
         def shown = r.nodes(mounted.handles.head).children.toSeq.map(r.text)
         chk.eq(shown, Seq("A", "1a", "B", "2b", "A", "3a"), "a repeated heading is drawn twice")
+        val headed = r.nodes(mounted.handles.head).children.toSeq.filter(r.nodes(_).props.contains("heading"))
+        chk.eq(headed.map(r.text), Seq("A", "B", "A"), "and is one to a screen reader")
         val built = r.createCount
         data.set(Seq(Item(1, "a"), Item(3, "a"), Item(2, "b")))
         chk.eq(shown, Seq("A", "1a", "3a", "B", "2b"))

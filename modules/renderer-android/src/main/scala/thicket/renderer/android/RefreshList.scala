@@ -22,6 +22,7 @@ import android.graphics.drawable.{Animatable, Drawable, GradientDrawable, LayerD
 import android.util.TypedValue
 import android.view.{MotionEvent, View, ViewConfiguration}
 import android.widget.{ListView, ProgressBar}
+import thicket.signals.ErrorSink
 import thicket.renderer.SwipeAction
 
 /** A `ListView` that can be pulled down to reload it, and whose rows can be swiped aside ([[RowSwipe]]).
@@ -40,6 +41,7 @@ final private[android] class RefreshList(
   /** Asked for by the pull. Until it is set, this is a plain `ListView`. */
   private var request:    Option[() => Unit] = None
   private var refreshing: Boolean = false
+  private var title = ""
 
   /** Where the pull began, while there may be one: the finger's height when the list was last seen at its top. */
   private var from: Option[Float] = None
@@ -106,8 +108,19 @@ final private[android] class RefreshList(
 
   }
 
-  def onRefresh(f: () => Unit): Unit = {
+  /** What pulling and swiping do, for the row `view` shows. */
+  private val forScreenReader = RowActions { view =>
+    val position = getPositionForView(view)
+    val row = if position < 0 then Nil else ErrorSink.catching(Seq.empty[SwipeAction])(actionsAt(position))
+    row.map(a => a.title -> (() => ErrorSink.catching(())(a.onSelect()))) ++
+      request.filter(_ => !refreshing && title.nonEmpty).map(title -> _)
+  }
+
+  def offerActions(row: View): Unit = row.setAccessibilityDelegate(forScreenReader)
+
+  def onRefresh(title: String)(f: () => Unit): Unit = {
     request = Some(f)
+    this.title = title
     // Android 12 stretches the list when it is pulled past its top, which is the same gesture.
     setOverScrollMode(View.OVER_SCROLL_NEVER)
   }

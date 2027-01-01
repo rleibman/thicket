@@ -436,7 +436,14 @@ object AppleInspect {
   def symbol(h: Shim.Handle): Option[String] = str(Shim.sui_get_symbol(h))
 
   def accessibleLabel(h: Shim.Handle): Option[String] = str(Shim.sui_get_accessible_label(h))
-  def tooltip(h:         Shim.Handle): Option[String] = str(Shim.sui_get_tooltip(h))
+
+  /** Whether VoiceOver counts a label as a heading. */
+  def isHeading(h: Shim.Handle): Boolean = Shim.sui_is_heading(h) != 0
+
+  /** Whether VoiceOver stops on the view itself, rather than only on what is in it. */
+  def isRead(h: Shim.Handle): Boolean = Shim.sui_is_read(h) != 0
+
+  def tooltip(h: Shim.Handle): Option[String] = str(Shim.sui_get_tooltip(h))
 
   /** The share of a view's pixels the platform paints when drawing it into a bitmap. */
   def paintedFraction(h: Shim.Handle): Double = Shim.sui_painted_fraction(h)

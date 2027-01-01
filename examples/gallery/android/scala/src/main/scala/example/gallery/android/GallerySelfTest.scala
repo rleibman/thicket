@@ -311,6 +311,26 @@ object GallerySelfTest {
             "Errors — a handler that throws is reported, and the app carries on",
             "Effects — a ZIO effect, its result posted back to the UI thread"
           ).foreach(h => check(s"section is on screen: $h", texts.contains(h)))
+          def isHeading(t: String) = label(t).exists(_.isAccessibilityHeading)
+          check(
+            "a Title and a section's title are headings to a screen reader, and other labels are not",
+            isHeading("Title") && isHeading("Label — every text role") && !isHeading("Body") && !isHeading("Caption")
+          )
+          val secret = findAll(screen) { case e: EditText => e.getHint == "Passphrase"; case _ => false }.headOption
+          val spoken = secret.map { f =>
+            val info = f.createAccessibilityNodeInfo()
+            (info.getHintText, info.getContentDescription)
+          }
+          check(
+            "a field's name is given beside what is typed, not instead of it",
+            spoken.contains((Gallery.secretName, null)),
+            spoken.toString
+          )
+          val passedOver = findAll(screen) {
+            case i: ImageView => i.getImportantForAccessibility == View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            case _ => false
+          }
+          check("the one picture that is decoration is passed over", passedOver.size == 1, s"${passedOver.size}")
           check(
             "a ZIO effect's result reached the screen through UiThread",
             texts.contains(Gallery.effectResult),
@@ -914,7 +934,25 @@ object GallerySelfTest {
             shown.startsWith(List("New book 1", "Loose book", "Shelf 2", "Book 5 ★", "Book 6", "Shelf 3")),
             shown.take(6).toString
           )
-          theList.foreach(l => rowOf("Book 6").foreach(r => finger(l, middle(r), (0f, -40f))))
+          def says(t: String) = rowOf(t).toSeq.flatMap(AndroidInspect.readerActions)
+          check(
+            "a screen reader is offered each row's actions, and reloading, which it can hardly swipe and pull for",
+            says("Book 6") == Seq("Remove", "Star", "Refresh") && says("Loose book") == Seq("Refresh"),
+            s"${says("Book 6")}, ${says("Loose book")}"
+          )
+          val starred = rowOf("Book 6").exists(AndroidInspect.doReaderAction(_, "Star"))
+          val asked = rowOf("Loose book").exists(AndroidInspect.doReaderAction(_, "Refresh"))
+          check("both are done when chosen", starred && asked && theList.exists(AndroidInspect.isRefreshing))
+        },
+        Await(3000, () => Gallery.sectionTexts(texts).contains("New book 2")),
+        () => {
+          val shown = Gallery.sectionTexts(texts)
+          check(
+            "and the list shows it",
+            shown.startsWith(List("New book 2", "New book 1", "Loose book", "Shelf 2", "Book 5 ★", "Book 6 ★")),
+            shown.take(6).toString
+          )
+          theList.foreach(l => rowOf("Book 6 ★").foreach(r => finger(l, middle(r), (0f, -40f))))
           check("a finger going up scrolls, and swipes nothing", offered.isEmpty)
           Gallery.currentNav.foreach(_.pop())
         }
