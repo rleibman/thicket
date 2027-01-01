@@ -72,6 +72,14 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2027-01-01 — **The documentation site is made by Scala's own tool, Scaladoc, from `site/`.** It was already there, puts the
+  guide and the API in one site whose pages link to each other, and compiles every sample in the pages.
+  - **The cookbook's recipes are an ordinary project,** `examples/cookbook`, and a page shows a file of it with
+    `{{show SignIn.scala}}`. So what a reader copies has been run by a test.
+  - **`checkLinux` builds the site,** and fails on a sample that does not compile or a link to a page that is not there.
+  - **Publishing is a workflow started by hand** (`docs.yml`), as the pages describe one release.
+  - **The API leaves out the platforms' own modules:** they need `android.jar` or Scala Native's classes, and an app names
+    little of them. The guide covers that.
 - 2026-12-31 — **A `Title` is a heading, and `.heading` makes one of any other `Label`** (owner). Screen readers jump
   between headings, and the gallery had none. The style alone was not enough: a section's title is often small.
   - **Only a `Label`:** on anything else it throws where it is written, since most platforms would ignore it.

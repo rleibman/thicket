@@ -811,6 +811,57 @@ lazy val examplesShared = crossProject(JVMPlatform, NativePlatform)
   .settings(commonSettings, name := "thicket-examples-shared", publish / skip := true)
   .jvmSettings(scalacOptions ++= Seq("-release", "17"))
 
+/** The cookbook's recipes (`site/_docs/cookbook`), which the documentation site shows from these files, so what a reader
+  * copies is what its tests ran. JVM only: a recipe names no platform.
+  */
+lazy val cookbook = project
+  .in(file("examples/cookbook"))
+  .dependsOn(core.jvm, effectZio.jvm, services.jvm, sqlite.jvm, notifications.jvm)
+  .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning)
+  .settings(
+    commonSettings,
+    zioTestFramework,
+    name           := "thicket-cookbook",
+    publish / skip := true,
+    libraryDependencies ++= zioTestJvm ++ Seq(
+      "com.softwaremill.sttp.client4" % "core_3"      % sttpV,
+      "org.xerial"                    % "sqlite-jdbc" % "3.55.0.0" % Test
+    )
+  )
+
+lazy val Scaladoc = config("scaladoc").hide
+
+lazy val docsSite = taskKey[File]("The documentation site: the pages in `site/`, and the API of every module that names no platform.")
+
+/** Runs Scala's own documentation tool over the pages and over the modules' compiled classes at once, which its `doc`
+  * task can't: that documents one project. Every code sample in the pages is compiled, and one that is wrong fails it.
+  */
+lazy val site = project
+  .in(file("site"))
+  .dependsOn(core.jvm, effectZio.jvm, services.jvm, sqlite.jvm, location.jvm, notifications.jvm, motion.jvm, camera.jvm)
+  .enablePlugins(com.github.sbt.git.GitVersioning)
+  .settings(
+    commonSettings,
+    name           := "thicket-site",
+    publish / skip := true,
+    ivyConfigurations += Scaladoc,
+    libraryDependencies += "org.scala-lang" % "scaladoc_3" % SCALA % Scaladoc,
+    docsSite := Def.uncached {
+      val conv = fileConverter.value
+      def files(cp: Classpath) = cp.map(a => conv.toPath(a.data).toFile)
+      DocsSite.build(
+        pages = baseDirectory.value,
+        recipes = (cookbook / baseDirectory).value / "src",
+        out = target.value / "site",
+        version = version.value,
+        tool = update.value.select(configurationFilter("scaladoc")).toList,
+        documented = files((Compile / internalDependencyClasspath).value),
+        classpath = files((Compile / dependencyClasspath).value),
+        log = streams.value.log
+      )
+    }
+  )
+
 lazy val counterGtk = project
   .in(file("examples/counter-gtk"))
   .enablePlugins(AutomateHeaderPlugin, com.github.sbt.git.GitVersioning, BuildInfoPlugin, ScalaNativePlugin)
@@ -1166,7 +1217,9 @@ lazy val platforms = project
     galleryGtk,
     galleryAndroid,
     galleryMacos,
-    galleryIos
+    galleryIos,
+    cookbook,
+    site
   )
   .settings(publish / skip := true, name := "thicket-platforms")
 
@@ -1215,7 +1268,7 @@ lazy val root = project
 // What CI runs on Linux, and what to run before pushing. `testFull`, not `test`: sbt 2's `test` is incremental and
 // runs nothing when nothing changed, which reads as a pass.
 // servicesGtk by name: it needs GTK, so it is in `platforms`, not `root`.
-addCommandAlias("checkLinux", ";testFull;servicesGtk/testFull;gallerySharedJVM/testFull;scalafmtCheckAll;headerCheckAll;platforms/Test/compile;compatibility")
+addCommandAlias("checkLinux", ";testFull;servicesGtk/testFull;gallerySharedJVM/testFull;cookbook/testFull;site/docsSite;scalafmtCheckAll;headerCheckAll;platforms/Test/compile;compatibility")
 
 // Every published module against `compatibleWith`; nothing to compare until that is set.
 addCommandAlias("compatibility", ";baselineIsSet;mimaReportBinaryIssues;platforms/mimaReportBinaryIssues")

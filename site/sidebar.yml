@@ -1,0 +1,32 @@
+index: index.md
+subsection:
+  - title: Guide
+    index: guide/index.md
+    directory: guide
+    subsection:
+      - page: guide/getting-started.md
+      - page: guide/how-it-works.md
+      - page: guide/testing.md
+      - page: guide/accessibility.md
+      - page: guide/services.md
+      - page: guide/moving-to-1.0.md
+      - page: guide/promise.md
+  - title: Cookbook
+    index: cookbook/index.md
+    directory: cookbook
+    subsection:
+      - page: cookbook/sign-in.md
+      - page: cookbook/list.md
+      - page: cookbook/screens.md
+      - page: cookbook/settings.md
+      - page: cookbook/database.md
+      - page: cookbook/server.md
+      - page: cookbook/reminder.md
+      - page: cookbook/photo.md
+  - title: Shipping it
+    index: publish/index.md
+    directory: publish
+    subsection:
+      - page: publish/android.md
+      - page: publish/iphone.md
+      - page: publish/desktop.md
