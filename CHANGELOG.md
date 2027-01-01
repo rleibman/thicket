@@ -50,6 +50,8 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 ### Fixed on Android
 
 - **A `Column` with a `Spacer` in it, inside a `Row`,** had no width, so nothing in it showed.
+- **A `Column` inside a `Row` is as tall as the `Row`,** as on the other platforms, so a `Spacer` in it pushes what
+  follows down to the bottom.
 
 ### Links and keeping your place
 

@@ -140,9 +140,7 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
         l.setOrientation(LinearLayout.VERTICAL)
         l
       case WidgetKind.Row =>
-        val l = LinearLayout(context)
-        l.setOrientation(LinearLayout.HORIZONTAL)
-        l
+        RowView(context)
       case WidgetKind.Label     => TextView(context)
       case WidgetKind.Button    => Button(context)
       case WidgetKind.TextField => EditText(context)
