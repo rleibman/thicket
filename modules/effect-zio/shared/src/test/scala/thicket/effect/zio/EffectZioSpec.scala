@@ -106,6 +106,37 @@ object EffectZioSpec extends ZIOSpecDefault {
       o.dispose()
       chk.result
     },
+    test("launchThen hands over the result, and a typed failure to the ErrorPresenter instead") {
+      val chk = Checks()
+      val o = Owner(); given Owner = o
+      val seen = Var(Option.empty[String])
+      given ErrorPresenter[String] = ErrorPresenter.into(seen)
+      val got = Var(List.empty[Int])
+      ZIO.succeed(7).launchThen(n => got.update(n :: _))
+      eventually("the result arrived")(got.now == List(7))
+      (ZIO.fail("boom"): IO[String, Int]).launchThen(n => got.update(n :: _))
+      eventually("presenter saw the error")(seen.now.contains("boom"))
+      chk.eq(got.now, List(7))
+      o.dispose()
+      chk.result
+    },
+    test("launchThen: a result on its way to the UI thread when the owner goes is not handed over") {
+      val chk = Checks()
+      val o = Owner(); given Owner = o
+      var got = 0
+      val posts = java.util.concurrent.ConcurrentLinkedQueue[() => Unit]()
+      val before = UiThread.installed
+      UiThread.install(f => { val _ = posts.add(f) })
+      try {
+        ZIO.succeed(7).launchThen(got = _)
+        // The result, and the fibre letting go of its owner.
+        eventually("both are on their way")(posts.size == 2)
+        o.dispose()
+        posts.forEach(_())
+      } finally UiThread.install(before)
+      chk.eq(got, 0)
+      chk.result
+    },
     test("a stream mirrors into a signal") {
       val chk = Checks()
       val o = Owner(); given Owner = o

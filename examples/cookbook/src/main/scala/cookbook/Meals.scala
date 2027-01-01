@@ -17,7 +17,7 @@
 package cookbook
 
 // show
-import thicket.core.{Element, Refresh, UiThread}
+import thicket.core.{Element, Refresh}
 import thicket.core.dsl.*
 import thicket.effect.zio.*
 import thicket.renderer.{Emphasis, SwipeAction}
@@ -46,32 +46,24 @@ final class Meals(
 
   def reload(): Unit = {
     loading.set(true)
-    fetch.either
-      .map(answer =>
-        UiThread.run { () =>
-          loading.set(false)
-          problem.set(answer.left.getOrElse(""))
-          answer.foreach(all.set) // after a failure the old list stays
-        }
-      )
-      .launch
+    fetch.either.launchThen { answer =>
+      loading.set(false)
+      problem.set(answer.left.getOrElse(""))
+      answer.foreach(all.set) // after a failure the old list stays
+    }
   }
 
   /** The row goes at once, and comes back before those it stood before if the server refuses. */
   def remove(meal: Meal): Unit = {
     val below = all.now.dropWhile(_.id != meal.id).drop(1).map(_.id).toSet
     all.update(_.filterNot(_.id == meal.id))
-    delete(meal).launch(
-      using summon,
-      summon,
-      ErrorPresenter { why =>
-        all.update { now => // others may have gone meanwhile, so only this one is put back
-          val (above, rest) = now.filterNot(_.id == meal.id).span(m => !below(m.id))
-          (above :+ meal) ++ rest
-        }
-        problem.set(why)
+    delete(meal).either.launchThen(_.left.foreach { why =>
+      all.update { now => // others may have gone meanwhile, so only this one is put back
+        val (above, rest) = now.filterNot(_.id == meal.id).span(m => !below(m.id))
+        (above :+ meal) ++ rest
       }
-    )
+      problem.set(why)
+    })
   }
 
 }

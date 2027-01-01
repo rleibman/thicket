@@ -47,7 +47,6 @@ def shopping(items: Var[Seq[Item]], tab: Var[Int]): Element =
   )
 ```
 
-- **`Show`, `Switch` and `ForEach` need something around them,** such as a `Column`, as what is in them comes and goes.
 - **The `key`** tells the rows apart. When the list changes, a row whose key is still there keeps its place, its focus
   and its text; only what changed is touched.
 - **`LazyColumn` or `ForEach`:** a `LazyColumn` scrolls and only has the rows you can see, so it takes ten thousand.
@@ -97,18 +96,17 @@ import thicket.signals.Owner
 import zio.IO
 
 def profile(name: IO[String, String])(using UiRuntime[Any], Owner): Element =
-  Column()(
-    Switch(name.asSignal) {
-      case RemoteData.Loading     => Spinner()
-      case RemoteData.Failed(why) => Label(why)
-      case RemoteData.Done(n)     => Label(s"Hello, $n")
-    }
-  )
+  Switch(name.asSignal) {
+    case RemoteData.Loading     => Spinner()
+    case RemoteData.Failed(why) => Label(why)
+    case RemoteData.Done(n)     => Label(s"Hello, $n")
+  }
 ```
 
 - **`asSignal`** is for a screen that loads once. For a list that is changed and reloaded, keep the list in a `Var`, as
   in [A list that loads](../cookbook/list.md), or the whole list is built again each time.
-- **`launch`** runs an effect for what it does. If it can fail, it asks for an `ErrorPresenter`, so an error can't go
+- **`launch`** runs an effect for what it does, and **`launchThen`** gives you its result on the UI thread, where you may
+  change signals: `save.either.launchThen { … }`. If it can fail, it asks for an `ErrorPresenter`, so an error can't go
   unseen.
 - **Leaving the screen stops them.** An effect belongs to the screen's `Owner`.
 

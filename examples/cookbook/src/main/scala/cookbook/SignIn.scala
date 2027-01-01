@@ -17,7 +17,7 @@
 package cookbook
 
 // show
-import thicket.core.{Element, UiThread}
+import thicket.core.Element
 import thicket.core.dsl.*
 import thicket.effect.zio.*
 import thicket.renderer.{ContentHint, SubmitLabel, TextInput, TextRole}
@@ -45,9 +45,7 @@ final class SignIn(
     if ready.now then {
       busy.set(true)
       problem.set("")
-      check(email.now, password.now).either
-        .map(answer => UiThread.run(() => finished(answer))) // signals are changed on the UI thread only
-        .launch
+      check(email.now, password.now).either.launchThen(finished)
     }
 
   private def finished(answer: Either[String, Unit]): Unit = {

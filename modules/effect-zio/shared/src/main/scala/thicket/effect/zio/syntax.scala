@@ -119,7 +119,26 @@ extension [R, E, A](effect: ZIO[R, E, A]) {
     rt:      UiRuntime[R],
     owner:   Owner,
     present: ErrorPresenter[E]
-  ): Unit = {
+  ): Unit = launchThen(_ => ())
+
+  /** Runs `effect`, then `done` with its result on the UI thread, where it may change signals. Not if the user has left
+    * the screen by then. A typed failure goes to the [[ErrorPresenter]], as with [[launch]]; to have both in one place,
+    * use `either`, which needs none:
+    *
+    * {{{
+    * fetch.either.launchThen {
+    *   case Right(meals) => all.set(meals)
+    *   case Left(why)    => problem.set(why)
+    * }
+    * }}}
+    */
+  def launchThen(
+    done: A => Unit
+  )(using
+    rt:      UiRuntime[R],
+    owner:   Owner,
+    present: ErrorPresenter[E]
+  ): Unit =
     forkOwned(
       rt,
       effect.foldCause(
@@ -128,10 +147,9 @@ extension [R, E, A](effect: ZIO[R, E, A]) {
             case Some(e) => deliver(owner)(present.show(e))
             case None    => reportDefect(owner, cause)
           },
-        _ => ()
+        a => deliver(owner)(done(a))
       )
     )
-  }
 
 }
 
