@@ -1289,7 +1289,7 @@ object GalleryGtk {
         val failed = results.filterNot(_.passed).map(_.name).toSet
         check(
           s"JDBC conformance on the Scala Native driver: ${results.size} checks, only the known upstream defects fail",
-          results.size >= 17 && failed == JdbcConformance.knownNativeFailures,
+          results.size >= 27 && failed == JdbcConformance.knownNativeFailures,
           results.filterNot(_.passed).map(r => s"${r.name}: ${r.detail}").mkString("; ")
         )
         val magnum = MagnumChecks.run(Sqlite.dataSource(dirs, "magnum-checks.db")(using NativeSqlite.driver))
@@ -1453,6 +1453,7 @@ object GalleryGtk {
         check(name, shown.startsWith(want), shown.take(want.length + 1).toString)
         next
       }
+    entriesBefore = GtkInspect.rendererEntries
     Gallery.currentNav.foreach(_.push(Gallery.Route.Sections))
     step(
       "a list with sections shows a heading before each one's rows",
@@ -1528,6 +1529,9 @@ object GalleryGtk {
     }
   }
 
+  /** The renderer's table entries before the list with sections was opened. */
+  private var entriesBefore: Int = 0
+
   /** Ctrl+R, and the spinner over the list while it loads. */
   private def listRefresh(): Unit = {
     def root = GtkInspect.rootHandle
@@ -1571,6 +1575,11 @@ object GalleryGtk {
               GtkInspect.liveListBinders.toString
             )
             check("and its shortcut goes with it", !GtkInspect.pressShortcut(root, "<Control>r"))
+            check(
+              "and every renderer table entry the page had",
+              GtkInspect.rendererEntries == entriesBefore,
+              s"$entriesBefore before, ${GtkInspect.rendererEntries} after"
+            )
             finish()
           }
         }

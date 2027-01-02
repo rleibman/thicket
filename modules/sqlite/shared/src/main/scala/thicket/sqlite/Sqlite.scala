@@ -51,8 +51,17 @@ object SqliteDriver {
   * `Long`, `Double`, `Float`, `Boolean`, `Array[Byte]` and `setNull`, by index and by label, `wasNull`, `setAutoCommit`
   * / `commit` / `rollback`, and `close`. Scala Native's `java.sql` has no `getObject` and no metadata.
   *
-  * A connection is used from one thread at a time. Do database work off the UI thread — `ZIO.attemptBlocking`, or a
-  * thread of the app's own.
+  * **One statement per call.** Of a script with several, Android refuses all, and Linux, macOS and iOS run the first
+  * and say nothing.
+  *
+  * **Prepare a query again each time it runs.** On Linux, macOS and iOS the same prepared query run twice throws, or
+  * crashes the app if its rows were closed in between.
+  *
+  * **A commit that fails** is followed by `rollback`: on Android the transaction is already discarded by then.
+  *
+  * A connection is used from one thread at a time. One that wants to write while another does waits for it, for about
+  * three seconds. On Android a transaction keeps other writers waiting from its first statement, even one that only
+  * reads. Do database work off the UI thread — `ZIO.attemptBlocking`, or a thread of the app's own.
   */
 object Sqlite {
 

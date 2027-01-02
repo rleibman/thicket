@@ -56,14 +56,23 @@ object JdbcConformance {
     }
   }
 
-  /** The checks the Scala Native driver (`scala-native-jdbc-sqlite` 0.0.7) fails, measured 2026-10-22. 0.0.6 also
-    * failed three error checks — a failed plain `executeUpdate` and a failed bind were built as an `SQLException` and
-    * not thrown — which 0.0.7 fixes (lolgab/scala-native-jdbc#17).
+  /** The checks the Scala Native driver (`scala-native-jdbc-sqlite` 0.0.7) fails, measured 2026-10-22 and 2027-01-02.
+    * 0.0.6 also failed three error checks — a failed plain `executeUpdate` and a failed bind were built as an
+    * `SQLException` and not thrown — which 0.0.7 fixes (lolgab/scala-native-jdbc#17).
     */
   val knownNativeFailures: Set[String] = Set(
     // Not implemented (`???`) in 0.0.7; Magnum's insertAll, updateAll, deleteAll and iterator use them.
     "a batch runs each set of parameters (addBatch, executeBatch)",
-    "setFetchSize is accepted as a hint"
+    "setFetchSize is accepted as a hint",
+    "execute then getUpdateCount, and getMoreResults ends it",
+    // `execute` says true, and `getResultSet` is then null.
+    "execute of a PRAGMA that answers gives its row",
+    "a column is found by its label in any case",
+    // "API misuse" from the second run. Closing the first run's rows before it is worse: that frees the statement, and
+    // using it then crashes the process, so there is no check of it here.
+    "a prepared query can be run again with other parameters",
+    // It runs the first and says nothing about the rest.
+    "a second statement is run or refused, not dropped"
   )
 
   /** A check gets a connection to a new database, and a way to open a second connection to the same file. */
@@ -335,6 +344,187 @@ object JdbcConformance {
           val n = count(other, "meal")
           expect(n == 1, s"the other connection sees $n rows")
         } finally other.close()
+    },
+    "a damaged file is refused, and left as it was" -> {
+      (
+        c,
+        reopen
+      ) =>
+        meals(c)
+        val s = c.createStatement()
+        val file =
+          try {
+            val rs = s.executeQuery("pragma database_list")
+            rs.next()
+            Path.of(rs.getString(3))
+          } finally s.close()
+        c.close()
+        val damaged = Array.fill[Byte](Files.size(file).toInt)('x'.toByte)
+        Files.write(file, damaged)
+        val refused = throws {
+          val other = reopen()
+          try count(other, "meal")
+          finally other.close()
+        }
+        val kept = Files.exists(file) && java.util.Arrays.equals(Files.readAllBytes(file), damaged)
+        refused.flatMap(why => expect(kept, s"refused ($why), but the file was changed or deleted"))
+    },
+    "execute runs a WITH that writes, and says it gave no rows" -> {
+      (
+        c,
+        _
+      ) =>
+        meals(c)
+        val s = c.createStatement()
+        val rows = s.execute("with new(n) as (select 'a' union select 'b') insert into meal(name) select n from new")
+        s.close()
+        expect(!rows && count(c, "meal") == 2, s"gave rows: $rows, inserted ${count(c, "meal")}")
+    },
+    "execute of a PRAGMA that answers gives its row" -> {
+      (
+        c,
+        _
+      ) =>
+        val s = c.createStatement()
+        val rows = s.execute("pragma journal_mode = delete")
+        val mode = if rows then { val rs = s.getResultSet(); rs.next(); rs.getString(1) }
+        else "no rows"
+        s.close()
+        expect(mode == "delete", mode)
+    },
+    "a second statement is run or refused, not dropped" -> {
+      (
+        c,
+        _
+      ) =>
+        meals(c)
+        val s = c.createStatement()
+        val refused =
+          throws(s.executeUpdate("insert into meal(name) values ('a'); insert into meal(name) values ('b')"))
+        s.close()
+        val n = count(c, "meal")
+        expect(n == 2 || (refused.isRight && n == 0), s"refused: ${refused.isRight}, rows: $n")
+    },
+    "execute then getUpdateCount, and getMoreResults ends it" -> {
+      (
+        c,
+        _
+      ) =>
+        meals(c)
+        val p = c.prepareStatement("insert into meal(name) values (?)")
+        p.setString(1, "a")
+        val rows = p.execute()
+        val n = p.getUpdateCount()
+        val more = p.getMoreResults()
+        val after = p.getUpdateCount()
+        p.close()
+        expect(!rows && n == 1 && !more && after == -1, s"rows $rows, count $n, more $more, then $after")
+    },
+    "a prepared query can be run again with other parameters" -> {
+      (
+        c,
+        _
+      ) =>
+        meals(c)
+        val s = c.createStatement()
+        s.executeUpdate("insert into meal(name, kcal) values ('a', 1), ('b', 2)")
+        s.close()
+        val p = c.prepareStatement("select name from meal where kcal = ?")
+        val names = List(1, 2, 1).map { k =>
+          p.setInt(1, k)
+          val rs = p.executeQuery()
+          if rs.next() then rs.getString(1) else "none"
+        }
+        p.close()
+        expect(names == List("a", "b", "a"), names.toString)
+    },
+    "a column is found by its label in any case" -> {
+      (
+        c,
+        _
+      ) =>
+        meals(c)
+        val s = c.createStatement()
+        s.executeUpdate("insert into meal(name) values ('a')")
+        val rs = s.executeQuery("select name from meal")
+        rs.next()
+        val name = rs.getString("NAME")
+        s.close()
+        expect(name == "a", name)
+    },
+    "after a commit that fails, rollback and the next transaction work" -> {
+      (
+        c,
+        reopen
+      ) =>
+        val s = c.createStatement()
+        s.execute("pragma foreign_keys = on")
+        s.executeUpdate("create table parent(id integer primary key)")
+        s.executeUpdate("create table child(p integer references parent(id) deferrable initially deferred)")
+        c.setAutoCommit(false)
+        s.executeUpdate("insert into child values (1)")
+        val failed = throws(c.commit())
+        c.rollback()
+        s.executeUpdate("insert into parent values (7)")
+        c.commit()
+        c.setAutoCommit(true)
+        s.close()
+        val other = reopen()
+        val found =
+          try (count(other, "child"), count(other, "parent"))
+          finally other.close()
+        failed.flatMap(_ => expect(found == (0, 1), s"children and parents: $found"))
+    },
+    "a connection with auto-commit off locks nothing until it is used" -> {
+      (
+        c,
+        reopen
+      ) =>
+        meals(c)
+        c.setAutoCommit(false)
+        val s = c.createStatement()
+        s.executeUpdate("insert into meal(name) values ('first')")
+        c.commit()
+        val other = reopen()
+        try {
+          val o = other.createStatement()
+          o.executeUpdate("insert into meal(name) values ('second')")
+          o.close()
+        } finally other.close()
+        s.close()
+        c.setAutoCommit(true)
+        expect(count(c, "meal") == 2, s"rows: ${count(c, "meal")}")
+    },
+    "a second writer waits for the first" -> {
+      (
+        c,
+        reopen
+      ) =>
+        meals(c)
+        c.setAutoCommit(false)
+        val s = c.createStatement()
+        s.executeUpdate("insert into meal(name) values ('first')")
+        @volatile var second: Either[String, String] = Left("it never ran")
+        val writer = new Thread(() =>
+          second =
+            try {
+              val other = reopen()
+              try {
+                val o = other.createStatement()
+                o.executeUpdate("insert into meal(name) values ('second')")
+                o.close()
+                Right("ok")
+              } finally other.close()
+            } catch { case e: Throwable => Left(s"${e.getClass.getSimpleName}: ${e.getMessage}") }
+        )
+        writer.start()
+        Thread.sleep(300)
+        val waited = writer.isAlive
+        c.commit()
+        writer.join()
+        c.setAutoCommit(true)
+        s.close()
+        second.flatMap(_ => expect(waited && count(c, "meal") == 2, s"waited: $waited, rows: ${count(c, "meal")}"))
     },
     "a constraint violated by a PreparedStatement throws" -> {
       (

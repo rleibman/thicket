@@ -664,7 +664,7 @@ object GallerySelfTest {
               val results = JdbcConformance.run(AndroidSqlite.driver, storage.dirs.temp.resolve("conformance"))
               check(
                 s"JDBC conformance on Thicket's Android driver: all ${results.size} checks pass",
-                results.size >= 17 && results.forall(_.passed),
+                results.size >= 27 && results.forall(_.passed),
                 results.filterNot(_.passed).map(r => s"${r.name}: ${r.detail}").mkString("; ")
               )
               // getObject / setObject: what a library mapping `Any` uses. Android-only, because Scala Native's

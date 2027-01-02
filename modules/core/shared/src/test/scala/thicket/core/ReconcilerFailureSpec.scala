@@ -81,6 +81,165 @@ object ReconcilerFailureSpec extends ZIOSpecDefault {
         o.dispose()
         chk.result
       },
+      test(
+        "a region directly in a region is placed after what is before it now, not what was there when it was mounted"
+      ) {
+        val chk = Checks()
+        val o = Owner(); given Owner = o
+        val r = TestRenderer()
+        val (a, c, b) = (Var(true), Var(true), Var(false))
+        val m = Reconciler.mount(r, Column()(Show(a)(Label("A")), Show(c)(Show(b)(Label("B"))), Label("end")))
+        def shown = r.childrenOf(m.handle).map(r.text)
+        a.set(false)
+        b.set(true)
+        chk.eq(shown, Seq("B", "end"), "what was before it is gone")
+        b.set(false)
+        a.set(true)
+        b.set(true)
+        chk.eq(shown, Seq("A", "B", "end"), "what is before it came later")
+        o.dispose()
+        chk.result
+      },
+      test("a row that shows its content later does so in its own place, whatever happened to the rows before it") {
+        val chk = Checks()
+        val o = Owner(); given Owner = o
+        val r = TestRenderer()
+        val open = Map.from((1 to 4).map(_ -> Var(false)))
+        val items = Var(Seq(1, 2, 3))
+        val m = Reconciler.mount(
+          r,
+          Column()(Label("start"), ForEach(items, key = (i: Int) => i)(i => Show(open(i.now))(Label(i.now.toString))))
+        )
+        def shown = r.childrenOf(m.handle).map(r.text).mkString(" ")
+        open(1).set(true)
+        open(3).set(true)
+        chk.eq(shown, "start 1 3")
+        open(2).set(true)
+        chk.eq(shown, "start 1 2 3")
+        open(2).set(false)
+        items.set(Seq(2, 3))
+        open(2).set(true)
+        chk.eq(shown, "start 2 3", "the row before it was removed")
+        open(3).set(false)
+        items.set(Seq(3, 2))
+        open(3).set(true)
+        chk.eq(shown, "start 3 2", "the rows changed places")
+        items.set(Seq(3, 1, 2))
+        open(1).set(false)
+        open(1).set(true)
+        chk.eq(shown, "start 3 1 2", "a row was added between")
+        m.dispose()
+        o.dispose()
+        chk.eq(r.nodes.size, 0)
+        chk.result
+      },
+      test("a row appended after one that shows nothing goes to the end") {
+        val chk = Checks()
+        val o = Owner(); given Owner = o
+        val r = TestRenderer()
+        val items = Var(Seq(1, 2, 3))
+        val m =
+          Reconciler.mount(
+            r,
+            Column()(ForEach(items, key = (i: Int) => i)(i => Show(i.map(_ != 3))(Label(i.map(_.toString)))))
+          )
+        items.set(Seq(1, 2, 3, 4))
+        chk.eq(r.childrenOf(m.handle).map(r.text), Seq("1", "2", "4"))
+        o.dispose()
+        chk.result
+      },
+      test("a throw while appending leaves no row behind, and stops what the failed row had started") {
+        val chk = Checks()
+        val o = Owner(); given Owner = o
+        val r = TestRenderer()
+        val items = Var(Seq(1, 2, 3))
+        val source = Var(0)
+        var runs = 0
+        val m = Reconciler.mount(
+          r,
+          Column()(ForEach(items, key = (i: Int) => i) { i =>
+            if i.now != 99 then Label(i.map(_.toString))
+            else
+              Fragment(
+                Label(source.map { n => runs += 1; n.toString }),
+                ForEach(Var(Seq(1)), key = (n: Int) => n)(_ => sys.error("bad row"))
+              )
+          })
+        )
+        def shown = r.childrenOf(m.handle).map(r.text)
+        val thrown =
+          try { items.set(Seq(1, 2, 3, 4, 99)); None }
+          catch { case e: Throwable => Some(e) }
+        chk.yes(thrown.exists(_.getMessage == "bad row"), thrown.toString)
+        items.set(Seq(1, 2, 3, 4))
+        chk.eq(shown, Seq("1", "2", "3", "4"))
+        val before = runs
+        source.set(1)
+        chk.yes(before > 0 && runs == before, s"the failed row's label still followed its signal: $before, then $runs")
+        m.dispose()
+        chk.eq(r.nodes.size, 0)
+        o.dispose()
+        chk.result
+      },
+      test("a row that fails half way leaves none of its widgets, in a Fragment or in a container") {
+        val chk = Checks()
+        val o = Owner(); given Owner = o
+        val r = TestRenderer()
+        val items = Var(Seq(1))
+        val m = Reconciler.mount(
+          r,
+          Column()(
+            ForEach(items, key = (i: Int) => i)(i =>
+              Fragment(
+                Label("before"),
+                Column()(Label("in"), Show(i.map(_ > 0))(if i.now == 1 then Label("fine") else sys.error("bad row")))
+              )
+            )
+          )
+        )
+        val (widgets, shown) = (r.nodes.size, r.childrenOf(m.handle))
+        val thrown =
+          try { items.set(Seq(1, 99)); None }
+          catch { case e: Throwable => Some(e) }
+        chk.yes(thrown.exists(_.getMessage == "bad row"), thrown.toString)
+        chk.eq(r.childrenOf(m.handle), shown)
+        chk.eq(r.nodes.size, widgets)
+        m.dispose()
+        o.dispose()
+        chk.eq(r.nodes.size, 0)
+        val twice = r.destroyed.groupBy(identity).collect { case (h, hs) if hs.size > 1 => h }
+        chk.eq(twice.toList, Nil, "every handle destroyed once")
+        chk.result
+      },
+      test("a widget whose first value fails is not left behind, nor is a list's") {
+        val chk = Checks()
+        val o = Owner(); given Owner = o
+        val r = TestRenderer()
+        r.virtualising = true
+        val items = Var(Seq(1))
+        val bad = Var(0).map(_ => sys.error("bad value"): String)
+        val m = Reconciler.mount(
+          r,
+          Column()(ForEach(items, key = (i: Int) => i) {
+            case i if i.now == 1 => Label("fine")
+            case i if i.now == 2 => Label(bad)
+            case _               =>
+              LazyColumn(Var(Seq(1)).map(_ => sys.error("bad value"): Seq[Int]), key = (i: Int) => i)(_ => Label(""))
+          })
+        )
+        val widgets = r.nodes.size
+        def fails(wanted: Seq[Int]) =
+          try { items.set(wanted); "nothing thrown" }
+          catch { case e: Throwable => e.getMessage }
+        chk.eq(fails(Seq(1, 2)), "bad value")
+        chk.eq(r.nodes.size, widgets, "the label")
+        chk.eq(fails(Seq(1, 3)), "bad value")
+        chk.eq(r.nodes.size, widgets, "the list")
+        m.dispose()
+        o.dispose()
+        chk.eq(r.nodes.size, 0)
+        chk.result
+      },
       test("disposing a mounted tree twice destroys it once") {
         val chk = Checks()
         val o = Owner(); given Owner = o

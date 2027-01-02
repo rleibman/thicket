@@ -289,7 +289,12 @@ final private[thicket] class TestRenderer extends Renderer {
         // Appending is the overwhelmingly common case — mounting a list is n appends —
         // and `indexOf` would make that O(n^2). Check the tail first.
         if kids.nonEmpty && kids.last == a then kids.append(child)
-        else kids.insert(kids.indexOf(a) + 1, child)
+        else {
+          // A toolkit is handed a pointer here, and a widget that is gone is a crash there.
+          val at = kids.indexOf(a)
+          if at < 0 then throw new IllegalStateException(s"insertAfter: $a is not a child of $parent")
+          kids.insert(at + 1, child)
+        }
     }
   }
 

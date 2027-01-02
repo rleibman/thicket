@@ -16,12 +16,19 @@
 
 package thicket.sqlite.android
 
-import android.database.{Cursor, DatabaseUtils, MatrixCursor}
-import android.database.sqlite.{SQLiteCursor, SQLiteCursorDriver, SQLiteDatabase, SQLiteProgram, SQLiteQuery}
-import thicket.sqlite.SqliteDriver
+import android.database.{Cursor, DatabaseErrorHandler, DatabaseUtils, MatrixCursor}
+import android.database.sqlite.{
+  SQLiteCursor,
+  SQLiteCursorDriver,
+  SQLiteDatabase,
+  SQLiteProgram,
+  SQLiteQuery,
+  SQLiteStatement
+}
+import thicket.sqlite.{SqlText, SqliteDriver}
 
 import java.sql.{Connection, ResultSet, ResultSetMetaData, SQLException, Statement}
-import java.util.Properties
+import java.util.{Locale, Properties}
 
 /** SQLite on Android through JDBC, over the platform's own `android.database.sqlite` (`docs/16-device-services.md`
   * §16.5): no SQLite of its own in the APK, and no maintained third-party driver to depend on.
@@ -38,19 +45,27 @@ object AndroidSqlite {
 
 }
 
-/** Turns Android's unchecked `android.database.SQLException` (and a bad bind's `IllegalArgumentException`) into JDBC's
-  * checked `java.sql.SQLException`, which is what JDBC callers catch.
+/** Turns Android's unchecked `android.database.SQLException`, a bad bind's `IllegalArgumentException` and a misplaced
+  * transaction's `IllegalStateException` into JDBC's checked `java.sql.SQLException`, which is what JDBC callers catch.
   */
 private def jdbc[A](body: => A): A =
   try body
   catch {
     case e: android.database.SQLException => throw new SQLException(e.getMessage, e)
     case e: IllegalArgumentException      => throw new SQLException(e.getMessage, e)
+    case e: IllegalStateException         => throw new SQLException(e.getMessage, e)
   }
 
 final private[thicket] class AndroidSqliteDriver extends UnsupportedDriver {
 
   private val prefix = "jdbc:sqlite:"
+
+  /** Android's own handler deletes a database it finds damaged, and the app goes on with an empty one. This one leaves
+    * the file as it is: the error reaches the app as an `SQLException`, as on every other platform.
+    */
+  private val keepDamaged: DatabaseErrorHandler = new DatabaseErrorHandler {
+    override def onCorruption(db: SQLiteDatabase): Unit = ()
+  }
 
   override def acceptsURL(url: String): Boolean = url != null && url.startsWith(prefix)
 
@@ -64,7 +79,7 @@ final private[thicket] class AndroidSqliteDriver extends UnsupportedDriver {
       jdbc {
         url.substring(prefix.length) match {
           case ":memory:" | "" => AndroidConnection(SQLiteDatabase.create(null))
-          case path            => AndroidConnection(SQLiteDatabase.openOrCreateDatabase(path, null))
+          case path            => AndroidConnection(SQLiteDatabase.openOrCreateDatabase(path, null, keepDamaged))
         }
       }
 
@@ -103,31 +118,47 @@ final private[thicket] class AndroidConnection(private[android] val db: SQLiteDa
 
   override def getAutoCommit(): Boolean = autoCommit
 
-  override def setAutoCommit(on: Boolean): Unit =
-    jdbc {
-      if on != autoCommit then {
-        if on then {
-          db.setTransactionSuccessful()
-          db.endTransaction()
-        } else db.beginTransaction()
-        autoCommit = on
-      }
+  /** With auto-commit off, a transaction begins with the first statement and not before, as in SQLite itself. Begun at
+    * once, and again after each commit, it locked every other connection out for as long as this one was open.
+    */
+  private var begun = false
+
+  private[android] def begin(): Unit =
+    if !autoCommit && !begun then {
+      // The other kind keeps readers out as well.
+      db.beginTransactionNonExclusive()
+      begun = true
     }
 
-  override def commit(): Unit =
+  override def setAutoCommit(on: Boolean): Unit =
     jdbc {
-      if !autoCommit then {
-        db.setTransactionSuccessful()
-        db.endTransaction()
-        db.beginTransaction()
+      if on then commitOpen()
+      autoCommit = on
+    }
+
+  override def commit(): Unit = jdbc(commitOpen())
+
+  /** A commit that fails, on a deferred foreign key for one, discards the transaction. */
+  private def commitOpen(): Unit =
+    if begun then {
+      db.setTransactionSuccessful()
+      begun = false
+      try db.endTransaction()
+      catch {
+        case e: Throwable =>
+          // Android has now forgotten the transaction, but SQLite still has it open. Android reads the first three
+          // letters and would refuse a plain ROLLBACK; SQLite skips an empty statement.
+          try db.execSQL(";ROLLBACK")
+          catch { case more: android.database.SQLException => e.addSuppressed(more) }
+          throw e
       }
     }
 
   override def rollback(): Unit =
     jdbc {
-      if !autoCommit then {
+      if begun then {
         db.endTransaction()
-        db.beginTransaction()
+        begun = false
       }
     }
 
@@ -135,7 +166,8 @@ final private[thicket] class AndroidConnection(private[android] val db: SQLiteDa
   override def close(): Unit =
     jdbc {
       if db.isOpen then {
-        if !autoCommit && db.inTransaction then db.endTransaction()
+        if begun && db.inTransaction then db.endTransaction()
+        begun = false
         db.close()
       }
     }
@@ -149,6 +181,53 @@ final private[thicket] class AndroidConnection(private[android] val db: SQLiteDa
     val s = db.compileStatement("select last_insert_rowid()")
     try s.simpleQueryForLong()
     finally s.close()
+  }
+
+  /** Android compiles the first statement and says nothing about the rest. */
+  private def single(sql: String): String =
+    if SqlText.hasSecondStatement(sql) then
+      throw new SQLException("only one statement at a time: run each of these with its own call")
+    else sql
+
+  private[android] def compile(sql: String): SQLiteStatement = jdbc(db.compileStatement(single(sql)))
+
+  /** Whether `sql` gives rows, which SQLite knows once it is compiled. Going by the first word is wrong for a `WITH`
+    * that writes and for most `PRAGMA`s. Opening a cursor compiles the query and doesn't run it.
+    */
+  private[android] def returnsRows(sql: String): Boolean =
+    DatabaseUtils.getSqlStatementType(sql) == DatabaseUtils.STATEMENT_SELECT || {
+      val c = query(sql, Nil)
+      try c.getColumnCount > 0
+      finally c.close()
+    }
+
+  /** The rows of `sql`, for `executeQuery`. Android runs a query when it is first read, so one that isn't a `SELECT`,
+    * and may change something, is read at once.
+    */
+  private[android] def rows(
+    sql:    String,
+    params: Seq[Param]
+  ): ResultSet = {
+    jdbc(begin())
+    val c = query(sql, params)
+    try
+      if c.getColumnCount == 0 then throw new SQLException("this statement gives no rows: use executeUpdate")
+      else if DatabaseUtils.getSqlStatementType(sql) != DatabaseUtils.STATEMENT_SELECT then {
+        val _ = jdbc(c.getCount)
+      }
+    catch {
+      case e: Throwable =>
+        c.close()
+        throw e
+    }
+    AndroidResultSet(c)
+  }
+
+  /** The id of the row just inserted, as `getGeneratedKeys` gives it. */
+  private[android] def insertedKey(): ResultSet = {
+    val c = MatrixCursor(Array("last_insert_rowid()"))
+    c.addRow(Array[AnyRef](java.lang.Long.valueOf(lastInsertRowid())))
+    AndroidResultSet(c)
   }
 
   /** A query with typed parameters. `rawQuery` binds strings only, so the parameters are bound on the `SQLiteQuery`
@@ -170,7 +249,7 @@ final private[thicket] class AndroidConnection(private[android] val db: SQLiteDa
           new SQLiteCursor(driver, table, q)
         }
       }
-      db.rawQueryWithFactory(factory, sql, null, null)
+      db.rawQueryWithFactory(factory, single(sql), null, null)
     }
 
 }
@@ -227,9 +306,16 @@ private[thicket] class AndroidStatement(conn: AndroidConnection) extends Unsuppo
 
   override def executeQuery(sql: String): ResultSet = {
     check()
-    current = AndroidResultSet(conn.query(sql, Nil))
-    updateCount = -1
+    closeCurrent()
+    current = conn.rows(sql, Nil)
     current
+  }
+
+  /** Running a statement again closes the rows it gave before, as JDBC says. They would keep their memory otherwise. */
+  private def closeCurrent(): Unit = {
+    Option(current).foreach(_.close())
+    current = null
+    updateCount = -1
   }
 
   override def executeUpdate(sql: String): Int = executeUpdate(sql, Statement.NO_GENERATED_KEYS)
@@ -240,29 +326,31 @@ private[thicket] class AndroidStatement(conn: AndroidConnection) extends Unsuppo
   ): Int =
     jdbc {
       check()
-      val s = conn.db.compileStatement(sql)
+      closeCurrent()
+      val s = conn.compile(sql)
       val n =
-        try s.executeUpdateDelete()
-        finally s.close()
-      if autoGeneratedKeys == Statement.RETURN_GENERATED_KEYS then generated = keys()
-      current = null
+        try {
+          conn.begin()
+          s.executeUpdateDelete()
+        } finally s.close()
+      if autoGeneratedKeys == Statement.RETURN_GENERATED_KEYS then generated = conn.insertedKey()
       updateCount = n
       n
     }
 
-  /** `true` for a statement that returns rows: Android's own classification, plus `WITH`, which it calls "other". */
-  override def execute(sql: String): Boolean =
-    if returnsRows(sql) then {
-      executeQuery(sql)
-      true
-    } else {
-      executeUpdate(sql)
-      false
-    }
+  override def execute(sql: String): Boolean = {
+    check()
+    val rows = conn.returnsRows(sql)
+    if rows then executeQuery(sql) else executeUpdate(sql)
+    rows
+  }
 
   override def getResultSet():   ResultSet = current
   override def getUpdateCount(): Int = updateCount
-  override def getMoreResults(): Boolean = false
+  override def getMoreResults(): Boolean = {
+    closeCurrent()
+    false
+  }
 
   // A hint, which a cursor over a local database has no use for: it reads rows as it is moved.
   override def setFetchSize(rows: Int): Unit = ()
@@ -280,16 +368,6 @@ private[thicket] class AndroidStatement(conn: AndroidConnection) extends Unsuppo
 
   override def isClosed(): Boolean = closed
 
-  protected def keys(): ResultSet = {
-    val c = MatrixCursor(Array("last_insert_rowid()"))
-    c.addRow(Array[AnyRef](java.lang.Long.valueOf(conn.lastInsertRowid())))
-    AndroidResultSet(c)
-  }
-
-  protected def returnsRows(sql: String): Boolean =
-    DatabaseUtils.getSqlStatementType(sql) == DatabaseUtils.STATEMENT_SELECT ||
-      sql.trim.toLowerCase.startsWith("with")
-
 }
 
 /** Compiled when it is created, so invalid SQL fails at `prepareStatement` and a parameter index that does not exist
@@ -301,11 +379,20 @@ final private[thicket] class AndroidPreparedStatement(
   generatedKeys: Boolean
 ) extends UnsupportedPreparedStatement {
 
-  private val compiled = jdbc(conn.db.compileStatement(sql))
+  private val compiled = conn.compile(sql)
+  lazy private val returnsRows = conn.returnsRows(sql)
   private var params = Vector.empty[Param]
   private var closed = false
-  private var current:   ResultSet = null
+  private var current: ResultSet = null
+  private var updateCount = -1
   private var generated: ResultSet = null
+
+  private def startAgain(): Unit = {
+    if closed then throw new SQLException("statement is closed")
+    Option(current).foreach(_.close())
+    current = null
+    updateCount = -1
+  }
 
   private def set(
     index: Int,
@@ -400,6 +487,7 @@ final private[thicket] class AndroidPreparedStatement(
   override def executeBatch(): Array[Int] =
     jdbc {
       if closed then throw new SQLException("statement is closed")
+      conn.begin()
       try
         batch.map { ps =>
           compiled.clearBindings()
@@ -414,33 +502,32 @@ final private[thicket] class AndroidPreparedStatement(
     }
 
   override def executeQuery(): ResultSet = {
-    if closed then throw new SQLException("statement is closed")
-    current = AndroidResultSet(conn.query(sql, params))
+    startAgain()
+    current = conn.rows(sql, params)
     current
   }
 
   override def executeUpdate(): Int =
     jdbc {
-      if closed then throw new SQLException("statement is closed")
+      startAgain()
+      conn.begin()
       val n = compiled.executeUpdateDelete()
-      if generatedKeys then {
-        val c = MatrixCursor(Array("last_insert_rowid()"))
-        c.addRow(Array[AnyRef](java.lang.Long.valueOf(conn.lastInsertRowid())))
-        generated = AndroidResultSet(c)
-      }
+      if generatedKeys then generated = conn.insertedKey()
+      updateCount = n
       n
     }
 
-  override def execute(): Boolean =
-    if DatabaseUtils.getSqlStatementType(sql) == DatabaseUtils.STATEMENT_SELECT ||
-      sql.trim.toLowerCase.startsWith("with")
-    then {
-      executeQuery()
-      true
-    } else {
-      executeUpdate()
-      false
-    }
+  override def execute(): Boolean = {
+    if returnsRows then executeQuery() else executeUpdate()
+    returnsRows
+  }
+
+  override def getUpdateCount(): Int = updateCount
+
+  override def getMoreResults(): Boolean = {
+    startAgain()
+    false
+  }
 
   override def getGeneratedKeys(): ResultSet =
     Option(generated).getOrElse(AndroidResultSet(MatrixCursor(Array("last_insert_rowid()"))))
@@ -471,10 +558,17 @@ final private[thicket] class AndroidResultSet(cursor: Cursor) extends Unsupporte
 
   override def wasNull(): Boolean = lastNull
 
+  // Once per result, not once per value read. The first of two columns with one name, as JDBC says.
+  lazy private val columns: Map[String, Int] =
+    cursor.getColumnNames.toSeq.zipWithIndex.reverse.map {
+      (
+        name,
+        i
+      ) => name.toLowerCase(Locale.ROOT) -> (i + 1)
+    }.toMap
+
   override def findColumn(label: String): Int =
-    (0 until cursor.getColumnCount).find(i => cursor.getColumnName(i).equalsIgnoreCase(label)).map(_ + 1).getOrElse {
-      throw new SQLException(s"no column '$label'")
-    }
+    columns.getOrElse(label.toLowerCase(Locale.ROOT), throw new SQLException(s"no column '$label'"))
 
   private def col(i: Int): Int = {
     if i < 1 || i > cursor.getColumnCount then
