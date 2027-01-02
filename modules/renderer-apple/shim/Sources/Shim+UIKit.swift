@@ -525,20 +525,18 @@ private protocol KeyboardInput: UIView {
 extension UITextField: KeyboardInput {}
 extension UITextView: KeyboardInput {}
 
-/// `Alignment` as UIKit draws it. Start is `.natural`, which UIKit resolves against the view's
-/// effective layout direction whenever it draws. End has no such value, so a `TextLabel`
-/// resolves it again as it lays out; a field resolves it when it is set. `.left`/`.right`,
-/// as before #75, put Start text on the left under Arabic or Hebrew.
+/// `Alignment` as UIKit draws it, for the direction the view has now: a `TextLabel` resolves it
+/// again as it lays out, a field only when it is set. Start is not `.natural`, which does not
+/// follow a direction that comes from the traits (#215); a field, set once, keeps that.
 private func resolvedAlignment(_ align: Int32, _ v: UIView) -> NSTextAlignment {
   switch align {
   case 1: return .center
   case 2: return v.effectiveUserInterfaceLayoutDirection == .rightToLeft ? .left : .right
-  default: return .natural
+  default: return v.effectiveUserInterfaceLayoutDirection == .rightToLeft ? .right : .left
   }
 }
 
-/// A Label: a `UILabel` that remembers its `Alignment`, so End follows the layout direction
-/// the way Start's `.natural` does.
+/// A Label: a `UILabel` that remembers its `Alignment`, so Start and End follow the layout direction.
 private final class TextLabel: UILabel {
   var logicalAlign: Int32 = 0
   override func layoutSubviews() {
@@ -2212,7 +2210,7 @@ public func sui_set_align(_ h: UnsafeMutableRawPointer, _ align: Int32) {
     l.logicalAlign = align
     l.textAlignment = l.thicketAlignment
   case let l as UILabel: l.textAlignment = resolvedAlignment(align, l)
-  case let f as UITextField: f.textAlignment = resolvedAlignment(align, f)
+  case let f as UITextField: f.textAlignment = align == 0 ? .natural : resolvedAlignment(align, f)
   default: break
   }
 }
@@ -3470,7 +3468,13 @@ public func sui_perform_tap(_ h: UnsafeMutableRawPointer) -> Int32 {
 @_cdecl("sui_set_layout_direction")
 public func sui_set_layout_direction(_ h: UnsafeMutableRawPointer, _ rtl: Int32) {
   let v = view(h)
-  v.semanticContentAttribute = rtl != 0 ? .forceRightToLeft : .unspecified
+  // By its traits, as iOS hands a direction down: text aligned `.natural` ignores that one (#215).
+  if rtl != 0 {
+    v.traitOverrides.layoutDirection = .rightToLeft
+  } else if v.traitOverrides.contains(UITraitLayoutDirection.self) {
+    v.traitOverrides.remove(UITraitLayoutDirection.self)
+  }
+  v.updateTraitsIfNeeded()
   v.setNeedsLayout()
   v.layoutIfNeeded()
   v.setNeedsDisplay()

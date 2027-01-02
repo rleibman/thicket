@@ -62,6 +62,8 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
   With it, the gaps in a `Row` and a `Grid` are mirrored too.
 - **On iPhone, labels and text fields follow the text size** while the app is open, as buttons already did, and a text
   field uses the system's body text size.
+- **On iPhone, a label aligned to the start follows a direction that changes while the app runs** (#215). It stayed on
+  the left, while one aligned to the end moved.
 
 ### Fixed on Android
 
