@@ -76,10 +76,13 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 - **A row added to a `ForEach` after one that shows nothing** went to the top. It goes to the end.
 - **A row that fails while it is being added** no longer leaves parts of itself on the screen.
 - **The rows of a `LazyColumn` inside `Provide`** use that theme. They had the app's.
+- **Leaving a screen with a `TabView`** no longer calls its `onSelect`, which changed the app's own selection.
 
 ### Fixed on Linux
 
 - **Leaving a screen with a `LazyColumn`** left a reference to it behind, which could crash the app later.
+- **A `Grid` with many cells** is built and taken down in time that grows with their number, not its square.
+- **Each `Alert`** left a little memory behind.
 
 ### Fixed on Android
 

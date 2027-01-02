@@ -950,7 +950,7 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
   }
 
   /** TabView and Tab, kept in their own class; see `AndroidTabs`. */
-  lazy private val tabs = AndroidTabs(context, dp, colourAttr, iconDrawable)
+  lazy private val tabs = AndroidTabs(context, dp, colourAttr, iconDrawable, [V] => () => perView[View, V])
 
   private val platformViews = AndroidPlatformViews(context, perView)
 

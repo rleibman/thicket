@@ -116,6 +116,9 @@ object GtkInspect {
     */
   def liveCallbacks: Int = Handles.liveCount
 
+  /** The app's renderer, for mounting a tree beside the app's. */
+  def renderer: GtkRenderer = GtkApp.liveRenderer
+
   /** Entries across the renderer's per-handle tables; must come back down when widgets are destroyed. */
   def rendererEntries: Int = GtkApp.liveRenderer.tableEntries
 

@@ -224,7 +224,8 @@ private[thicket] object Slot {
     val statics = w.attrs.collect { case Attr.Static(p) => p }
     val handle = renderer.create(w.kind, statics)
     val children = mutable.ArrayBuffer.empty[Slot[H]]
-    orLeaveToOwner(WidgetSlot(renderer, handle, children.toVector)) {
+    val tellsSelection = w.kind == WidgetKind.TabView
+    orLeaveToOwner(WidgetSlot(renderer, handle, children.toVector, tellsSelection)) {
       bindReactive(renderer, handle, w.attrs)
       mountChildren(renderer, w.children, handle, children)
       // A presented kind is shown over the app rather than attached to a parent — see
@@ -233,7 +234,7 @@ private[thicket] object Slot {
       if w.kind.presented then renderer.present(handle)
       else parent.foreach(p => renderer.insertAfter(p, handle, anchor()))
     }
-    WidgetSlot(renderer, handle, children.toVector, presented = w.kind.presented)
+    WidgetSlot(renderer, handle, children.toVector, tellsSelection, presented = w.kind.presented)
   }
 
   /** One effect per reactive attribute, writing its prop to `handle` when it changes. */
@@ -374,7 +375,9 @@ final private class WidgetSlot[H](
   renderer:     Renderer { type Handle = H },
   val handle:   H,
   val children: Vector[Slot[H]],
-  presented:    Boolean = false
+  /** Losing a child may change what it has selected, which it tells the app: a `TabView`. */
+  tellsSelection: Boolean,
+  presented:      Boolean = false
 ) extends Slot[H] {
 
   // Empty when presented: see Slot.handles. The widget exists and is owned, but it is not
@@ -388,7 +391,11 @@ final private class WidgetSlot[H](
   def dispose(): Unit =
     if !disposed then {
       disposed = true
-      children.foreach(_.dispose())
+      // Its tabs go one by one, and each time another is shown. That is not the user choosing, so the app's own
+      // selection has to stay what it was.
+      if tellsSelection then renderer.update(handle, Seq(Prop.OnSelect(_ => ())))
+      // Last to first: a container that places what comes after the one removed then has nothing to place.
+      children.reverseIterator.foreach(_.dispose())
       // A presented widget is dismissed before it is destroyed. `destroy` detaches, and a
       // presented widget was never attached — so without this the alert would be freed while
       // still on screen.
@@ -519,7 +526,7 @@ final private class FragmentSlot[H](val slots: Vector[Slot[H]]) extends Slot[H] 
 
   def handles:               Vector[H] = slots.flatMap(_.handles)
   override def ownedHandles: Vector[H] = slots.flatMap(_.ownedHandles)
-  def dispose():             Unit = slots.foreach(_.dispose())
+  def dispose():             Unit = slots.reverseIterator.foreach(_.dispose())
 
 }
 
@@ -602,7 +609,7 @@ final private class RegionSlot[H](
   }
 
   def dispose(): Unit = {
-    entries.foreach(disposeEntry)
+    entries.reverseIterator.foreach(disposeEntry)
     entries = Vector.empty
   }
 

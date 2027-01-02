@@ -310,8 +310,25 @@ final private[thicket] class TestRenderer extends Renderer {
   def destroy(handle: Handle): Unit = {
     opCount += 1
     destroyed = handle :: destroyed
+    val tabs = nodes.valuesIterator.find(n => n.kind == WidgetKind.TabView && n.children.contains(handle))
+    val before = tabs.map(_.children.toVector)
     nodes.valuesIterator.foreach(n => n.children.subtractOne(handle))
     val _ = nodes.remove(handle)
+    for view <- tabs; had <- before do tabGone(view, had)
+  }
+
+  /** As on every platform: the tab on screen stays there, and the app hears it if that one now has another index. */
+  private def tabGone(
+    view: Node,
+    had:  Vector[Handle]
+  ): Unit = {
+    val shown = view.nums.get("selected").map(_.toInt).getOrElse(-1)
+    val left = view.children.toVector
+    TabSelection.afterChange(left, had.lift(shown).filter(left.contains), shown) match {
+      case (now, tell) =>
+        view.nums("selected") = now.toDouble
+        if tell then view.onSelect.foreach(_(now))
+    }
   }
 
   def runOnUiThread(f: () => Unit): Unit = f()

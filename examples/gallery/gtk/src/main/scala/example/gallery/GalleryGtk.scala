@@ -558,6 +558,16 @@ object GalleryGtk {
     // TabView: an AdwViewStack with an AdwViewSwitcherBar. The pages carry the titles and the
     // mapped icons; every tab's content is mounted; and a tab is switched the way a user does,
     // by clicking the switcher bar's own button.
+    {
+      val entries = GtkInspect.rendererEntries
+      val heard = Gallery.heardFromTabsLeaving(GtkInspect.renderer)
+      check("leaving a screen with tabs doesn't change the app's tab", heard == Nil, s"heard ${heard.reverse}")
+      check(
+        "and leaves nothing in the renderer's tables",
+        GtkInspect.rendererEntries == entries,
+        s"$entries before, ${GtkInspect.rendererEntries} after"
+      )
+    }
     val viewStacks = GtkInspect.findAll(root)(GtkInspect.isViewStack)
     check(
       "one AdwViewStack, with a switcher bar beside it",
