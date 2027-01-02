@@ -223,16 +223,17 @@ private[thicket] object Slot {
   ): Slot[H] = {
     val statics = w.attrs.collect { case Attr.Static(p) => p }
     val handle = renderer.create(w.kind, statics)
-    bindReactive(renderer, handle, w.attrs)
-
-    val children =
-      mountChildren(renderer, w.children, handle)(built => WidgetSlot(renderer, handle, built, presented = false))
-    // A presented kind is shown over the app rather than attached to a parent — see
-    // WidgetKind.presented. Mounting is what presents it, so `Show(flag)(Alert(...))` is
-    // the whole of opening and closing one.
-    if w.kind.presented then renderer.present(handle)
-    else parent.foreach(p => renderer.insertAfter(p, handle, anchor()))
-    WidgetSlot(renderer, handle, children, presented = w.kind.presented)
+    val children = mutable.ArrayBuffer.empty[Slot[H]]
+    orLeaveToOwner(WidgetSlot(renderer, handle, children.toVector)) {
+      bindReactive(renderer, handle, w.attrs)
+      mountChildren(renderer, w.children, handle, children)
+      // A presented kind is shown over the app rather than attached to a parent — see
+      // WidgetKind.presented. Mounting is what presents it, so `Show(flag)(Alert(...))` is
+      // the whole of opening and closing one.
+      if w.kind.presented then renderer.present(handle)
+      else parent.foreach(p => renderer.insertAfter(p, handle, anchor()))
+    }
+    WidgetSlot(renderer, handle, children.toVector, presented = w.kind.presented)
   }
 
   /** One effect per reactive attribute, writing its prop to `handle` when it changes. */
@@ -309,25 +310,17 @@ private[thicket] object Slot {
       found.orElse(outer())
     }
 
-  /** Mounts a widget's children, giving each the anchor of its preceding siblings. `failed` is the widget with the
-    * children that were mounted before one that threw.
-    */
+  /** Mounts a widget's children into `slots`, giving each the anchor of its preceding siblings. */
   private def mountChildren[H](
     renderer: Renderer { type Handle = H },
     kids:     Seq[Element],
-    parent:   H
-  )(
-    failed: Vector[Slot[H]] => Slot[H]
+    parent:   H,
+    slots:    mutable.ArrayBuffer[Slot[H]]
   )(using Owner
-  ): Vector[Slot[H]] = {
-    val slots = mutable.ArrayBuffer.empty[Slot[H]]
-    orLeaveToOwner(failed(slots.toVector)) {
-      kids.foreach { kid =>
-        slots += build(renderer, kid, Some(parent), precedingAnchor(slots, slots.length, () => None))
-      }
+  ): Unit =
+    kids.foreach { kid =>
+      slots += build(renderer, kid, Some(parent), precedingAnchor(slots, slots.length, () => None))
     }
-    slots.toVector
-  }
 
   /** Back a virtualising container with rows mounted on demand. */
   private def virtualList[H, A, K](
@@ -339,19 +332,22 @@ private[thicket] object Slot {
   ): Slot[H] = {
     val source = new VirtualRows[H, A, K](renderer, spec, owner)
     val handle = renderer.createVirtualList(source)
-    // The list's own props. `.grow` on a LazyColumn used to be dropped by the DSL, so the
-    // list never grew on any renderer (review 2026-10-20, P1-4).
-    val statics = spec.attrs.collect { case Attr.Static(p) => p }
-    if statics.nonEmpty then renderer.update(handle, statics)
-    bindReactive(renderer, handle, spec.attrs)
-    parent.foreach(p => renderer.insertAfter(p, handle, anchor()))
-    // One effect for the whole list: the renderer is told the data changed and re-pulls
-    // whatever it is showing. Individual rows still update through their own signals.
-    val _ = Signal.effect {
-      source.setItems(spec.items())
-      source.invalidate()
+    val slot = VirtualListSlot(renderer, handle, source)
+    orLeaveToOwner(slot) {
+      // The list's own props. `.grow` on a LazyColumn used to be dropped by the DSL, so the
+      // list never grew on any renderer (review 2026-10-20, P1-4).
+      val statics = spec.attrs.collect { case Attr.Static(p) => p }
+      if statics.nonEmpty then renderer.update(handle, statics)
+      bindReactive(renderer, handle, spec.attrs)
+      parent.foreach(p => renderer.insertAfter(p, handle, anchor()))
+      // One effect for the whole list: the renderer is told the data changed and re-pulls
+      // whatever it is showing. Individual rows still update through their own signals.
+      val _ = Signal.effect {
+        source.setItems(spec.items())
+        source.invalidate()
+      }
     }
-    VirtualListSlot(renderer, handle, source)
+    slot
   }
 
   private def region[H](

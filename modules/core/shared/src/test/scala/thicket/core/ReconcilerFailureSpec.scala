@@ -211,6 +211,35 @@ object ReconcilerFailureSpec extends ZIOSpecDefault {
         chk.eq(twice.toList, Nil, "every handle destroyed once")
         chk.result
       },
+      test("a widget whose first value fails is not left behind, nor is a list's") {
+        val chk = Checks()
+        val o = Owner(); given Owner = o
+        val r = TestRenderer()
+        r.virtualising = true
+        val items = Var(Seq(1))
+        val bad = Var(0).map(_ => sys.error("bad value"): String)
+        val m = Reconciler.mount(
+          r,
+          Column()(ForEach(items, key = (i: Int) => i) {
+            case i if i.now == 1 => Label("fine")
+            case i if i.now == 2 => Label(bad)
+            case _               =>
+              LazyColumn(Var(Seq(1)).map(_ => sys.error("bad value"): Seq[Int]), key = (i: Int) => i)(_ => Label(""))
+          })
+        )
+        val widgets = r.nodes.size
+        def fails(wanted: Seq[Int]) =
+          try { items.set(wanted); "nothing thrown" }
+          catch { case e: Throwable => e.getMessage }
+        chk.eq(fails(Seq(1, 2)), "bad value")
+        chk.eq(r.nodes.size, widgets, "the label")
+        chk.eq(fails(Seq(1, 3)), "bad value")
+        chk.eq(r.nodes.size, widgets, "the list")
+        m.dispose()
+        o.dispose()
+        chk.eq(r.nodes.size, 0)
+        chk.result
+      },
       test("disposing a mounted tree twice destroys it once") {
         val chk = Checks()
         val o = Owner(); given Owner = o
