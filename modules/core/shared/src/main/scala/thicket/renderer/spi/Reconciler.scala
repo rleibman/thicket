@@ -749,7 +749,7 @@ final private class RegionSlot[H](
     val (kept, gone) = entries.partition(e => wanted.contains(e.key))
     entries = kept
     link(kept)
-    gone.foreach(disposeEntry)
+    gone.reverseIterator.foreach(disposeEntry)
 
     var previous = anchor()
     var last: Option[RegionEntry[H]] = None

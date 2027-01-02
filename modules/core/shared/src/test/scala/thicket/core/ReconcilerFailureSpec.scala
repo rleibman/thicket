@@ -57,6 +57,20 @@ object ReconcilerFailureSpec extends ZIOSpecDefault {
         o.dispose()
         chk.result
       },
+      test("rows that leave a list go from the last to the first, as when the whole tree goes") {
+        val chk = Checks()
+        val o = Owner(); given Owner = o
+        val r = TestRenderer()
+        val items = Var(Seq(1, 2, 3, 4))
+        val m = Reconciler.mount(r, Column()(ForEach(items, key = (i: Int) => i)(i => Label(i.map(_.toString)))))
+        val rows = r.childrenOf(m.handle)
+        items.set(Seq(3))
+        chk.eq(r.destroyed.reverse, List(rows(3), rows(1), rows(0)))
+        items.set(Nil)
+        chk.eq(r.childrenOf(m.handle), Seq.empty)
+        o.dispose()
+        chk.result
+      },
       test("a throw while mounting a new entry destroys nothing twice, and leaves nothing mounted untracked") {
         val chk = Checks()
         val o = Owner(); given Owner = o
