@@ -336,6 +336,30 @@ object JdbcConformance {
           expect(n == 1, s"the other connection sees $n rows")
         } finally other.close()
     },
+    "a damaged file is refused, and left as it was" -> {
+      (
+        c,
+        reopen
+      ) =>
+        meals(c)
+        val s = c.createStatement()
+        val file =
+          try {
+            val rs = s.executeQuery("pragma database_list")
+            rs.next()
+            Path.of(rs.getString(3))
+          } finally s.close()
+        c.close()
+        val damaged = Array.fill[Byte](Files.size(file).toInt)('x'.toByte)
+        Files.write(file, damaged)
+        val refused = throws {
+          val other = reopen()
+          try count(other, "meal")
+          finally other.close()
+        }
+        val kept = Files.exists(file) && java.util.Arrays.equals(Files.readAllBytes(file), damaged)
+        refused.flatMap(why => expect(kept, s"refused ($why), but the file was changed or deleted"))
+    },
     "a constraint violated by a PreparedStatement throws" -> {
       (
         c,

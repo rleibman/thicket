@@ -16,7 +16,7 @@
 
 package thicket.sqlite.android
 
-import android.database.{Cursor, DatabaseUtils, MatrixCursor}
+import android.database.{Cursor, DatabaseErrorHandler, DatabaseUtils, MatrixCursor}
 import android.database.sqlite.{SQLiteCursor, SQLiteCursorDriver, SQLiteDatabase, SQLiteProgram, SQLiteQuery}
 import thicket.sqlite.SqliteDriver
 
@@ -52,6 +52,13 @@ final private[thicket] class AndroidSqliteDriver extends UnsupportedDriver {
 
   private val prefix = "jdbc:sqlite:"
 
+  /** Android's own handler deletes a database it finds damaged, and the app goes on with an empty one. This one leaves
+    * the file as it is: the error reaches the app as an `SQLException`, as on every other platform.
+    */
+  private val keepDamaged: DatabaseErrorHandler = new DatabaseErrorHandler {
+    override def onCorruption(db: SQLiteDatabase): Unit = ()
+  }
+
   override def acceptsURL(url: String): Boolean = url != null && url.startsWith(prefix)
 
   // JDBC's convention: null for a URL this driver does not handle, so DriverManager can try the next.
@@ -64,7 +71,7 @@ final private[thicket] class AndroidSqliteDriver extends UnsupportedDriver {
       jdbc {
         url.substring(prefix.length) match {
           case ":memory:" | "" => AndroidConnection(SQLiteDatabase.create(null))
-          case path            => AndroidConnection(SQLiteDatabase.openOrCreateDatabase(path, null))
+          case path            => AndroidConnection(SQLiteDatabase.openOrCreateDatabase(path, null, keepDamaged))
         }
       }
 
