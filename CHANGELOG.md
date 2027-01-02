@@ -79,12 +79,18 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 
 ### Fixed on Linux
 
+- **SQLite, on iPhone and Mac too:** a connection that writes while another does waits for it, up to three seconds. It
+  failed at once.
 - **Leaving a screen with a `LazyColumn`** left a reference to it behind, which could crash the app later.
 
 ### Fixed on Android
 
 - **A damaged SQLite database is no longer deleted.** Android does so by itself, and the app went on with an empty one.
   Opening or reading it now throws an `SQLException`, as on the other platforms, and the file stays as it is.
+- **SQLite:** a `WITH … INSERT` given to `execute` is run; it did nothing and said it had worked. A script of several
+  statements is refused, where only the first ran. `execute` takes a `PRAGMA` that answers. After a commit that fails the
+  connection still works, and a query run again no longer keeps the memory of the one before. With auto-commit off, a
+  connection that isn't doing anything no longer locks the others out.
 - **A `Column` with a `Spacer` in it, inside a `Row`,** had no width, so nothing in it showed.
 - **A `Column` inside a `Row` is as tall as the `Row`,** as on the other platforms, so a `Spacer` in it pushes what
   follows down to the bottom.

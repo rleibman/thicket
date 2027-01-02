@@ -16,13 +16,20 @@ val p = c.prepareStatement("insert into note(text) values (?)")
 p.setString(1, "hello"); p.executeUpdate(); p.close()
 ```
 
-- **The subset that works everywhere** is what `testing.JdbcConformance` checks, 17 checks
+- **The subset that works everywhere** is what `testing.JdbcConformance` checks, 27 checks
   in all: statements, prepared statements with typed parameters and `setNull`, typed getters
   by index and label, `wasNull`, generated keys, transactions, batches and `setFetchSize`.
   Scala Native's `java.sql` has no `getObject` and no metadata; the Android driver has
   `getObject` and `setObject`.
-- **Known gaps on Native,** upstream in 0.0.7: batches and `setFetchSize` are unimplemented.
-  `JdbcConformance.knownNativeFailures` lists the two checks it fails, and
+- **Known gaps on Native,** upstream in 0.0.7:
+  - Batches, `setFetchSize` and `getUpdateCount` are unimplemented and throw.
+  - Of several statements in one call only the first runs, without an error. Give each its own call.
+  - A `PRAGMA` that answers needs `executeQuery`: after `execute`, `getResultSet` is null.
+  - A column's label has to be in its own case.
+  - **Run a prepared query once, and prepare it again for the next time.** Running it twice throws, and if its rows
+    were closed in between, it crashes the app.
+
+  `JdbcConformance.knownNativeFailures` lists the seven checks it fails, and
   `NativeConformanceSpec` fails if that set changes. (0.0.6 also swallowed errors from a plain
   `executeUpdate` and a bad bind; 0.0.7 throws them, lolgab/scala-native-jdbc#17.)
 - **A typed layer without a framework DSL: Magnum,** given `Sqlite.dataSource(dirs, name)`.

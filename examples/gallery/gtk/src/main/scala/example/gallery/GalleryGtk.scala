@@ -1289,7 +1289,7 @@ object GalleryGtk {
         val failed = results.filterNot(_.passed).map(_.name).toSet
         check(
           s"JDBC conformance on the Scala Native driver: ${results.size} checks, only the known upstream defects fail",
-          results.size >= 17 && failed == JdbcConformance.knownNativeFailures,
+          results.size >= 27 && failed == JdbcConformance.knownNativeFailures,
           results.filterNot(_.passed).map(r => s"${r.name}: ${r.detail}").mkString("; ")
         )
         val magnum = MagnumChecks.run(Sqlite.dataSource(dirs, "magnum-checks.db")(using NativeSqlite.driver))
