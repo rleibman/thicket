@@ -7,6 +7,11 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 
 ## Unreleased (1.0.0)
 
+### Documentation
+
+- **A guide, a cookbook and the way into the stores** are in [`site/`](site/_docs/index.md), with
+  [what to change when moving from 0.6](site/_docs/guide/moving-to-1.0.md).
+
 ### Testing your screens
 
 - **`thicket.testing.TestScreen`,** in `thicket-core`: a screen in memory that a test reads and uses as a person

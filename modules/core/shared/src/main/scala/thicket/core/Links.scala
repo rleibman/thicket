@@ -24,8 +24,8 @@ import java.nio.charset.StandardCharsets.UTF_8
   *
   * {{{
   * NavHost(nav, links = Links(
-  *   write = { case Home => "/"; case Recipe(id) => s"/recipe/$id" },
-  *   read  = { case "/" => Some(Home); case s"/recipe/$id" => Some(Recipe(id)); case _ => None }
+  *   write = { case Home => "/"; case Recipe(id) => s"/recipe/\$id" },
+  *   read  = { case "/" => Some(Home); case s"/recipe/\$id" => Some(Recipe(id)); case _ => None }
   * ))(screenFor)
   * }}}
   *

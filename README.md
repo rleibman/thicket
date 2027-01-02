@@ -7,13 +7,16 @@
 **Native thick-client UIs in Scala 3.** One `Element` tree, real platform widgets —
 `android.view.*` on Android, UIKit/AppKit on iOS and macOS, GTK4 on Linux.
 
-Scala 3.9 · sbt 2.1.2 · Scala Native 0.5.13 · Apache-2.0 · **pre-release, 0.6.0 on Maven Central**
+Scala 3.9 · sbt 2.1.2 · Scala Native 0.5.13 · Apache-2.0 · **0.6.0 on Maven Central, 1.0.0 on its way**
 
 <p align="center">
   <img src="docs/screenshots/android-todo.png" width="260" alt="The demo app on Android">
 </p>
 
 ---
+
+**Using Thicket:** a guide, a cookbook of tested recipes, how to get into the stores, and how to move to 1.0 are in
+[`site/`](site/_docs/index.md). `sbt site/docsSite` builds them, with the API, into a website. This README is about the project.
 
 ## Why
 
@@ -31,7 +34,7 @@ accessibility comes with the control rather than being retrofitted onto a canvas
 
 | | |
 |---|---|
-| Works today | Linux/GTK4, Android, macOS, iOS simulator — the same app on all four |
+| Works today | Linux/GTK4, Android, macOS and iOS — the same app on all four. On a real iPhone too, tried on an iPhone 13 |
 | Widgets | **26 of 32** as widgets, all 26 measured on every renderer (`TabView` reached AppKit and UIKit in [#69](https://github.com/rleibman/thicket/issues/69); `RadioGroup` and `Stepper`, built as §12.2a exceptions, in [#150](https://github.com/rleibman/thicket/issues/150): radio `NSButton`s and an iOS checkmark list, `NSStepper` and `UIStepper`). **32 of 32** covered, counting the six the framework provides another way (SafeArea and Link as props, List as `LazyColumn`, NavigationStack as `Nav`, Menu as a context-menu prop, Toolbar as screen actions) → [docs/12](docs/12-component-status.md) |
 | Navigation | Native container on all four: `AdwNavigationView`, a `FrameLayout` + `Slide`, `UINavigationController`, a macOS sidebar. Back gesture and title bar are the platform's own |
 | Theming | By role, scoped to a subtree with `Provide` |
@@ -39,12 +42,11 @@ accessibility comes with the control rather than being retrofitted onto a canvas
 | API stability | **None yet.** Expect breaking changes until 1.0.0, each listed in the [CHANGELOG](CHANGELOG.md). What 1.0 will promise: [docs/14](docs/14-releasing.md) §14.2 |
 | Windows | Not started. Planned for 1.1.0, not 1.0.0 ([docs/13](docs/13-phases.md) §13.6) |
 
-This is early, and the honest shape of it is: the parts that exist are finished on all four
-platforms rather than sketched on one. Twenty-six widgets on every renderer, with a self-test on each host that reads the tree back out of the real
-toolkit. Where a prop is handled but not yet honoured on a platform, docs/12 §12.4 says which.
+The parts that exist are finished on all four platforms rather than sketched on one: each widget is on every renderer, with
+a self-test on each host that reads the tree back out of the real toolkit. Where a prop is handled but not yet honoured on a
+platform, docs/12 §12.4 says which.
 
-What is genuinely missing: nothing from the v1 catalogue — its last two entries, Radio and
-Stepper, are built as §12.2a exceptions (#150). An app can be built from outside this repo,
+An app can be built from outside this repo,
 from Maven Central alone, on GTK, Android, macOS and the iOS simulator —
 `bin/verify-getting-started.sh`, `bin/verify-getting-started-android.sh` (on the emulator)
 and `bin/verify-getting-started-apple.sh` check exactly that, by building a template outside
@@ -435,10 +437,12 @@ examples/
   counter-gtk/       the todo app on GTK (the name predates it)
   todo-android/  todo-apple/
   gallery/           every component on one screen, for every platform, with self-tests
+  cookbook/          the recipes the documentation site shows, with their tests
   http/              the same HTTP checks against a local server for every platform's backend
                      (Linux and Apple hosts here; Android's run in the gallery's self-test)
 tools/               shim-gen (the Apple ABI), sbt-thicket (the published plugin)
 bin/                 checks: GTK self-tests, getting-started, coverage, the Mac's verify-apple
+site/                the documentation site for app developers: guide, cookbook, stores
 docs/                the plan, the findings, the living status, phase reviews
 spikes/              phase 0's briefs and reports (the code is at commit 8eccd90)
 ```
@@ -495,13 +499,9 @@ Apple work is done on a macOS laptop and raised as issues rather than attempted 
 
 ## Roadmap
 
-Phase 0 is complete and returned **GO** ([docs/10](docs/10-phase-0-findings.md)). The work
-is now phased towards a 0.1, one branch and one PR per phase —
-[docs/13-phases.md](docs/13-phases.md).
-
-0.1 is defined as a claim that can be falsified rather than a feature count: *an outside
-developer can build and ship a real app for Android, iOS and one desktop without reading
-the framework's source.*
+1.0.0 is next: the last checks are on real phones, then a whole review, and a release candidate runs in a real app for
+some weeks first. What is done so far is under **Unreleased** in the [CHANGELOG](CHANGELOG.md). Windows follows in 1.1.0. How
+it got here is in [docs/13-phases.md](docs/13-phases.md).
 
 ## Documents
 
@@ -513,7 +513,7 @@ the framework's source.*
 | 15 | [docs/15-icon-system.md](docs/15-icon-system.md) | The icon system: the design, and where what was built differs |
 | 16 | [docs/16-device-services.md](docs/16-device-services.md) | Device services — location, motion, camera, files, storage, HTTP: what Thicket provides, what libraries cover, the plan |
 | 17 | [docs/17-camera-preview.md](docs/17-camera-preview.md) | The live camera preview, and the embedding point it needed: a platform view inside the tree |
-| 18 | [docs/18-android-getting-started.md](docs/18-android-getting-started.md) | An Android app outside this repository: the options for a template and plugin (proposed) |
+| 18 | [docs/18-android-getting-started.md](docs/18-android-getting-started.md) | An Android app outside this repository: the template and the plugin |
 | 11 | [docs/11-what-it-looks-like.md](docs/11-what-it-looks-like.md) | The design ideas, and the gap each one exposed |
 | 10 | [docs/10-phase-0-findings.md](docs/10-phase-0-findings.md) | Every phase-0 measurement and the GO decision |
 | — | [docs/decisions.md](docs/decisions.md) | Versions, tooling, the dated decision log |
