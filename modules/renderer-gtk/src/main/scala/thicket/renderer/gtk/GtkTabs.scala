@@ -33,26 +33,30 @@ import thicket.renderer.spi.TabSelection
   * adding them back, holding a reference while they are out — removing a page drops the stack's reference, which would
   * otherwise free it.
   */
-final private[gtk] class GtkTabs(suppress: mutable.Set[Ptr[GtkWidget]]) {
+final private[gtk] class GtkTabs(
+  suppress: mutable.Set[Ptr[GtkWidget]],
+  /** A new one of the renderer's per-handle tables, which it clears in `destroy` and counts for the self-tests. */
+  table: [V] => () => mutable.Map[Ptr[GtkWidget], V]
+) {
 
   /** For each TabView: its stack, and its tabs in order. Our own order, because selection is by index. */
-  private val stacks = mutable.Map.empty[Ptr[GtkWidget], Ptr[GtkWidget]]
-  private val order = mutable.Map.empty[Ptr[GtkWidget], Vector[Ptr[GtkWidget]]]
+  private val stacks = table[Ptr[GtkWidget]]()
+  private val order = table[Vector[Ptr[GtkWidget]]]()
 
   /** For each Tab: its title and icon (kept so a re-added page gets them back), and the TabView it is in. */
-  private val titles = mutable.Map.empty[Ptr[GtkWidget], String]
-  private val icons = mutable.Map.empty[Ptr[GtkWidget], Icon]
-  private val owner = mutable.Map.empty[Ptr[GtkWidget], Ptr[GtkWidget]]
+  private val titles = table[String]()
+  private val icons = table[Icon]()
+  private val owner = table[Ptr[GtkWidget]]()
 
-  private val selectIds = mutable.Map.empty[Ptr[GtkWidget], Long]
+  private val selectIds = table[Long]()
 
   /** Each TabView's selection as the app last knows it, and its `OnSelect`. `known` is unset until a selection has
     * actually been shown, which is not at create: `Selected` is applied before any tab is mounted, so it is kept in
     * `wanted` and shown when its tab arrives (#70 review, the same thing `AndroidTabs` does).
     */
-  private val known = mutable.Map.empty[Ptr[GtkWidget], Int]
-  private val wanted = mutable.Map.empty[Ptr[GtkWidget], Int]
-  private val chosen = mutable.Map.empty[Ptr[GtkWidget], Int => Unit]
+  private val known = table[Int]()
+  private val wanted = table[Int]()
+  private val chosen = table[Int => Unit]()
 
   /** After tabs are inserted or removed, the page on screen is the same page, but its index may not be: inserting a tab
     * before it moves it along. The user stays where they are, and the app is told the new index, so its model stays
@@ -244,14 +248,8 @@ final private[gtk] class GtkTabs(suppress: mutable.Set[Ptr[GtkWidget]]) {
 
   /** Forget a TabView or a Tab. A Tab still in its stack is removed through the stack, which owns it as a page. */
   def destroy(h: Ptr[GtkWidget]): Boolean = {
+    // Its entries go with the renderer's own; the callback has to be let go by name.
     selectIds.remove(h).foreach(Handles.release)
-    val _ = stacks.remove(h)
-    val _ = order.remove(h)
-    val _ = known.remove(h)
-    val _ = wanted.remove(h)
-    val _ = chosen.remove(h)
-    val _ = titles.remove(h)
-    val _ = icons.remove(h)
     owner.get(h) match {
       case Some(view) if stacks.contains(view) =>
         remove(view, h)

@@ -37,7 +37,7 @@ import thicket.renderer.{
   TextInput,
   TextRole
 }
-import thicket.renderer.spi.Steps
+import thicket.renderer.spi.{Reconciler, Renderer, Steps}
 import example.gallery.buildinfo.BuildInfo
 import thicket.effect.zio.{UiRuntime, asSignal}
 import thicket.signals.{Owner, Signal, Var}
@@ -306,6 +306,43 @@ object Gallery {
 
   /** The date picker's starting date. A leap day, so a conversion that slips by one is visible as March 1. */
   val firstDue: CalendarDate = CalendarDate(2028, 2, 29)
+
+  /** What an app hears from a `TabView` on its third tab when the screen it is on goes: nothing. For the self-tests. */
+  def heardFromTabsLeaving[H](renderer: Renderer { type Handle = H }): List[Int] = {
+    val owner = Owner()
+    given Owner = owner
+    var heard = List.empty[Int]
+    val tabs = Reconciler.mount(
+      renderer,
+      TabView(2)(i => heard = i :: heard)(
+        Tab("One", Icon.Home)(Label("1")),
+        Tab("Two", Icon.Mail)(Label("2")),
+        Tab("Three", Icon.Settings)(Label("3"))
+      )
+    )
+    tabs.dispose()
+    owner.dispose()
+    heard
+  }
+
+  /** Buttons in the same theme, mounted beside the app, and how to take them down again. For the self-tests. */
+  def themedButtons[H](
+    renderer: Renderer { type Handle = H },
+    count:    Int
+  ): () => Unit = {
+    val owner = Owner()
+    given Owner = owner
+    val buttons = Reconciler.mount(
+      renderer,
+      Provide(Theme.active.withColor(ColorRole.Accent, Rgb(0x20, 0x60, 0x40))) {
+        Column()((1 to count).map(i => Button(s"$i")(()))*)
+      }
+    )
+    () => {
+      buttons.dispose()
+      owner.dispose()
+    }
+  }
 
   /** The TabView's tab titles. On the object so the self-test can name them. */
   val tabTitles: Seq[String] = Seq("Home", "Mail", "Settings")

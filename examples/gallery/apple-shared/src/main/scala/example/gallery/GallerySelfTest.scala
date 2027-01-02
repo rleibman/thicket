@@ -1922,6 +1922,16 @@ object GallerySelfTest {
     )
 
     tabView(ofKind(WidgetKind.TabView), ofKind)
+    {
+      val entries = AppleInspect.renderer.tableEntries
+      val heard = Gallery.heardFromTabsLeaving(AppleInspect.renderer)
+      check("leaving a screen with tabs doesn't change the app's tab", heard == Nil, s"heard ${heard.reverse}")
+      check(
+        "and leaves nothing in the renderer's tables",
+        AppleInspect.renderer.tableEntries == entries,
+        s"$entries before, ${AppleInspect.renderer.tableEntries} after"
+      )
+    }
   }
 
   /** The questions GTK asks of its `AdwViewStack` (#69), asked of `NSTabViewController` and `UITabBarController`.

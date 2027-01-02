@@ -67,6 +67,46 @@ object TabViewSpec extends ZIOSpecDefault {
         o.dispose()
         chk.result
       },
+      test("taking it down tells the app nothing, and goes from the last tab to the first") {
+        val o = Owner(); given Owner = o
+        val chk = Checks()
+        val r = TestRenderer()
+        var heard = List.empty[Int]
+        val m = Reconciler.mount(
+          r,
+          TabView(2)(i => heard = i :: heard)(
+            Tab("A", Icon.Home)(Label("a")),
+            Tab("B", Icon.Star)(Label("b")),
+            Show(Var(true))(Tab("C", Icon.Mail)(Label("c")))
+          )
+        )
+        val tabs = r.childrenOf(m.handle)
+        m.dispose()
+        chk.eq(heard, Nil)
+        chk.eq(r.destroyed.reverse.filter(tabs.contains), tabs.reverse.toList)
+        o.dispose()
+        chk.result
+      },
+      test("a tab before the shown one that goes moves it along, and the app is told") {
+        val o = Owner(); given Owner = o
+        val chk = Checks()
+        val r = TestRenderer()
+        val first = Var(true)
+        var heard = List.empty[Int]
+        val m = Reconciler.mount(
+          r,
+          TabView(1)(i => heard = i :: heard)(
+            Show(first)(Tab("A", Icon.Home)(Label("a"))),
+            Tab("B", Icon.Star)(Label("b"))
+          )
+        )
+        first.set(false)
+        chk.eq(heard, List(0))
+        m.dispose()
+        chk.eq(heard, List(0))
+        o.dispose()
+        chk.result
+      },
       test("the selection is an index, both ways") {
         val o = Owner(); given Owner = o
         val chk = Checks()

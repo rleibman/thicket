@@ -618,6 +618,47 @@ object GallerySelfTest {
             texts.contains(nowhere),
             texts.filter(_.contains("not available")).toString
           )
+          {
+            val entries = AndroidInspect.renderer(activity).tableEntries
+            val heard = Gallery.heardFromTabsLeaving(AndroidInspect.renderer(activity))
+            check("leaving a screen with tabs doesn't change the app's tab", heard == Nil, s"heard ${heard.reverse}")
+            check(
+              "and leaves nothing in the renderer's tables",
+              AndroidInspect.renderer(activity).tableEntries == entries,
+              s"$entries before, ${AndroidInspect.renderer(activity).tableEntries} after"
+            )
+          }
+          buttons("Scoped red").collectFirst { case b: Button => b }.foreach { b =>
+            val plate = b.getBackground
+            check(
+              "a themed button keeps Android's ripple",
+              plate.isInstanceOf[_root_.android.graphics.drawable.RippleDrawable],
+              plate.getClass.getSimpleName
+            )
+            def drawn(): (Int, Int) = {
+              import _root_.android.graphics.{Bitmap, Canvas}
+              val shot = Bitmap.createBitmap(b.getWidth, b.getHeight, Bitmap.Config.ARGB_8888)
+              plate.draw(Canvas(shot))
+              (shot.getPixel(b.getWidth / 2, b.getHeight / 2), shot.getPixel(0, 0))
+            }
+            val red = 0xffb03030
+            val (middle, corner) = drawn()
+            check(
+              "and its shape, in the theme's colour",
+              middle == red && corner == 0,
+              s"${middle.toHexString} in the middle, ${corner.toHexString} in the corner"
+            )
+            val text = b.getCurrentTextColor
+            b.setEnabled(false)
+            val (off, _) = drawn()
+            val offText = b.getCurrentTextColor
+            b.setEnabled(true)
+            check(
+              "and looks different when it is disabled",
+              off != red && offText != text && drawn()._1 == red,
+              s"background ${off.toHexString}, text ${text.toHexString} then ${offText.toHexString}"
+            )
+          }
           platformEntries = AndroidInspect.renderer(activity).tableEntries
           click("Make the native view again")
         },

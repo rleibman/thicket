@@ -39,7 +39,9 @@ final private[android] class AndroidTabs(
   context:  Context,
   dp:       Int => Int,
   colourOf: Int => Int,
-  icon:     Icon => Drawable
+  icon:     Icon => Drawable,
+  /** A new one of the renderer's per-view tables, which it clears in `destroy` and counts for the self-tests. */
+  table: [V] => () => mutable.Map[View, V]
 ) {
 
   /** The parts of one TabView. */
@@ -57,11 +59,11 @@ final private[android] class AndroidTabs(
 
   }
 
-  private val views = mutable.Map.empty[View, Parts]
-  private val items = mutable.Map.empty[View, LinearLayout] // tab -> its bar item
-  private val titles = mutable.Map.empty[View, String]
-  private val glyphs = mutable.Map.empty[View, Icon]
-  private val owner = mutable.Map.empty[View, View] // tab -> its TabView
+  private val views = table[Parts]()
+  private val items = table[LinearLayout]() // tab -> its bar item
+  private val titles = table[String]()
+  private val glyphs = table[Icon]()
+  private val owner = table[View]() // tab -> its TabView
 
   def isTabView(v: View): Boolean = views.contains(v)
   def isTab(v:     View): Boolean = titles.contains(v) || glyphs.contains(v) || owner.contains(v)
@@ -253,12 +255,7 @@ final private[android] class AndroidTabs(
       if p.selected >= 0 then keepSelection(p, visible)
     }
 
-  /** Forget a TabView or a Tab; a Tab still in a TabView is taken out of it first. */
-  def destroy(v: View): Unit = {
-    owner.get(v).foreach(view => remove(view, v))
-    val _ = views.remove(v)
-    val _ = titles.remove(v)
-    val _ = glyphs.remove(v)
-  }
+  /** A Tab still in a TabView is taken out of it. What is kept about either goes with the renderer's own tables. */
+  def destroy(v: View): Unit = owner.get(v).foreach(view => remove(view, v))
 
 }
