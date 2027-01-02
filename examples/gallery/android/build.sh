@@ -14,13 +14,8 @@ export PATH="$ANDROID_HOME/platform-tools:$JAVA_HOME/bin:$PATH"
 "$root/modules/renderer-android/setup.sh" >/dev/null
 
 echo "== sbt: building the Scala JARs =="
-(cd "$root" && sbt --error \
-  "coreJVM/package" "effectZioJVM/package" "servicesJVM/package" "servicesAndroid/package" \
-  "sqliteJVM/package" "sqliteAndroid/package" "locationJVM/package" "locationAndroid/package" \
-  "notificationsJVM/package" "notificationsAndroid/package" \
-  "motionJVM/package" "motionAndroid/package" "cameraJVM/package" "cameraAndroid/package" \
-  "httpChecksJVM/package" "httpAndroid/package" \
-  "rendererAndroid/package" "gallerySharedJVM/package" "galleryAndroid/package" >/dev/null)
+# One argument, `;`-separated: the sbt CI installs joins separate arguments with a space.
+(cd "$root" && sbt --error "coreJVM/package; effectZioJVM/package; servicesJVM/package; servicesAndroid/package; sqliteJVM/package; sqliteAndroid/package; locationJVM/package; locationAndroid/package; notificationsJVM/package; notificationsAndroid/package; motionJVM/package; motionAndroid/package; cameraJVM/package; cameraAndroid/package; httpChecksJVM/package; httpAndroid/package; rendererAndroid/package; gallerySharedJVM/package; galleryAndroid/package" >/dev/null)
 
 # The version and the Scala version, asked rather than assumed: both are in the jar paths.
 vers=$(cd "$root" && sbt --error "print coreJVM/version; print coreJVM/scalaVersion" 2>/dev/null | tr -d '\r' | sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g' | grep -E '^[0-9]' | tail -2)
@@ -49,12 +44,15 @@ mkdir -p "$here/app/src/main/assets/docs/assets"
 cp "$root/docs/assets/thicket-logo.png" "$here/app/src/main/assets/docs/assets/"
 
 echo "== gradle: assembling the APK =="
+# Only the APK built now: an older one of the other variant must not be the one installed.
+rm -rf "$here/app/build/outputs/apk"
 (cd "$here" && ./gradlew "${1:-assembleRelease}" --no-daemon -q)
 
-apk=$(ls "$here"/app/build/outputs/apk/*/*.apk | head -1)
+apk=$(ls "$here"/app/build/outputs/apk/*/*.apk)
 echo "== APK: $(stat -c%s "$apk") bytes =="
 
 if ! adb get-state >/dev/null 2>&1; then
+  [ -z "${SELFTEST:-}" ] || { echo "FAIL: a self-test was asked for, and no device or emulator is attached" >&2; exit 1; }
   echo "(no device/emulator attached; skipping install)"
   exit 0
 fi
@@ -230,6 +228,10 @@ log=$(adb logcat -d -s thicket 2>/dev/null | tr -d '\r' | sed -n 's/.*\[gallery\
 echo "$log"
 verdict=0
 grep -q '\[gallery\] ALL CHECKS PASSED' <<<"$log" || verdict=1
+# Checks sit inside searches for a widget, and vanish with it. Raise this when you add some.
+expected=172
+passed=$(grep -c '\[gallery\] ok  ' <<<"$log" || true)
+[ "$passed" -ge "$expected" ] || { echo "FAIL: $passed checks passed, and there are $expected"; verdict=1; }
 grep -q '\[gallery\] TERMINATED' <<<"$log" || { echo "FAIL: Back did not run the terminate hook"; verdict=1; }
 # The document the save check wrote, read back from Downloads: evidence from outside the app.
 if [ -n "${SELFTEST:-}" ]; then

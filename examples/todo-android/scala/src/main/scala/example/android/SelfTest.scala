@@ -87,6 +87,31 @@ object SelfTest {
     if !cond && detail.nonEmpty then Log.i(Tag, s"[selftest]      $detail")
   }
 
+  /** Checks asked for with [[later]] that have not run yet. */
+  private var waiting = 0
+
+  /** Runs `checks` from `view`'s own queue: after a layout, or after what a click posted. A view that is not in a
+    * window yet keeps them until it is, so they can come after anything the test does next.
+    */
+  private def later(view: View)(checks: => Unit): Unit = {
+    waiting += 1
+    val _ = view.post { () =>
+      try checks
+      finally waiting -= 1
+    }
+  }
+
+  /** Says how it went once every check has run. If one never does, neither does this, and `build.sh` fails. */
+  private def summary(view: View): Unit =
+    if waiting > 0 then { val _ = view.postDelayed(() => summary(view), 50) }
+    else {
+      val _ = Log.i(
+        Tag,
+        if failures == 0 then "[selftest] ALL CHECKS PASSED"
+        else s"[selftest] $failures CHECK(S) FAILED"
+      )
+    }
+
   /** `root` is a thunk, deliberately.
     *
     * Each entry on the navigation stack is now its own view, so "the screen" is whatever is on top *now*. A `View`
@@ -168,9 +193,8 @@ object SelfTest {
     // early is how the first version of this check came to pass for the wrong reason (the
     // screen's own `Column(padding = 16)`) and then to fail for the right one.
     //
-    // `post` runs it after layout. It logs after the summary line, which is untidy, but
-    // `build.sh` greps the whole log for FAIL so a failure is still caught.
-    stack().post { () =>
+    // `post` runs it after layout. The summary waits for it.
+    later(stack()) {
       // The ScrollView `.safeArea()` is applied to, and only that view.
       //
       // Deliberately NOT compared against `getRootWindowInsets`: that reports 128 here while
@@ -322,9 +346,8 @@ object SelfTest {
         d.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
         // AlertDialog delivers a button's listener and its own dismissal as Handler messages,
         // queued by that click, so the outcome exists only after they run. Posted behind
-        // them; like the SafeArea check it logs after the summary, and build.sh's grep for
-        // FAIL still catches it. The first version asked straight away and saw nothing.
-        field.post { () =>
+        // them. The first version asked straight away and saw nothing.
+        later(field) {
           check(
             "choosing a date reaches the app",
             model.reviewBy.now == CalendarDate(2029, 1, 31),
@@ -441,11 +464,10 @@ object SelfTest {
         doneCell.contains(model.items.now.count(_.done).toString),
         doneCell.toString
       )
-      // Geometry only exists after layout, so asked after it (and logged after the summary,
-      // like the SafeArea check; build.sh's grep for FAIL still catches it). The claim is
+      // Geometry only exists after layout, so asked after it. The claim is
       // the native grid's: a column is as wide as its widest cell, so both cells of a column
       // start at the same x, and the second column starts after the widest first-column cell.
-      g.post { () =>
+      later(g) {
         val lefts = cells.map(_.getLeft)
         val widestFirst = cells.zipWithIndex.collect { case (c, i) if i % 2 == 0 => c.getRight }.maxOption.getOrElse(0)
         check(
@@ -667,11 +689,7 @@ object SelfTest {
     )
     check("and nothing was dropped", model.items.now.size == itemsBeforeAlert)
 
-    Log.i(
-      Tag,
-      if failures == 0 then "[selftest] ALL CHECKS PASSED"
-      else s"[selftest] $failures CHECK(S) FAILED"
-    )
+    summary(stack())
   }
 
 }
