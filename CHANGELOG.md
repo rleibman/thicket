@@ -69,6 +69,18 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 - **On iPhone, a label aligned to the start follows a direction that changes while the app runs** (#215). It stayed on
   the left, while one aligned to the end moved.
 
+### Fixed everywhere
+
+- **A `Show`, `Switch` or `ForEach` directly inside another one** could show its content in the wrong place, or crash
+  the app on Linux, iPhone and Mac, when what came before it had gone.
+- **A row added to a `ForEach` after one that shows nothing** went to the top. It goes to the end.
+- **A row that fails while it is being added** no longer leaves parts of itself on the screen.
+- **The rows of a `LazyColumn` inside `Provide`** use that theme. They had the app's.
+
+### Fixed on Linux
+
+- **Leaving a screen with a `LazyColumn`** left a reference to it behind, which could crash the app later.
+
 ### Fixed on Android
 
 - **A damaged SQLite database is no longer deleted.** Android does so by itself, and the app went on with an empty one.
