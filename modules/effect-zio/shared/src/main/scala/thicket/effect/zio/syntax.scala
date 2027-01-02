@@ -19,6 +19,7 @@ package thicket.effect.zio
 import _root_.zio.*
 import _root_.zio.stream.{SubscriptionRef, ZStream}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
+import scala.util.control.NonFatal
 import thicket.core.{RemoteData, UiThread}
 import thicket.signals.{Disposable, ErrorSink, Owner, Signal, Var}
 
@@ -45,19 +46,27 @@ import thicket.signals.{Disposable, ErrorSink, Owner, Signal, Var}
   *
   * The `_root_.zio` imports: inside `thicket.effect.zio`, a bare `zio` would mean this package.
   */
-private def onUi(f: () => Unit): Unit = UiThread.run(f)
+private def onUi(f: () => Unit): Unit =
+  // Posting fails when no host was installed. Thrown here, that would end a fibre nobody joins, in silence.
+  try UiThread.run(f)
+  catch { case NonFatal(e) => ErrorSink.report(e) }
 
 /** Runs `f` on the UI thread, unless `owner` has been disposed by the time it gets there. */
 private def deliver(owner: Owner)(f: => Unit): Unit = onUi(() => if !owner.disposed then f)
 
-/** What to do with a cause that is not a typed failure: report it, unless it is only the interruption that disposal
-  * sends.
+/** Gives a typed failure to `typed` and reports a defect, which can come beside one: a finalizer that dies after the
+  * effect has failed. The interruption that disposal sends is neither.
   */
-private def reportDefect(
+private def settle[E](
   owner: Owner,
-  cause: Cause[Any]
-): Unit =
-  if !cause.isInterruptedOnly then deliver(owner)(ErrorSink.report(FiberFailure(cause)))
+  cause: Cause[E]
+)(
+  typed: E => Unit
+): Unit = {
+  cause.failureOption.foreach(typed)
+  val onlyTyped = cause.failureOption.nonEmpty && cause.defects.isEmpty
+  if !onlyTyped && !cause.isInterruptedOnly then deliver(owner)(ErrorSink.report(FiberFailure(cause)))
+}
 
 /** Forks `effect`, owned by `owner`: disposing the owner interrupts it, and when it ends by itself the owner lets go of
   * it. It used to be held until the owner was disposed, so a screen that launched an effect per click kept one entry
@@ -99,11 +108,7 @@ extension [R, E, A](effect: ZIO[R, E, A]) {
     forkOwned(
       rt,
       effect.foldCause(
-        cause =>
-          cause.failureOption match {
-            case Some(e) => deliver(owner)(state.set(RemoteData.Failed(e)))
-            case None    => reportDefect(owner, cause)
-          },
+        cause => settle(owner, cause)(e => deliver(owner)(state.set(RemoteData.Failed(e)))),
         a => deliver(owner)(state.set(RemoteData.Done(a)))
       )
     )
@@ -142,11 +147,7 @@ extension [R, E, A](effect: ZIO[R, E, A]) {
     forkOwned(
       rt,
       effect.foldCause(
-        cause =>
-          cause.failureOption match {
-            case Some(e) => deliver(owner)(present.show(e))
-            case None    => reportDefect(owner, cause)
-          },
+        cause => settle(owner, cause)(e => deliver(owner)(present.show(e))),
         a => deliver(owner)(done(a))
       )
     )
@@ -198,7 +199,12 @@ extension [R, E, A](stream: ZStream[R, E, A]) {
     val sink = Conflated[A](owner, state.set)
     forkOwned(
       rt,
-      stream.runForeach(a => ZIO.succeed(sink.offer(a))).foldCause(cause => reportDefect(owner, cause), _ => ())
+      stream
+        .runForeach(a => ZIO.succeed(sink.offer(a))).foldCause(
+          // No typed channel here, so a typed failure is reported like a defect.
+          cause => if !cause.isInterruptedOnly then deliver(owner)(ErrorSink.report(FiberFailure(cause))),
+          _ => ()
+        )
     )
     state
   }
@@ -215,11 +221,7 @@ extension [R, E, A](stream: ZStream[R, E, A]) {
       stream
         .runForeach(a => ZIO.succeed(sink.offer(RemoteData.Done(a))))
         .foldCause(
-          cause =>
-            cause.failureOption match {
-              case Some(e) => sink.offer(RemoteData.Failed(e))
-              case None    => reportDefect(owner, cause)
-            },
+          cause => settle(owner, cause)(e => sink.offer(RemoteData.Failed(e))),
           _ => ()
         )
     )

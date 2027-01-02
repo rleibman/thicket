@@ -26,6 +26,7 @@ def totals(items: Var[Seq[Item]])(using Owner): Signal[String] = {
   stops when that owner does. Each screen and each app has one, and passes it along by itself.
 - **`now`** reads a value once, without following it: right in a button's code, wrong in a `computed`.
 - **On one thread:** signals belong to the UI thread. To change one from elsewhere, use `UiThread.run(() => …)`.
+  Only a `Var`'s `now` can be read anywhere.
 
 ## Elements
 

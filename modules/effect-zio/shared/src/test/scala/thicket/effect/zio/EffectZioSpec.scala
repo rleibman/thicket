@@ -213,6 +213,35 @@ object EffectZioSpec extends ZIOSpecDefault {
       o.dispose()
       chk.result
     },
+    test("a defect beside a typed failure is reported, and the failure is shown") {
+      val chk = Checks()
+      val o = Owner(); given Owner = o
+      var signal: thicket.signals.Signal[RemoteData[String, Int]] = null
+      val seen = reported {
+        signal = ZIO.fail("no network").as(1).ensuring(ZIO.die(RuntimeException("finalizer"))).asSignal
+        Thread.sleep(50)
+        TestUiThread.drain()
+      }
+      chk.eq(signal.now, RemoteData.Failed("no network"))
+      chk.yes(seen.exists(_.toString.contains("finalizer")), seen.toString)
+      o.dispose()
+      chk.result
+    },
+    test("with no host installed, a result that cannot be delivered is reported") {
+      val chk = Checks()
+      val o = Owner(); given Owner = o
+      thicket.core.UiThread.install(thicket.core.UiThread.notInstalled)
+      val seen =
+        try
+          reported {
+            val _ = ZIO.succeed(1).asSignal
+            Thread.sleep(50)
+          }
+        finally TestUiThread.install()
+      chk.yes(seen.exists(_.getMessage.contains("no host installed")), seen.toString)
+      o.dispose()
+      chk.result
+    },
     test("launch reports a defect too") {
       val chk = Checks()
       val o = Owner(); given Owner = o
@@ -299,6 +328,10 @@ object EffectZioSpec extends ZIOSpecDefault {
       chk.no(released.get(), "acquired, and still held")
       rt.shutdown()
       chk.yes(released.get(), "released on shutdown")
+      chk.yes(
+        rt.hook.exists(h => !java.lang.Runtime.getRuntime.removeShutdownHook(h)),
+        "the process holds it no longer"
+      )
       rt.shutdown()
       chk.result
     },
