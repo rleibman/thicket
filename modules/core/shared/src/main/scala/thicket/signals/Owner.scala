@@ -63,8 +63,11 @@ final class Owner private[signals] (parent: Owner | Null) extends Disposable {
     *
     * A child that throws while disposing is reported to [[ErrorSink]] and the rest are still disposed: stopping
     * half-way would leave live effects bound to a screen that is gone (review 2026-10-20, P2-18).
+    *
+    * **Throws**, before disposing anything, on a thread other than the graph's, as `Var.set` does.
     */
-  def dispose(): Unit =
+  def dispose(): Unit = {
+    ThreadGuard.check("Owner.dispose")
     if !isDisposed then {
       isDisposed = true
       val all = children.toArray
@@ -77,6 +80,7 @@ final class Owner private[signals] (parent: Owner | Null) extends Disposable {
       children.clear()
       if parent != null then parent.nn.forget(this)
     }
+  }
 
 }
 
@@ -93,14 +97,23 @@ object Owner {
     */
   def scoped[A](body: Owner ?=> A)(using parent: Owner): Owner = {
     val o = new Owner(parent)
-    body(using o)
+    val _ = disposeIfFails(o)(body(using o))
     o
   }
 
   /** Runs `body` under a fresh owner and hands both back. */
   def root[A](body: Owner ?=> A): (A, Owner) = {
     val o = Owner()
-    (body(using o), o)
+    (disposeIfFails(o)(body(using o)), o)
   }
+
+  /** The caller never gets `o` if this throws, so nobody else could dispose it. */
+  private def disposeIfFails[A](o: Owner)(body: => A): A =
+    try body
+    catch {
+      case e: Throwable =>
+        o.dispose()
+        throw e
+    }
 
 }

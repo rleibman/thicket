@@ -33,6 +33,9 @@ They look or behave differently without a change from you:
 - **A `Label` in the `Title` style** is now a heading to a screen reader.
 - **Something with `onTap`** is now a button to a screen reader, and can be reached with the keyboard.
 - **Linux:** starting an app that is already running brings its window to the front.
+- **Signals from a background thread:** more of it fails at once, where it used to go wrong later. Besides changing a
+  signal, that is `Signal.batch`, reading a `computed`, and disposing an `Owner`. Use `UiThread.run`.
+- **An effect that changes a signal it reads** runs again the first time too. It used to do so only from its second run.
 
 ## Take these out
 

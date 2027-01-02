@@ -66,6 +66,36 @@ object ThreadGuardSpec extends ZIOSpecDefault {
         } finally ThreadGuard.install(ThreadGuard.off)
         chk.result
       },
+      test("whatever else changes the graph is rejected too, and changes nothing") {
+        val chk = Checks()
+        ThreadGuard.install(ThreadGuard.owningThread)
+        try {
+          val o = Owner()
+          val a = Var(1)
+          val c = Signal.computed(a() + 1)(using o)
+          def elsewhere(body: => Any): Boolean = {
+            @volatile var rejected = false
+            val t = new Thread(() =>
+              rejected = scala.util.Try(body).failed.toOption.exists(_.isInstanceOf[IllegalStateException])
+            )
+            t.start()
+            t.join()
+            rejected
+          }
+          chk.yes(elsewhere(Signal.batch(())), "batch")
+          chk.yes(elsewhere(c.now), "a computed's now")
+          chk.yes(elsewhere(Signal.effect(())(using o)), "effect")
+          chk.yes(elsewhere(Signal.computed(1)(using o)), "computed")
+          chk.yes(elsewhere(Signal.untracked(())), "untracked")
+          chk.yes(elsewhere(o.dispose()), "dispose")
+          chk.no(elsewhere(a.now), "a Var's now is free")
+          chk.no(o.disposed)
+          chk.eq(o.childCount, 1)
+          chk.eq(c.now, 2)
+          o.dispose()
+        } finally ThreadGuard.install(ThreadGuard.off)
+        chk.result
+      },
       test("ThreadGuard.off allows cross-thread writes") {
         val chk = Checks()
         ThreadGuard.install(ThreadGuard.off)

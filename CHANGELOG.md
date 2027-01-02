@@ -25,6 +25,16 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 - **A `Show`, `Switch`, `ForEach` or `Fragment` can be a whole screen,** or a row of a list. It used to fail when it was
   shown, and needed a `Column` around it.
 
+### Signals
+
+- **A change made while an effect runs for the first time is no longer lost.** A `Show(model.loading)(screen)` whose
+  screen sets `loading` to false as it is built used to stay on screen.
+- **An effect that keeps changing what it reads is stopped with an error.** It used to hang the app.
+- **Using signals from the wrong thread fails at once** for `Signal.batch`, `computed`, `effect`, `untracked`, a
+  computed's `now` and `Owner.dispose`, as it did for `Var.set`. A `Var`'s `now` can be read from any thread.
+- **A computed signal whose screen is gone gives the current value,** not the last one it had.
+- **In `thicket-effect-zio`,** a defect beside a typed failure is reported, and so is a result that no host can deliver.
+
 ### Lists
 
 - **Section headings:** `LazyColumn(meals, _.id, section = _.day)` puts a heading wherever that text changes, drawn

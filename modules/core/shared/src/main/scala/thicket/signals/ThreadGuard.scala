@@ -38,7 +38,7 @@ object ThreadGuard {
     */
   def owningThread: ThreadGuard = ThreadGuardPlatform.owningThread
 
-  // Read by every Var.set on whatever thread it happens on, so the install must be visible there.
+  // Read by every Var.set, and by whatever else changes the graph, on whatever thread it happens on, so the install must be visible there.
   @volatile private var current: ThreadGuard = off
 
   def install(g: ThreadGuard): Unit = current = g

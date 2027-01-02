@@ -28,7 +28,8 @@ import _root_.zio.*
   */
 final class UiRuntime[R] private (
   private[zio] val runtime: Runtime[R],
-  release:                  () => Unit
+  release:                  () => Unit,
+  private[zio] val hook:    Option[Thread] = None
 ) {
 
   private[zio] def fork[E, A](effect: ZIO[R, E, A]): Fiber.Runtime[E, A] =
@@ -66,9 +67,16 @@ object UiRuntime {
   def fromLayer[R](layer: ZLayer[Any, Throwable, R]): UiRuntime[R] = {
     val scoped = Unsafe.unsafe(u => Runtime.unsafe.fromLayer(layer.orDie)(using summon[Trace], u))
     val released = java.util.concurrent.atomic.AtomicBoolean(false)
-    val release = () => if !released.getAndSet(true) then Unsafe.unsafe(u => scoped.unsafe.shutdown()(using u))
-    java.lang.Runtime.getRuntime.addShutdownHook(Thread(() => release()))
-    new UiRuntime(scoped, release)
+    lazy val hook: Thread = Thread(() => release())
+    def release(): Unit =
+      if !released.getAndSet(true) then {
+        // Left in place it would hold this runtime and its services until the process ends: on Android, one per rotation.
+        try { val _ = java.lang.Runtime.getRuntime.removeShutdownHook(hook) }
+        catch { case _: IllegalStateException => () } // the process is exiting, and this is the hook
+        Unsafe.unsafe(u => scoped.unsafe.shutdown()(using u))
+      }
+    java.lang.Runtime.getRuntime.addShutdownHook(hook)
+    new UiRuntime(scoped, () => release(), Some(hook))
   }
 
 }
