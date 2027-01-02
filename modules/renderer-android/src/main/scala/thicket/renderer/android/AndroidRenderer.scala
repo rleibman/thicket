@@ -186,6 +186,8 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
       // is the contract's flow: addView at an index is the whole of inserting a cell.
       case WidgetKind.Grid => GridLayout(context)
 
+      case WidgetKind.WrapRow => WrapView(context)
+
       case WidgetKind.TabView => tabs.createTabView()
       case WidgetKind.Tab     => tabs.createTab()
 
@@ -818,6 +820,7 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
           case g: GridLayout =>
             gridSpacing(g) = dp(v)
             applyGridSpacing(g)
+          case w: WrapView => w.spacing = dp(v)
           case _ => ()
         }
 

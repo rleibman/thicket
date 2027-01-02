@@ -190,6 +190,23 @@ object GallerySelfTest {
       theList.collect { case l: ListView => l }.flatMap { l =>
         (0 until l.getChildCount).map(l.getChildAt).find(r => allTexts(r).contains(text))
       }
+    // The Sections list's first row ends in a Row that wraps: whether its lines are all there with the padding under
+    // them, and how tall it was before a tag in it got a longer text.
+    var looseTall = 0
+    def looseRow(): (Boolean, String) = {
+      def bottom(v: View) = { val at = Array(0, 0); v.getLocationInWindow(at); at(1) + v.getHeight }
+      val row = rowOf("Loose book")
+      val tags = row.toList.flatMap(findAll(_) {
+        case t: TextView => (Gallery.looseTags :+ Gallery.borrowedTag).contains(t.getText.toString)
+        case _ => false
+      })
+      val lines = tags.map(bottom).distinct.length
+      val under = row.fold(0)(bottom) - tags.map(bottom).maxOption.getOrElse(0)
+      (
+        tags.length == Gallery.looseTags.length && lines > 1 && math.abs(under - 8 * density) <= 1.5,
+        s"${tags.length} tags on $lines lines, $under px under them in ${row.map(_.getHeight)}"
+      )
+    }
     def middle(row: View): (Float, Float) = (row.getLeft + row.getWidth / 2f, (row.getTop + row.getBottom) / 2f)
     def aside(row:  View): Int = (math.abs(row.getTranslationX) / density).round
     def offered = theList.toSeq.flatMap(AndroidInspect.swipeActions)
@@ -327,13 +344,16 @@ object GallerySelfTest {
             spoken.toString
           )
           // Laid out at once rather than waited for, in the place it has.
-          def placed(direction: Int): List[(Int, Int)] = {
+          def layOut(direction: Int): Unit = {
             screen.setLayoutDirection(direction)
             screen.measure(
               View.MeasureSpec.makeMeasureSpec(screen.getWidth, View.MeasureSpec.EXACTLY),
               View.MeasureSpec.makeMeasureSpec(screen.getHeight, View.MeasureSpec.EXACTLY)
             )
             screen.layout(screen.getLeft, screen.getTop, screen.getRight, screen.getBottom)
+          }
+          def placed(direction: Int): List[(Int, Int)] = {
+            layOut(direction)
             List("Tap this row", "Row tapped 0 times", "A much longer label than the others", "short")
               .flatMap(label(_).take(1)).map { v =>
                 val at = Array(0, 0)
@@ -356,6 +376,39 @@ object GallerySelfTest {
             right(gaps(usual, rtl = false)) && right(gaps(mirrored, rtl = true)),
             s"$eight px apart: ${gaps(usual, rtl = false)}, then ${gaps(mirrored, rtl = true)}"
           )
+          // A Row that wraps, which Android has no view of: where its children are, then from the right.
+          val wraps = button(Gallery.meals.head).map(_.getParent.asInstanceOf[ViewGroup])
+          def problem(rtl: Boolean) =
+            wraps.fold(Option("not on screen")) { row =>
+              val at = (0 until row.getChildCount)
+                .map(row.getChildAt).map(v =>
+                  (v.getLeft.toDouble, v.getTop.toDouble, v.getWidth.toDouble, v.getHeight.toDouble)
+                )
+              Gallery.wrapProblem(at, row.getWidth, row.getHeight, gap = eight, slack = 1.5, rtl)
+            }
+          check(
+            "what does not fit in a wrapping Row goes on to another line",
+            problem(rtl = false).isEmpty,
+            problem(rtl = false).toString
+          )
+          layOut(View.LAYOUT_DIRECTION_RTL)
+          check(
+            "and from the right in a right-to-left language",
+            problem(rtl = true).isEmpty,
+            problem(rtl = true).toString
+          )
+          layOut(View.LAYOUT_DIRECTION_INHERIT)
+          click("One more meal")
+          layOut(View.LAYOUT_DIRECTION_INHERIT)
+          val names = wraps.toList.flatMap(allTexts)
+          check(
+            "one shown later is where it is written, and the lines break anew",
+            names.slice(3, 5) == List("or", Gallery.lateMeal) && problem(rtl = false).isEmpty,
+            s"$names; ${problem(rtl = false)}"
+          )
+          click(Gallery.lateMeal)
+          check("and can be pressed there", text("Chosen") == s"Chosen: ${Gallery.lateMeal}", text("Chosen"))
+          click("Take it out")
           val passedOver = findAll(screen) {
             case i: ImageView => i.getImportantForAccessibility == View.IMPORTANT_FOR_ACCESSIBILITY_NO
             case _ => false
@@ -889,6 +942,19 @@ object GallerySelfTest {
             "a list with sections shows a heading before each one's rows",
             shown.startsWith(want),
             shown.take(8).toString
+          )
+          val (fits, state) = looseRow()
+          check("a wrapping Row in a list's row has the height it needs", fits, state)
+          looseTall = rowOf("Loose book").fold(0)(_.getHeight)
+          click("Who has it?")
+        },
+        Await(3000, () => looseRow()._1 && rowOf("Loose book").exists(_.getHeight > looseTall + 10 * density)),
+        () => {
+          val (fits, state) = looseRow()
+          check(
+            "and the row grows with a text in it",
+            fits && rowOf("Loose book").exists(_.getHeight > looseTall + 10 * density),
+            s"was $looseTall; $state"
           )
           click("Rename the first shelf")
         },

@@ -56,6 +56,7 @@ def shopping(items: Var[Seq[Item]], tab: Var[Int]): Element =
 ## Laying things out
 
 `Column`, `Row`, `Grid` and `ZStack` place what is in them. `spacing` is between the parts, `padding` is around them.
+A `Row(wrap = true)` goes on to another line when its parts don't fit.
 `.grow` takes what is left over, and `Spacer()` is an empty part that does. `Scroll` lets its content be longer than the
 screen. `.safeArea()` on the outside keeps an app clear of a phone's notch and bars.
 

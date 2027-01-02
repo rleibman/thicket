@@ -153,6 +153,7 @@ final private[thicket] class AppleRenderer extends Renderer {
       case WidgetKind.SegmentedControl  => ShimKind.SegmentedControl
       case WidgetKind.DatePicker        => ShimKind.DatePicker
       case WidgetKind.Grid              => ShimKind.Grid
+      case WidgetKind.WrapRow           => ShimKind.WrapRow
       case WidgetKind.IconButton        => ShimKind.IconButton
       // An NSTabViewController / a UITabBarController, and one item each (#69).
       case WidgetKind.TabView => ShimKind.TabView

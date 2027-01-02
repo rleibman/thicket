@@ -564,6 +564,31 @@ object GtkInspect {
   }
 
   /** A `ZStack`, or the overlay a `TextArea` shows its placeholder in. */
+  /** `look` with `widget` laid out right to left, at once and at the size it has; then it is put back. */
+  def rightToLeft[A](widget: Ptr[GtkWidget])(look: => A): A = {
+    def lay(direction: GtkTextDirection): Unit = {
+      gtk_widget_set_direction(widget, direction)
+      gtk_widget_allocate(widget, gtk_widget_get_width(widget), gtk_widget_get_height(widget), -1, null)
+    }
+    lay(GtkTextDirection.GTK_TEXT_DIR_RTL)
+    try look
+    finally {
+      lay(GtkTextDirection.GTK_TEXT_DIR_NONE)
+      gtk_widget_queue_allocate(gtk_widget_get_parent(widget))
+    }
+  }
+
+  /** Where `child` is in `parent`: x, y, width and height. */
+  def boundsIn(
+    parent: Ptr[GtkWidget],
+    child:  Ptr[GtkWidget]
+  ): (Double, Double, Double, Double) = {
+    val r = stackalloc[sn.gnome.graphene.internal.graphene_rect_t]()
+    val _ = gtk_widget_compute_bounds(child, parent, r)
+    val f = r.asInstanceOf[Ptr[Float]]
+    (f(0).toDouble, f(1).toDouble, f(2).toDouble, f(3).toDouble)
+  }
+
   def isOverlay(widget: Ptr[GtkWidget]): Boolean = isA(widget, gtk_overlay_get_type())
 
   /** Where a ZStack placed `widget`, as the contract's names for it, horizontal then vertical. */

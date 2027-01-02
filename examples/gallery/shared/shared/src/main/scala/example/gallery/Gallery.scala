@@ -92,7 +92,14 @@ object Gallery {
     // Swaps the horizontal Scroll's child for a taller one: its height has to follow (#76).
     val tallCols:  Var[Boolean] = Var(false)
     val gridExtra: Var[Boolean] = Var(false)
-    val lastIcon:  Var[String] = Var("")
+
+    /** The wrapping Row: the meal last pressed, and whether one more is in the middle. */
+    val meal:      Var[String] = Var("")
+    val moreMeals: Var[Boolean] = Var(false)
+
+    /** Whether the Sections list's first book says who has it. */
+    val borrowed: Var[Boolean] = Var(false)
+    val lastIcon: Var[String] = Var("")
     // Not 0: the platform shows the first tab by default, so starting anywhere else is what
     // proves the app's initial selection reaches it (#70 review: GTK dropped it).
     val tab:      Var[Int] = Var(1)
@@ -196,6 +203,102 @@ object Gallery {
   /** One line on a desktop; more on a phone when the user has chosen large text. */
   val longTitle: String = "A button whose title is long enough to need a second line"
 
+  val wrapSection: String = "Row that wraps — what does not fit goes on to another line"
+  val meals:       Seq[String] =
+    Seq("Breakfast", "Second breakfast", "Elevenses", "Lunch", "Afternoon tea", "Dinner", "Supper")
+  val lateMeal: String = "Brunch"
+
+  /** What the first of `looseTags` says once it is known who has the book: long enough to need more room. */
+  val borrowedTag: String = "borrowed by someone who has not said when it comes back"
+
+  /** Under the Sections list's first book, in a Row that wraps. */
+  val looseTags: Seq[String] =
+    Seq("borrowed", "signed by the author", "first edition", "out of print", "a gift", "illustrated")
+
+  /** What is wrong with a wrapping Row as a platform laid it out, if anything: every line starts at its start, holds
+    * all that fits and no more, has `gap` between its children, and is centred on one height; the lines are `gap`
+    * apart.
+    *
+    * @param children
+    *   x, y, width and height of each, in the Row
+    * @param slack
+    *   how far off a place may be, for rounding
+    */
+  def wrapProblem(
+    children: Seq[(Double, Double, Double, Double)],
+    width:    Double,
+    height:   Double,
+    gap:      Double,
+    slack:    Double,
+    rtl:      Boolean
+  ): Option[String] = {
+    final case class Box(
+      x:    Double,
+      y:    Double,
+      w:    Double,
+      tall: Double
+    ) {
+
+      def end:    Double = x + w
+      def middle: Double = y + tall / 2
+      def bottom: Double = y + tall
+
+    }
+    def near(
+      a: Double,
+      b: Double
+    ) = math.abs(a - b) <= slack
+    val boxes = children.map(
+      (
+        x,
+        y,
+        w,
+        h
+      ) => Box(if rtl then width - x - w else x, y, w, h)
+    )
+    val lines = boxes.foldLeft(Vector.empty[Vector[Box]]) {
+      (
+        done,
+        b
+      ) =>
+        done.lastOption match {
+          case Some(line) if b.x > line.last.x => done.init :+ (line :+ b)
+          case _                               => done :+ Vector(b)
+        }
+    }
+    val pairs = lines.zip(lines.drop(1))
+    Seq(
+      "fewer than two lines"               -> (lines.length >= 2),
+      "a line does not start at its start" -> lines.forall(l => near(l.head.x, 0)),
+      "something is past the end"          -> boxes.forall(_.end <= width + slack),
+      "the gaps in a line"                 -> lines.forall(l =>
+        l.zip(l.drop(1)).forall(
+            (
+              a,
+              b
+            ) => near(b.x, a.end + gap)
+          )
+      ),
+      "a line is not on one middle" -> lines.forall(l => l.forall(b => near(b.middle, l.head.middle))),
+      "the gaps between lines"      -> pairs.forall(
+        (
+          a,
+          b
+        ) => near(b.map(_.y).min, a.map(_.bottom).max + gap)
+      ),
+      "a line ends too soon" -> pairs.forall(
+        (
+          a,
+          b
+        ) => a.last.end + gap + b.head.w > width - slack
+      ),
+      "its height" -> near(boxes.map(_.bottom).maxOption.getOrElse(0), height)
+    ).collectFirst { case (what, false) =>
+      val at = lines.map(_.map(b => f"${b.x}%.0f,${b.y}%.0f ${b.w}%.0fx${b.tall}%.0f").mkString(" | ")).mkString(" // ")
+      f"$what, in $width%.0f x $height%.0f: $at"
+    }
+  }
+
   val areaSection: String = "TextArea — several lines, scrolling past its height"
 
   /** What "Long note" writes: more lines than the area is tall. */
@@ -281,6 +384,8 @@ object Gallery {
       Column(spacing = 8)(body*),
       Divider()
     )
+
+  private def mealButton(model: Model)(name: String): Element = Button(name)(model.meal.set(name))
 
   /** What the effect in the Effects section produces, so a self-test can wait for it. */
   val effectResult: String = "Loaded 42, on the UI thread"
@@ -517,6 +622,20 @@ object Gallery {
             ),
             Button(model.gridExtra.map(b => if b then "Remove the row" else "Insert a row"))(
               model.gridExtra.set(!model.gridExtra.now)
+            )
+          ),
+          section(Gallery.wrapSection)(
+            // A Label among the Buttons, lower than they are, so that being centred in a line shows.
+            Row(spacing = 8, wrap = true)(
+              (Gallery.meals.take(3).map(mealButton(model)) ++
+                Seq(Label("or"), Show(model.moreMeals)(mealButton(model)(Gallery.lateMeal))) ++
+                Gallery.meals.drop(3).map(mealButton(model)))*
+            ),
+            Row(spacing = 8)(
+              Button(model.moreMeals.map(b => if b then "Take it out" else "One more meal"))(
+                model.moreMeals.set(!model.moreMeals.now)
+              ),
+              Label(model.meal.map(m => if m.isEmpty then "No meal chosen" else s"Chosen: $m"))
             )
           ),
           section("IconButton — every curated icon, each with its label")(
@@ -886,12 +1005,13 @@ object Gallery {
         Label("LazyColumn with section headings. The first book is under none.", style = TextRole.Caption),
         Label("Pull it down, or press Ctrl+R or ⌘R, and a new book arrives.", style = TextRole.Caption),
         Label("Swipe a book aside, or right-click it, to star or remove it.", style = TextRole.Caption),
-        Row(spacing = 8)(
+        Row(spacing = 8, wrap = true)(
           // The headings change, and neither the rows nor how many there are.
           Button("Rename the first shelf") {
             val first = model.firstShelf
             model.books.set(model.books.now.map(b => if b.shelf == first then b.copy(shelf = "Shelf A") else b))
           },
+          Button("Who has it?")(model.borrowed.set(true)),
           Button("Clear the first shelf") {
             val first = model.firstShelf
             model.books.set(model.books.now.filterNot(_.shelf == first))
@@ -913,7 +1033,19 @@ object Gallery {
                     .set(model.books.now.map(b => if b.id == book.id then b.copy(title = s"${b.title} ★") else b))
                 )
               )
-        )(book => Row(spacing = 8, padding = 8)(Label(book.map(_.title)).grow)).grow
+        )(book =>
+          Column(spacing = 4, padding = 8)(
+            Label(book.map(_.title)),
+            // A row whose height depends on its width: a list asks for the one before it has settled the other.
+            Show(book.map(_.title == "Loose book"))(
+              Row(spacing = 8, wrap = true)(
+                (Label(model.borrowed.map(b => if b then borrowedTag else looseTags.head)) +: looseTags.tail.map(t =>
+                  Label(t)
+                ))*
+              )
+            )
+          )
+        ).grow
       ).safeArea()
     )
 

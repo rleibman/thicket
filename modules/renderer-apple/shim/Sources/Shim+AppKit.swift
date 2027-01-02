@@ -425,6 +425,7 @@ private func refreshInsets(_ v: NSView) {
   insetStates[id] = st
   switch v {
   case let g as GridView: g.setInsets(e)
+  case let w as WrapView: w.insets = e
   case let s as ScrollView: s.setInsets(e)
   case let s as NSStackView: s.edgeInsets = e
   default: break
@@ -925,6 +926,129 @@ private final class GridView: PressableView {
 /// The grid a view is a cell of: its superview is the `NSGridView`, whose superview is ours.
 private func gridOf(_ v: NSView) -> GridView? { v.superview?.superview as? GridView }
 
+/// Kind 30, a `Row` that wraps: each child as wide as it likes, up to the whole line, and on to
+/// another line when it does not fit. AppKit has none, so this is ours (§12.2a).
+///
+/// Auto Layout gives each child its size and this only its place: two constants, set again whenever
+/// a layout finds the sizes or the width changed. The height follows from them in the same way.
+private final class WrapView: PressableView {
+  private struct Item {
+    let view: NSView
+    let x: NSLayoutConstraint
+    let y: NSLayoutConstraint
+    let all: [NSLayoutConstraint]
+  }
+
+  var spacing: CGFloat = 0 { didSet { needsLayout = true } }
+  /// Padding plus any safe area, per edge (#76).
+  var insets: NSEdgeInsets = NSEdgeInsetsZero {
+    didSet {
+      for i in items { i.all[0].constant = -(insets.left + insets.right) }
+      needsLayout = true
+    }
+  }
+  override var userInterfaceLayoutDirection: NSUserInterfaceLayoutDirection { didSet { needsLayout = true } }
+  private var items: [Item] = []
+  var views: [NSView] { items.map { $0.view } }
+  private lazy var height = heightAnchor.constraint(equalToConstant: 0)
+  /// As wide as one line of everything, where nothing else says how wide.
+  private lazy var width = widthAnchor.constraint(equalToConstant: 0)
+
+  init() {
+    super.init(frame: .zero)
+    height.priority = NSLayoutConstraint.Priority(999)
+    width.priority = NSLayoutConstraint.Priority(240)
+    NSLayoutConstraint.activate([height, width])
+  }
+
+  required init?(coder: NSCoder) { fatalError("not used") }
+
+  /// Also a move: then `c` is already here.
+  func insert(_ c: NSView, after: NSView?) {
+    let item = items.first { $0.view === c } ?? add(c)
+    items.removeAll { $0.view === c }
+    let at = after.flatMap { a in items.firstIndex { $0.view === a } }.map { $0 + 1 } ?? 0
+    items.insert(item, at: at)
+    needsLayout = true
+  }
+
+  private func add(_ c: NSView) -> Item {
+    c.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(c)
+    let room = c.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -(insets.left + insets.right))
+    // From the left, and mirrored by `place`: a leading anchor keeps its side when the direction changes.
+    let x = c.leftAnchor.constraint(equalTo: leftAnchor)
+    let y = c.topAnchor.constraint(equalTo: topAnchor)
+    // A Row or a Column has no size of its own to settle at, so it is pulled in around its children.
+    let narrow = c.widthAnchor.constraint(equalToConstant: 0)
+    let low = c.heightAnchor.constraint(equalToConstant: 0)
+    narrow.priority = NSLayoutConstraint.Priority(60)
+    low.priority = NSLayoutConstraint.Priority(60)
+    let all = [room, x, y, narrow, low]
+    NSLayoutConstraint.activate(all)
+    return Item(view: c, x: x, y: y, all: all)
+  }
+
+  func remove(_ c: NSView) {
+    guard let i = items.firstIndex(where: { $0.view === c }) else { return }
+    NSLayoutConstraint.deactivate(items.remove(at: i).all)
+    needsLayout = true
+  }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    refreshInsets(self)
+  }
+
+  override func layout() {
+    super.layout()
+    refreshInsets(self)
+    if place() { super.layout() }
+  }
+
+  /// Puts every child in its line. True if anything moved.
+  private func place() -> Bool {
+    let room = bounds.width - insets.left - insets.right
+    guard bounds.width > 0 else { return false }
+    let mirrored = userInterfaceLayoutDirection == .rightToLeft
+    var moved = false
+    func set(_ c: NSLayoutConstraint, _ to: CGFloat) {
+      if abs(c.constant - to) > 0.01 {
+        c.constant = to
+        moved = true
+      }
+    }
+    var line: [(Item, CGSize)] = []
+    var x: CGFloat = 0
+    var y = insets.top
+    var natural: CGFloat = 0
+    func finish() {
+      let tall = line.map { $0.1.height }.max() ?? 0
+      for (item, size) in line { set(item.y, y + (tall - size.height) / 2) }
+      y += tall
+      line = []
+    }
+    for item in items {
+      let size = item.view.alignmentRect(forFrame: item.view.frame).size
+      natural += size.width + (natural > 0 ? spacing : 0)
+      // Half a point over is rounding, not a child that does not fit.
+      if !line.isEmpty, x + spacing + size.width > room + 0.5 {
+        finish()
+        y += spacing
+        x = 0
+      }
+      if !line.isEmpty { x += spacing }
+      set(item.x, mirrored ? bounds.width - insets.right - x - size.width : insets.left + x)
+      x += size.width
+      line.append((item, size))
+    }
+    finish()
+    set(height, y + insets.bottom)
+    set(width, natural + insets.left + insets.right)
+    return moved
+  }
+}
+
 /// Kind 25, one `Tab`: a plain view holding its one child. Inserting a second child replaces
 /// the first, as on GTK and Android. The title and the symbol are kept here and put on the
 /// `NSTabViewItem` while the page is in a TabView, which is where AppKit shows them.
@@ -1362,6 +1486,9 @@ public func sui_create(_ kind: Int32) -> UnsafeMutableRawPointer {
   case 22:
     return retained(GridView())
 
+  case 30:
+    return retained(WrapView())
+
   case 24:
     return retained(TabHostView())
 
@@ -1550,6 +1677,7 @@ public func sui_destroy(_ h: UnsafeMutableRawPointer) {
   // Detaching is part of destroying, not a separate step the caller performs first — the
   // contract says so, and the reconciler destroys depth-first.
   gridOf(v)?.remove(v)
+  (v.superview as? WrapView)?.remove(v)
   v.removeFromSuperview()
   Unmanaged<NSView>.fromOpaque(h).release()
 }
@@ -1702,6 +1830,7 @@ public func sui_set_spacing(_ h: UnsafeMutableRawPointer, _ dp: Int32) {
   switch view(h) {
   case let s as NSStackView: s.spacing = CGFloat(dp)
   case let g as GridView: g.setSpacing(CGFloat(dp))
+  case let w as WrapView: w.spacing = CGFloat(dp)
   default: break
   }
 }
@@ -1711,7 +1840,7 @@ public func sui_set_padding(_ h: UnsafeMutableRawPointer, _ dp: Int32) {
   // A stack's and a grid's padding is around their children; a scroller's insets its content,
   // which scrolls with it, as on GTK and Android (#76: it used to be dropped here).
   let v = view(h)
-  guard v is NSStackView || v is GridView || v is ScrollView else { return }
+  guard v is NSStackView || v is GridView || v is WrapView || v is ScrollView else { return }
   insetStates[ObjectIdentifier(v), default: InsetState()].padding = CGFloat(dp)
   refreshInsets(v)
 }
@@ -2101,6 +2230,11 @@ public func sui_insert_after(
     return
   }
 
+  if let w = p as? WrapView {
+    w.insert(c, after: after.map(view))
+    return
+  }
+
   if let t = p as? TabHostView, let page = c as? TabPage {
     t.insert(page, after: after.map(view))
     return
@@ -2368,7 +2502,14 @@ private final class TableSource: NSObject, NSTableViewDataSource, NSTableViewDel
     // The identifier is what makes the view eligible for recycling next time; without it
     // `makeView` always returns nil and the table quietly builds every row.
     view.identifier = rowId
-    if view !== recycled { built += 1 }
+    if view !== recycled {
+      built += 1
+      // No taller than what is in it needs. A Column takes up what is left over, so a row whose content got
+      // shorter, as a `WrapView` does once it has its width, otherwise kept the height it had.
+      let snug = view.heightAnchor.constraint(equalToConstant: 0)
+      snug.priority = NSLayoutConstraint.Priority(600)
+      snug.isActive = true
+    }
     return view
   }
 }
@@ -2596,6 +2737,7 @@ public func sui_remove_child(_ parent: UnsafeMutableRawPointer, _ child: UnsafeM
   }
   if let stack = p as? NSStackView { stack.removeArrangedSubview(c) }
   (p as? GridView)?.remove(c)
+  (p as? WrapView)?.remove(c)
   c.removeFromSuperview()
   (p as? TabPage)?.host?.refit()
 }
@@ -2655,6 +2797,7 @@ private func arranged(_ v: NSView) -> [NSView] {
   if let s = v as? NSStackView { return s.arrangedSubviews }
   if let s = v as? NSScrollView { return s.documentView.map { [$0] } ?? [] }
   if let g = v as? GridView { return g.placed }
+  if let w = v as? WrapView { return w.views }
   // Every tab, in the controller's order, whether or not its view is in the window now.
   if let t = v as? TabHostView { return t.pages }
   return v.subviews
@@ -3420,6 +3563,7 @@ public func sui_get_insets(
   let e: NSEdgeInsets
   switch v {
   case let g as GridView: e = g.current
+  case let w as WrapView: e = w.insets
   case let s as NSScrollView: e = s.contentInsets
   case let s as NSStackView: e = s.edgeInsets
   default: e = NSEdgeInsetsZero
@@ -3634,6 +3778,8 @@ public func sui_ink_span(
 
 /// Width pins a test has put on views, so they can be taken off again.
 private var widthPins: [ObjectIdentifier: NSLayoutConstraint] = [:]
+/// A Column's stretch of a pinned view, off while the pin is on: both are required.
+private var heldFills: [ObjectIdentifier: NSLayoutConstraint] = [:]
 
 /// Pins a view's width for a measurement, or takes the pin off when `width` is negative. An
 /// AppKit Column hugs its children, so a one-word label is exactly as wide as its text and has
@@ -3643,7 +3789,12 @@ public func sui_pin_width(_ h: UnsafeMutableRawPointer, _ width: Double) {
   let v = view(h)
   let id = ObjectIdentifier(v)
   widthPins.removeValue(forKey: id)?.isActive = false
+  heldFills.removeValue(forKey: id)?.isActive = true
   if width >= 0 {
+    if let fill = v.superview?.constraints.first(where: { $0.identifier == columnFillId && $0.firstItem === v }) {
+      fill.isActive = false
+      heldFills[id] = fill
+    }
     let c = v.widthAnchor.constraint(equalToConstant: CGFloat(width))
     c.priority = .required
     c.isActive = true

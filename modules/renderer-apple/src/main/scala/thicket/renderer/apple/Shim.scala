@@ -232,6 +232,7 @@ private[thicket] object ShimKind {
   inline val Stepper = 27
   inline val Platform = 28
   inline val TextArea = 29
+  inline val WrapRow = 30
 
   /** Codes reserved and not built by the AppKit shim, and by the UIKit one (D9). `AppleRenderer` asks `sui_platform`
     * which it runs on (#79), shows a labelled placeholder for a code in that toolkit's set, and throws under a self-test.

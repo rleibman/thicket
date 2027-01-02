@@ -239,6 +239,7 @@ object GalleryGtk {
       "Layout — Spacer, Grow, Divider, nested Row and Column",
       "ZStack — children drawn over one another, last on top",
       "Grid — cells flow into columns, each as wide as its widest cell",
+      Gallery.wrapSection,
       "IconButton — every curated icon, each with its label",
       "TabView — sections kept alive, switched with the platform's tab bar",
       "Image — the three content fits",
@@ -483,6 +484,42 @@ object GalleryGtk {
         at("Volume").contains((0, 1)) && at("Inserted").isEmpty,
         cells.toString
       )
+    }
+
+    // A Row that wraps, which GTK has no widget of: where its children are, as GTK allocated them.
+    val wraps =
+      GtkInspect.findAll(root)(w =>
+        GtkInspect.children(w).exists(c => GtkInspect.isButton(c) && GtkInspect.allTexts(c) == List(Gallery.meals.head))
+      )
+    check("one wrapping Row", wraps.length == 1, wraps.length.toString)
+    wraps.headOption.foreach { row =>
+      def problem(rtl: Boolean) = {
+        val (_, _, w, h) = GtkInspect.boundsIn(row, row)
+        Gallery.wrapProblem(GtkInspect.children(row).map(GtkInspect.boundsIn(row, _)), w, h, gap = 8, slack = 1, rtl)
+      }
+      def press(text: String) =
+        GtkInspect
+          .findAll(root)(w => GtkInspect.isButton(w) && GtkInspect.allTexts(w) == List(text))
+          .headOption.foreach(GtkInspect.click)
+      def names = GtkInspect.children(row).flatMap(GtkInspect.allTexts)
+      check(
+        "what does not fit in it goes on to another line",
+        problem(rtl = false).isEmpty,
+        problem(rtl = false).toString
+      )
+      val mirrored = GtkInspect.rightToLeft(row)(problem(rtl = true))
+      check("and from the right in a right-to-left language", mirrored.isEmpty, mirrored.toString)
+      press("One more meal")
+      check(
+        "one shown later is where it is written",
+        names.slice(3, 5) == List("or", Gallery.lateMeal),
+        names.toString
+      )
+      press(Gallery.lateMeal)
+      val chosen = GtkInspect.allTexts(root).find(_.startsWith("Chosen"))
+      check("and can be pressed there", chosen.contains(s"Chosen: ${Gallery.lateMeal}"), chosen.toString)
+      press("Take it out")
+      check("and goes again", !names.contains(Gallery.lateMeal), names.toString)
     }
 
     // IconButton: a GtkButton showing a theme icon. For every curated icon: the button carries
@@ -1438,12 +1475,55 @@ object GalleryGtk {
         s"an unnamed heading is ${unnamed.fold("missing")(_ => "drawn")}"
       )
       check("and only a bounded set of rows exists", shown.size < 165, shown.size.toString)
-      click("Rename the first shelf")
-      step("a heading follows its text", "Loose book", "Shelf A", "Book 1") {
-        click("Clear the first shelf")
-        step("a section goes with its last row", "Loose book", "Shelf 2", "Book 4", "Book 5", "Book 6", "Shelf 3") {
-          listRefresh()
+      wrappingRowInList {
+        click("Rename the first shelf")
+        step("a heading follows its text", "Loose book", "Shelf A", "Book 1") {
+          click("Clear the first shelf")
+          step("a section goes with its last row", "Loose book", "Shelf 2", "Book 4", "Book 5", "Book 6", "Shelf 3") {
+            listRefresh()
+          }
         }
+      }
+    }
+  }
+
+  /** The first row ends in a Row that wraps: its height follows from the lines that one needs, and from a tag in it
+    * that gets a longer text while it is shown.
+    */
+  private def wrappingRowInList(next: => Unit): Unit = {
+    val root = GtkInspect.rootHandle
+    // The row's own widget is the Column: the tags are in a Row in it.
+    def row =
+      GtkInspect
+        .findAll(root)(w =>
+          GtkInspect
+            .children(w).headOption.exists(c => GtkInspect.isLabel(c) && GtkInspect.allTexts(c) == List("Loose book"))
+        ).headOption
+    def tall = row.fold(0.0)(r => GtkInspect.boundsIn(r, r)._4)
+    val texts = Gallery.looseTags :+ Gallery.borrowedTag
+    def tags =
+      row.toList.flatMap(r =>
+        GtkInspect
+          .findAll(r)(w => GtkInspect.isLabel(w) && GtkInspect.allTexts(w).exists(texts.contains))
+          .map(GtkInspect.boundsIn(r, _))
+      )
+    def under = tall - tags.map(t => t._2 + t._4).maxOption.getOrElse(0.0)
+    def fits = tall > 0 && tags.length == Gallery.looseTags.length && math.abs(under) <= 1
+    def state = s"${tags.map(t => (t._2, t._4))}, $under under them in $tall"
+    when(50)(fits) {
+      check(
+        "a wrapping Row in a list's row has the height it needs",
+        fits,
+        state
+      )
+      val before = tall
+      GtkInspect
+        .findAll(root)(w => GtkInspect.isButton(w) && GtkInspect.allTexts(w) == List("Who has it?"))
+        .headOption.foreach(GtkInspect.click)
+      def grown = fits && tall > before + 10
+      when(50)(grown) {
+        check("and the row grows with a text in it", grown, s"was $before; $state")
+        next
       }
     }
   }

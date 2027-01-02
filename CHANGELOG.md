@@ -36,6 +36,8 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 - **Swiping a row aside:** `swipe = meal => Seq(SwipeAction("Delete", destructive = true)(model.delete(meal)))` on a
   `LazyColumn`. On Linux and Mac the same actions are in the row's right-click menu, and on Android in its long-press
   menu too. In a test, `TestScreen.chooseFromMenu` chooses one.
+- **On iPhone, a row grows when a text in it gets longer.** It kept the height it was first shown with, and the text
+  was cut.
 
 ### Screen readers
 
@@ -57,6 +59,8 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 
 ### Large text and right-to-left
 
+- **`Row(wrap = true)`** goes on to another line where its children don't fit. It is for buttons and tags, which at a
+  large text size were squeezed or cut.
 - **On Android, right-to-left languages need `android:supportsRtl="true"`** on `<application>` in `AndroidManifest.xml`.
   Without it Android lays every app out left to right. New apps have it; add it to an app made before 1.0.
   With it, the gaps in a `Row` and a `Grid` are mirrored too.

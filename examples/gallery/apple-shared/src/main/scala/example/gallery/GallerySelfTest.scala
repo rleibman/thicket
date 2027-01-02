@@ -152,6 +152,7 @@ object GallerySelfTest {
       "Layout — Spacer, Grow, Divider, nested Row and Column",
       "ZStack — children drawn over one another, last on top",
       "Grid — cells flow into columns, each as wide as its widest cell",
+      Gallery.wrapSection,
       "IconButton — every curated icon, each with its label",
       "TabView — sections kept alive, switched with the platform's tab bar",
       "Image — the three content fits",
@@ -956,7 +957,9 @@ object GallerySelfTest {
       if AppleInspect.renderer.materialisedRows(h) > 0 then Some(h)
       else AppleInspect.children(h).flatMap(tableOf).headOption
     def table = tableOf(AppleInspect.rootHandle)
-    def texts(h:     Option[AppleInspect.Handle]) = h.map(AppleInspect.allTexts).getOrElse(Nil).mkString
+    val tagTexts = Gallery.looseTags :+ Gallery.borrowedTag
+    def texts(h: Option[AppleInspect.Handle]) =
+      h.map(AppleInspect.allTexts).getOrElse(Nil).filterNot(tagTexts.contains).mkString
     def row(i:       Int) = texts(table.flatMap(AppleInspect.rowView(_, i)))
     def heading(i:   Int) = texts(table.flatMap(AppleInspect.headingView(_, i)))
     def click(label: String) = buttonIn(AppleInspect.all(AppleInspect.rootHandle), label).foreach(AppleInspect.click)
@@ -986,65 +989,92 @@ object GallerySelfTest {
       def inOrder = tops.length == 6 && tops == tops.distinct.sorted
       eventually(3000)(inOrder) { _ =>
         check("and above them on screen", inOrder, tops.toString)
-        click("Rename the first shelf")
-        eventually(3000)(heading(1) == "Shelf A") { _ =>
-          check(
-            "a heading follows its text",
-            heading(1) == "Shelf A" && row(1) == "Book 1",
-            s"${heading(1)}, ${row(1)}"
-          )
-          click("Clear the first shelf")
-          eventually(3000)(heading(1) == "Shelf 2") {
-            _ =>
-              val now = List(heading(1), row(0), row(1), row(3), heading(2))
-              check(
-                "a section goes with its last row",
-                now == List("Shelf 2", "Loose book", "Book 4", "Book 6", "Shelf 3"),
-                now.toString
-              )
-            def spinning = table.exists(AppleInspect.isRefreshing)
-            check("a list that is not loading shows no spinner", table.nonEmpty && !spinning)
-            val taken = table.exists(AppleInspect.refresh)
-            check("asked the platform's way, the app reloads and the spinner turns", taken && spinning)
-            eventually(3000)(row(0) == "New book 1" && !spinning) { _ =>
-              check(
-                "the new row arrives, and the spinner goes",
-                row(0) == "New book 1" && row(1) == "Loose book" && !spinning,
-                s"${row(0)}, ${row(1)}, spinning $spinning"
-              )
-              // iOS swipes the row; macOS has the same in its right-click menu.
-              val swipes = AppleInspect.renderer.platform == "uikit"
-              def offers(i: Int) =
-                table.fold(-1)(t =>
-                  if swipes then AppleInspect.swipeActions(t, i)
-                  else AppleInspect.rowView(t, i).fold(-1)(AppleInspect.menuItems(_).size)
+        // The first row ends in a Row that wraps: its height follows from the lines that one needs, and from a tag in it
+        // that gets a longer text while it is shown.
+        def first = table.flatMap(AppleInspect.rowView(_, 0))
+        def tall = first.fold(0.0)(AppleInspect.frame(_)._4)
+        def tags =
+          first.toList
+            .flatMap(AppleInspect.all).filter(h => AppleInspect.text(h).exists(tagTexts.contains)).map(
+              AppleInspect.frame
+            )
+        def under =
+          first
+            .map(AppleInspect.frame).fold(0.0)(f => f._2 + f._4) - tags.map(t => t._2 + t._4).maxOption.getOrElse(0.0)
+        def fits =
+          tags.length == Gallery.looseTags.length && math.abs(under - 8) <= 1 &&
+            tops.lift(1).exists(_ >= tops.head + tall - 1)
+        def wraps = AppleInspect.renderer.platform == "appkit" || tags.map(_._2.round).distinct.length > 1
+        def state = s"${tags.map(t => (t._2, t._4))}, $under under them in $tall; then $tops"
+        check("a wrapping Row in a list's row has the height it needs", fits && wraps, state)
+        val before = tall
+        click("Who has it?")
+        def grown = fits && (tall > before + 10 || AppleInspect.renderer.platform == "appkit")
+        eventually(3000)(grown && first.exists(AppleInspect.allTexts(_).contains(Gallery.borrowedTag))) { _ =>
+          check("and the row grows with a text in it", grown, s"was $before; $state")
+          renameAndClear()
+        }
+        def renameAndClear(): Unit = {
+          click("Rename the first shelf")
+          eventually(3000)(heading(1) == "Shelf A") { _ =>
+            check(
+              "a heading follows its text",
+              heading(1) == "Shelf A" && row(1) == "Book 1",
+              s"${heading(1)}, ${row(1)}"
+            )
+            click("Clear the first shelf")
+            eventually(3000)(heading(1) == "Shelf 2") {
+              _ =>
+                val now = List(heading(1), row(0), row(1), row(3), heading(2))
+                check(
+                  "a section goes with its last row",
+                  now == List("Shelf 2", "Loose book", "Book 4", "Book 6", "Shelf 3"),
+                  now.toString
                 )
-              def choose(
-                i:      Int,
-                action: Int
-              ) =
-                table.exists(t =>
-                  if swipes then AppleInspect.swipe(t, i, action)
-                  else AppleInspect.rowView(t, i).exists(AppleInspect.activateMenu(_, action))
+              def spinning = table.exists(AppleInspect.isRefreshing)
+              check("a list that is not loading shows no spinner", table.nonEmpty && !spinning)
+              val taken = table.exists(AppleInspect.refresh)
+              check("asked the platform's way, the app reloads and the spinner turns", taken && spinning)
+              eventually(3000)(row(0) == "New book 1" && !spinning) { _ =>
+                check(
+                  "the new row arrives, and the spinner goes",
+                  row(0) == "New book 1" && row(1) == "Loose book" && !spinning,
+                  s"${row(0)}, ${row(1)}, spinning $spinning"
                 )
-              check(
-                "a row offers what can be done to it, and one with nothing offers nothing",
-                offers(1) == 0 && offers(2) == 2,
-                s"${row(1)}: ${offers(1)}, ${row(2)}: ${offers(2)}"
-              )
-              val starred = choose(3, 1)
-              val removed = choose(2, 0)
-              eventually(3000)(row(2) == "Book 5 ★" && row(3) == "Book 6") {
-                _ =>
-                  check(
-                    "one book is starred and another removed",
-                    starred && removed && row(2) == "Book 5 ★" && row(3) == "Book 6",
-                    s"$starred, $removed: ${row(1)}, ${row(2)}, ${row(3)}"
+                // iOS swipes the row; macOS has the same in its right-click menu.
+                val swipes = AppleInspect.renderer.platform == "uikit"
+                def offers(i: Int) =
+                  table.fold(-1)(t =>
+                    if swipes then AppleInspect.swipeActions(t, i)
+                    else AppleInspect.rowView(t, i).fold(-1)(AppleInspect.menuItems(_).size)
                   )
-                Gallery.currentNav.foreach(_.pop())
-                eventually(3000)(AppleInspect.pagesDepth == 1 && AppleInspect.liveRowCallbacks == rowsBefore) { _ =>
-                  check("leaving it releases its row callback", AppleInspect.liveRowCallbacks == rowsBefore)
-                  done()
+                def choose(
+                  i:      Int,
+                  action: Int
+                ) =
+                  table.exists(t =>
+                    if swipes then AppleInspect.swipe(t, i, action)
+                    else AppleInspect.rowView(t, i).exists(AppleInspect.activateMenu(_, action))
+                  )
+                check(
+                  "a row offers what can be done to it, and one with nothing offers nothing",
+                  offers(1) == 0 && offers(2) == 2,
+                  s"${row(1)}: ${offers(1)}, ${row(2)}: ${offers(2)}"
+                )
+                val starred = choose(3, 1)
+                val removed = choose(2, 0)
+                eventually(3000)(row(2) == "Book 5 ★" && row(3) == "Book 6") {
+                  _ =>
+                    check(
+                      "one book is starred and another removed",
+                      starred && removed && row(2) == "Book 5 ★" && row(3) == "Book 6",
+                      s"$starred, $removed: ${row(1)}, ${row(2)}, ${row(3)}"
+                    )
+                  Gallery.currentNav.foreach(_.pop())
+                  eventually(3000)(AppleInspect.pagesDepth == 1 && AppleInspect.liveRowCallbacks == rowsBefore) { _ =>
+                    check("leaving it releases its row callback", AppleInspect.liveRowCallbacks == rowsBefore)
+                    done()
+                  }
                 }
               }
             }
@@ -1666,6 +1696,61 @@ object GallerySelfTest {
         kids.length == 2 && spinnerCentred,
         kids.map(k => AppleInspect.frame(k)).toString
       )
+    }
+
+    // --- A Row that wraps, which neither toolkit has: where its children are, then from the right.
+    val wraps = ofKind(WidgetKind.WrapRow)
+    check("one wrapping Row", wraps.length == 1, wraps.length.toString)
+    wraps.headOption.foreach { row =>
+      def problem(rtl: Boolean) = {
+        val (x, y, w, h) = AppleInspect.frame(row)
+        val at = AppleInspect
+          .children(row).map(AppleInspect.frame).map(
+            (
+              a,
+              b,
+              c,
+              d
+            ) => (a - x, b - y, c, d)
+          )
+        Gallery.wrapProblem(at, w, h, gap = 8, slack = 1, rtl)
+      }
+      def press(t: String) =
+        AppleInspect
+          .all(AppleInspect.rootHandle).find(h =>
+            AppleInspect.renderer.kindOf(h).contains(WidgetKind.Button) && AppleInspect.text(h).contains(t)
+          ).foreach(AppleInspect.click)
+      def names = AppleInspect.children(row).flatMap(AppleInspect.text)
+      // A Mac's window is wide enough for all of it on one line.
+      AppleInspect.pinWidth(row, Some(340))
+      check(
+        "what does not fit in it goes on to another line",
+        problem(rtl = false).isEmpty,
+        problem(rtl = false).toString
+      )
+      AppleInspect.setRightToLeft(row, true)
+      check(
+        "and from the right in a right-to-left language",
+        problem(rtl = true).isEmpty,
+        problem(rtl = true).toString
+      )
+      AppleInspect.setRightToLeft(row, false)
+      press("One more meal")
+      check(
+        "one shown later is where it is written, and the lines break anew",
+        names.slice(3, 5) == List("or", Gallery.lateMeal) && problem(rtl = false).isEmpty,
+        s"$names; ${problem(rtl = false)}"
+      )
+      press(Gallery.lateMeal)
+      val chosen = AppleInspect.allTexts(AppleInspect.rootHandle).find(_.startsWith("Chosen"))
+      check("and can be pressed there", chosen.contains(s"Chosen: ${Gallery.lateMeal}"), chosen.toString)
+      press("Take it out")
+      check(
+        "and goes again",
+        !names.contains(Gallery.lateMeal) && problem(rtl = false).isEmpty,
+        problem(rtl = false).toString
+      )
+      AppleInspect.pinWidth(row, None)
     }
 
     // --- Grid: the questions GtkGrid answers, asked of NSGridView's rows and columns on AppKit

@@ -756,15 +756,20 @@ object dsl {
 
   /** Children left to right (right to left under an RTL locale), `spacing` apart and inset by `padding`. A child with
     * `.grow` takes the width the others leave.
+    *
+    * With `wrap`, children that don't fit go on to another line, `spacing` below. That suits buttons and tags, which at
+    * a large text size would otherwise be squeezed or cut. Each child keeps its own width there, so `.grow` does
+    * nothing.
     */
   def Row(
     spacing: Int = 0,
-    padding: Int = 0
+    padding: Int = 0,
+    wrap:    Boolean = false
   )(
     children: Element*
   ): Element =
     Widget(
-      WidgetKind.Row,
+      if wrap then WidgetKind.WrapRow else WidgetKind.Row,
       Seq(Static(Prop.Spacing(spacing)), Static(Prop.Padding(padding))),
       children
     )
