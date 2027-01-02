@@ -72,6 +72,14 @@ Go decision (see `08` §8.1) is made after S1, S2, S3 have reports.
 
 ## Decision log
 
+- 2027-01-01 — **A `Row` can wrap: `Row(wrap = true)`.** At the largest text size a row of buttons is squeezed until its
+  words break, and a horizontal `Scroll`, the answer until now, hides what is past the edge.
+  - **A parameter of `Row`, and a widget kind of its own beneath it** (`WrapRow`). To an app it is a row; to a renderer
+    it is a different widget.
+  - **Laid out by each renderer, as no platform has one everywhere** (§12.2a). libadwaita's `AdwWrapBox` came with 1.7,
+    and linking it would stop every app from starting on Ubuntu 24.04's 1.5.
+  - **Off unless asked for:** a `Row` that wrapped by itself would change how existing screens look.
+  - **No `.grow` in it, and one `spacing` for both directions,** until an app needs more.
 - 2027-01-01 — **The documentation site is made by Scala's own tool, Scaladoc, from `site/`.** It was already there, puts the
   guide and the API in one site whose pages link to each other, and compiles every sample in the pages.
   - **The cookbook's recipes are an ordinary project,** `examples/cookbook`, and a page shows a file of it with

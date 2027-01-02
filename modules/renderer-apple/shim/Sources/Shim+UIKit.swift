@@ -1021,6 +1021,7 @@ private func refreshInsets(_ v: UIView) {
   insetStates[id] = st
   switch v {
   case let g as GridView: g.insets = e
+  case let w as WrapView: w.insets = e
   case let s as ScrollView: s.setInsets(e)
   case let s as StackView: s.insets = e
   case let s as UIStackView:
@@ -1386,6 +1387,134 @@ private final class GridView: PressableView {
 }
 
 private func gridOf(_ v: UIView) -> GridView? { v.superview as? GridView }
+
+/// Kind 30, a `Row` that wraps: each child as wide as it likes, up to the whole line, and on to
+/// another line when it does not fit. UIKit has none, so this is ours (§12.2a).
+///
+/// Auto Layout gives each child its size and this only its place: two constants, set again whenever
+/// a layout finds the sizes or the width changed. The height follows from them in the same way.
+private final class WrapView: PressableView {
+  /// Whether this app has any: a list measures its rows the slower way only then.
+  static var made = false
+  private struct Item {
+    let view: UIView
+    let x: NSLayoutConstraint
+    let y: NSLayoutConstraint
+    let all: [NSLayoutConstraint]
+  }
+
+  var spacing: CGFloat = 0 { didSet { setNeedsLayout() } }
+  /// Padding plus any safe area, per edge (#76).
+  var insets: UIEdgeInsets = .zero {
+    didSet {
+      for i in items { i.all[0].constant = -(insets.left + insets.right) }
+      setNeedsLayout()
+    }
+  }
+  private var items: [Item] = []
+  var views: [UIView] { items.map { $0.view } }
+  private lazy var height = heightAnchor.constraint(equalToConstant: 0)
+  /// As wide as one line of everything, where nothing else says how wide.
+  private lazy var width = widthAnchor.constraint(equalToConstant: 0)
+
+  init() {
+    super.init(frame: .zero)
+    WrapView.made = true
+    height.priority = UILayoutPriority(999)
+    width.priority = UILayoutPriority(240)
+    NSLayoutConstraint.activate([height, width])
+  }
+
+  required init?(coder: NSCoder) { fatalError("not used") }
+
+  /// Also a move: then `c` is already here.
+  func insert(_ c: UIView, after: UIView?) {
+    let item = items.first { $0.view === c } ?? add(c)
+    items.removeAll { $0.view === c }
+    let at = after.flatMap { a in items.firstIndex { $0.view === a } }.map { $0 + 1 } ?? 0
+    items.insert(item, at: at)
+    setNeedsLayout()
+  }
+
+  private func add(_ c: UIView) -> Item {
+    c.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(c)
+    let room = c.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -(insets.left + insets.right))
+    let x = c.leadingAnchor.constraint(equalTo: leadingAnchor)
+    let y = c.topAnchor.constraint(equalTo: topAnchor)
+    // A Row or a Column has no size of its own to settle at, so it is pulled in around its children.
+    let narrow = c.widthAnchor.constraint(equalToConstant: 0)
+    let low = c.heightAnchor.constraint(equalToConstant: 0)
+    narrow.priority = UILayoutPriority(60)
+    low.priority = UILayoutPriority(60)
+    let all = [room, x, y, narrow, low]
+    NSLayoutConstraint.activate(all)
+    return Item(view: c, x: x, y: y, all: all)
+  }
+
+  func remove(_ c: UIView) {
+    guard let i = items.firstIndex(where: { $0.view === c }) else { return }
+    NSLayoutConstraint.deactivate(items.remove(at: i).all)
+    setNeedsLayout()
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    refreshInsets(self)
+  }
+
+  override func safeAreaInsetsDidChange() {
+    super.safeAreaInsetsDidChange()
+    refreshInsets(self)
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    if place() { super.layoutSubviews() }
+  }
+
+  /// Puts every child in its line. True if anything moved.
+  private func place() -> Bool {
+    let room = bounds.width - insets.left - insets.right
+    guard bounds.width > 0 else { return false }
+    let lead = effectiveUserInterfaceLayoutDirection == .rightToLeft ? insets.right : insets.left
+    var moved = false
+    func set(_ c: NSLayoutConstraint, _ to: CGFloat) {
+      if abs(c.constant - to) > 0.01 {
+        c.constant = to
+        moved = true
+      }
+    }
+    var line: [(Item, CGSize)] = []
+    var x: CGFloat = 0
+    var y = insets.top
+    var natural: CGFloat = 0
+    func finish() {
+      let tall = line.map { $0.1.height }.max() ?? 0
+      for (item, size) in line { set(item.y, y + (tall - size.height) / 2) }
+      y += tall
+      line = []
+    }
+    for item in items {
+      let size = item.view.bounds.size
+      natural += size.width + (natural > 0 ? spacing : 0)
+      // Half a point over is rounding, not a child that does not fit.
+      if !line.isEmpty, x + spacing + size.width > room + 0.5 {
+        finish()
+        y += spacing
+        x = 0
+      }
+      if !line.isEmpty { x += spacing }
+      set(item.x, lead + x)
+      x += size.width
+      line.append((item, size))
+    }
+    finish()
+    set(height, y + insets.bottom)
+    set(width, natural + insets.left + insets.right)
+    return moved
+  }
+}
 
 /// Kind 25, one `Tab`: a plain view holding its one child. Inserting a second child replaces
 /// the first, as on GTK and Android. The title and the symbol are kept here and put on the
@@ -1844,6 +1973,9 @@ public func sui_create(_ kind: Int32) -> UnsafeMutableRawPointer {
   case 22:
     return retained(GridView())
 
+  case 30:
+    return retained(WrapView())
+
   case 24:
     return retained(TabHostView())
 
@@ -1952,6 +2084,7 @@ public func sui_destroy(_ h: UnsafeMutableRawPointer) {
   // Detaching is part of destroying, not a separate step the caller performs first.
   if let stack = v.superview as? UIStackView { stack.removeArrangedSubview(v) }
   gridOf(v)?.remove(v)
+  (v.superview as? WrapView)?.remove(v)
   v.removeFromSuperview()
   Unmanaged<UIView>.fromOpaque(h).release()
 }
@@ -2097,6 +2230,7 @@ public func sui_set_spacing(_ h: UnsafeMutableRawPointer, _ dp: Int32) {
   switch view(h) {
   case let s as UIStackView: s.spacing = CGFloat(dp)
   case let g as GridView: g.spacing = CGFloat(dp)
+  case let w as WrapView: w.spacing = CGFloat(dp)
   default: break
   }
 }
@@ -2106,7 +2240,7 @@ public func sui_set_padding(_ h: UnsafeMutableRawPointer, _ dp: Int32) {
   // A stack's and a grid's padding is around their children; a scroller's insets its content,
   // which scrolls with it, as on GTK and Android (#76: it used to be dropped here).
   let v = view(h)
-  guard v is UIStackView || v is GridView || v is ScrollView else { return }
+  guard v is UIStackView || v is GridView || v is WrapView || v is ScrollView else { return }
   insetStates[ObjectIdentifier(v), default: InsetState()].padding = CGFloat(dp)
   refreshInsets(v)
 }
@@ -2620,6 +2754,11 @@ public func sui_insert_after(
     return
   }
 
+  if let w = p as? WrapView {
+    w.insert(c, after: after.map(view))
+    return
+  }
+
   if let t = p as? TabHostView, let page = c as? TabPage {
     t.insert(page, after: after.map(view))
     return
@@ -2827,6 +2966,7 @@ private final class TableSource: NSObject, UITableViewDataSource, UITableViewDel
         v.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor)
       ])
     }
+    cell.layOutEarly(width: tableView.bounds.width)
     return cell
   }
 
@@ -2915,6 +3055,14 @@ private final class RowCell: UITableViewCell {
   weak var source: TableSource?
   var hosted: UIView?
 
+  /// The table asks a row for its height before it lays it out, and a `WrapView` has its lines, and so
+  /// its height, only from a layout. So the row is laid out once before the table has it.
+  func layOutEarly(width: CGFloat) {
+    guard WrapView.made, width > 0 else { return }
+    bounds.size.width = width
+    layoutIfNeeded()
+  }
+
   deinit {
     // Not from inside the cell's deallocation: discarding destroys the view, which detaches
     // it from this cell's content view, mid-teardown. On the next turn instead, holding the
@@ -2940,6 +3088,8 @@ private var tableSources: [ObjectIdentifier: TableSource] = [:]
 public func sui_create_table(_ cb: @escaping sui_row_cb, _ ctx: Int64) -> UnsafeMutableRawPointer {
   let table = ListTable(frame: .zero, style: .plain)
   table.rowHeight = UITableView.automaticDimension
+  // Or a row keeps its height, and its layout, when a label in it gets other text.
+  table.selfSizingInvalidation = .enabledIncludingConstraints
   table.estimatedRowHeight = 44
   let source = TableSource(cb: cb, ctx: ctx)
   table.dataSource = source
@@ -3083,6 +3233,7 @@ public func sui_remove_child(_ parent: UnsafeMutableRawPointer, _ child: UnsafeM
   }
   if let stack = view(parent) as? UIStackView { stack.removeArrangedSubview(c) }
   (view(parent) as? GridView)?.remove(c)
+  (view(parent) as? WrapView)?.remove(c)
   c.removeFromSuperview()
   (view(parent) as? TabPage)?.host?.refit()
 }
@@ -3140,6 +3291,7 @@ private func arranged(_ v: UIView) -> [UIView] {
   if let s = v as? StackView { return Array(s.children) }
   if let s = v as? UIStackView { return s.arrangedSubviews }
   if let g = v as? GridView { return g.cells }
+  if let w = v as? WrapView { return w.views }
   // Every tab, in the controller's order, whether or not its view is in the window now.
   if let t = v as? TabHostView { return t.pages }
   return v.subviews
@@ -4003,6 +4155,7 @@ public func sui_get_insets(
   let e: UIEdgeInsets
   switch v {
   case let g as GridView: e = g.insets
+  case let w as WrapView: e = w.insets
   case let s as UIScrollView: e = s.adjustedContentInset
   // A Row or Column's margins are short by the gap before its slack (#96); its insets are not.
   case let s as StackView: e = s.insets

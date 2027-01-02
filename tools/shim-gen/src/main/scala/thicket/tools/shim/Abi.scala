@@ -370,6 +370,13 @@ object Abi {
       "TextAreaView(",
       "TextAreaView(",
       "an NSTextView in its scroll view / a UITextView; the text field's functions drive it"
+    ),
+    built(
+      30,
+      "WrapRow",
+      "WrapView(",
+      "WrapView(",
+      "a Row that goes on to another line; neither toolkit has one"
     )
   )
 

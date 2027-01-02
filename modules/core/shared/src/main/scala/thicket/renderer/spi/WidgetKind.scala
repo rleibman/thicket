@@ -167,6 +167,15 @@ enum WidgetKind {
     */
   case Grid
 
+  /** A `Row` that goes on to another line where its children do not fit.
+    *
+    * **A §12.2a exception:** no platform has one on every version this project supports, so each renderer lays it out
+    * itself. Each child is as wide as it likes, up to the whole line, and is centred in its line's height. Lines fill
+    * in the reading direction, from the top, [[Prop.Spacing]] apart, as the children on them are. [[Prop.Grow]] on a
+    * child is ignored.
+    */
+  case WrapRow
+
   /** A button that shows only an icon: a `GtkButton` with an icon name, an `ImageButton`, an `NSButton` / `UIButton`
     * with an image.
     *

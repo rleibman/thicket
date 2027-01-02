@@ -76,7 +76,8 @@ int32_t sui_image_decodes(const uint8_t *data, int32_t length);
      26 RadioGroup         RadioGroupView()               RadioListView()   radio NSButtons in one stack / UIKit has none: a checkmark list; the picker's functions drive it
      27 Stepper            StepperView()                  StepperView()     an NSStepper / a UIStepper beside a label showing the value, which neither draws
      28 Platform           PlatformHost()                 PlatformHost()    holds one view made outside the shim (sui_platform_set_view), pinned to its edges
-     29 TextArea           TextAreaView()                 TextAreaView()    an NSTextView in its scroll view / a UITextView; the text field's functions drive it */
+     29 TextArea           TextAreaView()                 TextAreaView()    an NSTextView in its scroll view / a UITextView; the text field's functions drive it
+     30 WrapRow            WrapView()                     WrapView()        a Row that goes on to another line; neither toolkit has one */
 sui_handle sui_create(int32_t kind);
 void sui_destroy(sui_handle h);
 

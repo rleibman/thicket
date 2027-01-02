@@ -24,8 +24,8 @@ def recipe(photo: ImageSource, flourish: ImageSource, hide: Var[Boolean]): Eleme
 
 - **Headings** are what people jump between.
 - **`assert(screen.unnamed.isEmpty)`** in a test finds what you forgot.
-- **Large text:** try your app with the largest size. A `Row` of four buttons no longer fits; a `Grid` or a `Column`
-  does.
+- **Large text:** try your app with the largest size. A `Row` of four buttons no longer fits. With `wrap = true`
+  it goes on to another line.
 - **Right-to-left** languages mirror by themselves. On Android the app must say `android:supportsRtl="true"` in its
   manifest, as the template does.
 - **Listen to it.** Turn the screen reader on and use your app with your eyes closed for five minutes.

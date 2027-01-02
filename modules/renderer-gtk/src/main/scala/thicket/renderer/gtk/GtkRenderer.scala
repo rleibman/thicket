@@ -277,6 +277,8 @@ final private[thicket] class GtkRenderer extends Renderer {
         // `placeGridCells`.
         case WidgetKind.Grid => gtk_grid_new()
 
+        case WidgetKind.WrapRow => WrapLayout.create()
+
         // A GtkButton showing an icon name, which is exactly what GTK's own icon buttons are;
         // the name is set by Prop.Glyph.
         case WidgetKind.IconButton => gtk_button_new()
@@ -834,6 +836,7 @@ final private[thicket] class GtkRenderer extends Renderer {
       case Prop.Spacing(dp) =>
         if kinds.get(handle).exists(k => k == WidgetKind.Column || k == WidgetKind.Row) then
           gtk_box_set_spacing(handle.asInstanceOf[Ptr[GtkBox]], dp)
+        else if kinds.get(handle).contains(WidgetKind.WrapRow) then WrapLayout.setSpacing(handle, dp)
         else if isGrid(handle) then {
           gtk_grid_set_row_spacing(handle.asInstanceOf[Ptr[GtkGrid]], toGuint(dp))
           gtk_grid_set_column_spacing(handle.asInstanceOf[Ptr[GtkGrid]], toGuint(dp))
@@ -1173,6 +1176,7 @@ final private[thicket] class GtkRenderer extends Renderer {
       WidgetKind.Column,
       WidgetKind.ZStack,
       WidgetKind.Grid,
+      WidgetKind.WrapRow,
       WidgetKind.Label,
       WidgetKind.Image
     )
