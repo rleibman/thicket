@@ -76,12 +76,18 @@ jobs:
         run: sbt --error httpLinux/nativeLink && examples/http/selftest.sh linux
 
       # An Android app outside the repo, from templates/hello-thicket-android through
-      # ThicketAndroidPlugin to a debug APK (docs/18). Build only: the runner has no emulator, so
-      # the install-tap-read half runs where one is (bin/verify-getting-started-android.sh).
+      # ThicketAndroidPlugin to a release APK (docs/18), shrunk by R8 as the store's is. Build only:
+      # the runner has no emulator, so the install-tap-read half runs where one is
+      # (bin/verify-getting-started-android.sh).
       - name: Android getting-started (build)
         env:
           ALLOW_NO_DEVICE: "1"
+          VARIANT: release
         run: bin/verify-getting-started-android.sh
+
+      # The gallery and the to-do app through R8 too: every widget and every service is in one of them.
+      - name: Android gallery and to-do (release APKs, build only)
+        run: examples/gallery/android/build.sh && examples/todo-android/build.sh
 
       - name: Keep the self-test logs
         if: always()

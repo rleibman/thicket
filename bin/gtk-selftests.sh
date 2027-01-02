@@ -21,23 +21,27 @@ logs=target/gtk-selftests
 mkdir -p "$logs"
 
 status=0
-run() { # name, env var, binary
-  local name=$1 var=$2 bin=$3 code=0
+run() { # name, env var, binary, how many checks there are
+  local name=$1 var=$2 bin=$3 expected=$4 code=0
   echo "== $name =="
   env "$var=1" timeout 300 "$bin" >"$logs/$name.log" 2>&1 || code=$?
   local verdict
   verdict=$(grep -E '(ALL CHECKS PASSED|CHECK\(S\) FAILED)' "$logs/$name.log" | tail -1 || true)
   local faults
-  faults=$(grep -cE 'Gtk-CRITICAL|GLib-CRITICAL|signal 11|uncaught exception' "$logs/$name.log" || true)
-  echo "   exit $code; ${verdict:-no verdict}; $faults fault line(s); $(grep -cE ' ok ' "$logs/$name.log") checks passed"
-  if [ "$code" -ne 0 ] || [ "$faults" -ne 0 ] || ! grep -q 'ALL CHECKS PASSED' <<<"$verdict"; then
+  faults=$(grep -cE '-CRITICAL|signal 11|uncaught exception' "$logs/$name.log" || true)
+  # Checks sit inside searches for a widget, and vanish with it.
+  local passed
+  passed=$(grep -cE ' ok ' "$logs/$name.log" || true)
+  echo "   exit $code; ${verdict:-no verdict}; $faults fault line(s); $passed checks passed of $expected"
+  if [ "$code" -ne 0 ] || [ "$passed" -lt "$expected" ] || [ "$faults" -ne 0 ] || ! grep -q 'ALL CHECKS PASSED' <<<"$verdict"; then
     grep -E 'FAIL|CRITICAL|signal 11|uncaught' "$logs/$name.log" | head -20 || true
     status=1
   fi
 }
 
-run gallery THICKET_GALLERY_SELFTEST "$out/gallery-gtk/gallery-gtk"
+# Raise a number when you add checks.
+run gallery THICKET_GALLERY_SELFTEST "$out/gallery-gtk/gallery-gtk" 205
 echo "== links to the gallery =="
 bin/gtk-links.sh "$out/gallery-gtk/gallery-gtk" "$logs/links.log" || status=1
-run counter THICKET_SELFTEST "$out/counter-gtk/counter-gtk"
+run counter THICKET_SELFTEST "$out/counter-gtk/counter-gtk" 69
 exit $status
