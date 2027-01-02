@@ -618,6 +618,16 @@ object GallerySelfTest {
             texts.contains(nowhere),
             texts.filter(_.contains("not available")).toString
           )
+          {
+            val entries = AndroidInspect.renderer(activity).tableEntries
+            val heard = Gallery.heardFromTabsLeaving(AndroidInspect.renderer(activity))
+            check("leaving a screen with tabs doesn't change the app's tab", heard == Nil, s"heard ${heard.reverse}")
+            check(
+              "and leaves nothing in the renderer's tables",
+              AndroidInspect.renderer(activity).tableEntries == entries,
+              s"$entries before, ${AndroidInspect.renderer(activity).tableEntries} after"
+            )
+          }
           platformEntries = AndroidInspect.renderer(activity).tableEntries
           click("Make the native view again")
         },

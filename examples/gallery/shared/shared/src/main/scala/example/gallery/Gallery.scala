@@ -37,7 +37,7 @@ import thicket.renderer.{
   TextInput,
   TextRole
 }
-import thicket.renderer.spi.Steps
+import thicket.renderer.spi.{Reconciler, Renderer, Steps}
 import example.gallery.buildinfo.BuildInfo
 import thicket.effect.zio.{UiRuntime, asSignal}
 import thicket.signals.{Owner, Signal, Var}
@@ -306,6 +306,24 @@ object Gallery {
 
   /** The date picker's starting date. A leap day, so a conversion that slips by one is visible as March 1. */
   val firstDue: CalendarDate = CalendarDate(2028, 2, 29)
+
+  /** What an app hears from a `TabView` on its third tab when the screen it is on goes: nothing. For the self-tests. */
+  def heardFromTabsLeaving[H](renderer: Renderer { type Handle = H }): List[Int] = {
+    val owner = Owner()
+    given Owner = owner
+    var heard = List.empty[Int]
+    val tabs = Reconciler.mount(
+      renderer,
+      TabView(2)(i => heard = i :: heard)(
+        Tab("One", Icon.Home)(Label("1")),
+        Tab("Two", Icon.Mail)(Label("2")),
+        Tab("Three", Icon.Settings)(Label("3"))
+      )
+    )
+    tabs.dispose()
+    owner.dispose()
+    heard
+  }
 
   /** The TabView's tab titles. On the object so the self-test can name them. */
   val tabTitles: Seq[String] = Seq("Home", "Mail", "Settings")

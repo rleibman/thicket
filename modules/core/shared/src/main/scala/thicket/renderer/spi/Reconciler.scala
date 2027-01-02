@@ -223,15 +223,18 @@ private[thicket] object Slot {
   ): Slot[H] = {
     val statics = w.attrs.collect { case Attr.Static(p) => p }
     val handle = renderer.create(w.kind, statics)
-    bindReactive(renderer, handle, w.attrs)
-
-    val children = mountChildren(renderer, w.children, handle)
-    // A presented kind is shown over the app rather than attached to a parent — see
-    // WidgetKind.presented. Mounting is what presents it, so `Show(flag)(Alert(...))` is
-    // the whole of opening and closing one.
-    if w.kind.presented then renderer.present(handle)
-    else parent.foreach(p => renderer.insertAfter(p, handle, anchor()))
-    WidgetSlot(renderer, handle, children, presented = w.kind.presented)
+    val children = mutable.ArrayBuffer.empty[Slot[H]]
+    val tellsSelection = w.kind == WidgetKind.TabView
+    orLeaveToOwner(WidgetSlot(renderer, handle, children.toVector, tellsSelection)) {
+      bindReactive(renderer, handle, w.attrs)
+      mountChildren(renderer, w.children, handle, children)
+      // A presented kind is shown over the app rather than attached to a parent — see
+      // WidgetKind.presented. Mounting is what presents it, so `Show(flag)(Alert(...))` is
+      // the whole of opening and closing one.
+      if w.kind.presented then renderer.present(handle)
+      else parent.foreach(p => renderer.insertAfter(p, handle, anchor()))
+    }
+    WidgetSlot(renderer, handle, children.toVector, tellsSelection, presented = w.kind.presented)
   }
 
   /** One effect per reactive attribute, writing its prop to `handle` when it changes. */
@@ -266,12 +269,27 @@ private[thicket] object Slot {
   )(using Owner
   ): Slot[H] = {
     val slots = mutable.ArrayBuffer.empty[Slot[H]]
-    kids.foreach { kid =>
-      val a = precedingAnchor(slots, slots.length, anchor)
-      slots += build(renderer, kid, Some(parent), a)
+    orLeaveToOwner(FragmentSlot(slots.toVector)) {
+      kids.foreach { kid =>
+        val a = precedingAnchor(slots, slots.length, anchor)
+        slots += build(renderer, kid, Some(parent), a)
+      }
     }
     FragmentSlot(slots.toVector)
   }
+
+  /** Runs `body`, and if it throws leaves what was built so far, `built`, for the owner to destroy.
+    *
+    * Not destroyed at once: effects already write to those widgets, and only the owner stops them.
+    */
+  private def orLeaveToOwner[H](built: => Slot[H])(body: => Unit)(using owner: Owner): Unit =
+    try body
+    catch {
+      case e: Throwable =>
+        val left = built
+        owner.own(() => left.dispose())
+        throw e
+    }
 
   /** The anchor for the child at `index`: the last handle of the nearest preceding sibling that has one, else `outer`.
     *
@@ -293,19 +311,17 @@ private[thicket] object Slot {
       found.orElse(outer())
     }
 
-  /** Mounts a widget's children, giving each the anchor of its preceding siblings. */
+  /** Mounts a widget's children into `slots`, giving each the anchor of its preceding siblings. */
   private def mountChildren[H](
     renderer: Renderer { type Handle = H },
     kids:     Seq[Element],
-    parent:   H
+    parent:   H,
+    slots:    mutable.ArrayBuffer[Slot[H]]
   )(using Owner
-  ): Vector[Slot[H]] = {
-    val slots = mutable.ArrayBuffer.empty[Slot[H]]
+  ): Unit =
     kids.foreach { kid =>
       slots += build(renderer, kid, Some(parent), precedingAnchor(slots, slots.length, () => None))
     }
-    slots.toVector
-  }
 
   /** Back a virtualising container with rows mounted on demand. */
   private def virtualList[H, A, K](
@@ -317,19 +333,22 @@ private[thicket] object Slot {
   ): Slot[H] = {
     val source = new VirtualRows[H, A, K](renderer, spec, owner)
     val handle = renderer.createVirtualList(source)
-    // The list's own props. `.grow` on a LazyColumn used to be dropped by the DSL, so the
-    // list never grew on any renderer (review 2026-10-20, P1-4).
-    val statics = spec.attrs.collect { case Attr.Static(p) => p }
-    if statics.nonEmpty then renderer.update(handle, statics)
-    bindReactive(renderer, handle, spec.attrs)
-    parent.foreach(p => renderer.insertAfter(p, handle, anchor()))
-    // One effect for the whole list: the renderer is told the data changed and re-pulls
-    // whatever it is showing. Individual rows still update through their own signals.
-    val _ = Signal.effect {
-      source.setItems(spec.items())
-      source.invalidate()
+    val slot = VirtualListSlot(renderer, handle, source)
+    orLeaveToOwner(slot) {
+      // The list's own props. `.grow` on a LazyColumn used to be dropped by the DSL, so the
+      // list never grew on any renderer (review 2026-10-20, P1-4).
+      val statics = spec.attrs.collect { case Attr.Static(p) => p }
+      if statics.nonEmpty then renderer.update(handle, statics)
+      bindReactive(renderer, handle, spec.attrs)
+      parent.foreach(p => renderer.insertAfter(p, handle, anchor()))
+      // One effect for the whole list: the renderer is told the data changed and re-pulls
+      // whatever it is showing. Individual rows still update through their own signals.
+      val _ = Signal.effect {
+        source.setItems(spec.items())
+        source.invalidate()
+      }
     }
-    VirtualListSlot(renderer, handle, source)
+    slot
   }
 
   private def region[H](
@@ -342,7 +361,9 @@ private[thicket] object Slot {
     val slot = RegionSlot[H](renderer, parent, anchor, source)
     // Only `source.current()` is read tracked; the mounting inside `reconcile` is
     // untracked, so the body's own signals do not re-trigger this effect.
-    val _ = Signal.effect(slot.reconcile(source.current()))
+    orLeaveToOwner(slot) {
+      val _ = Signal.effect(slot.reconcile(source.current()))
+    }
     slot
   }
 
@@ -354,7 +375,9 @@ final private class WidgetSlot[H](
   renderer:     Renderer { type Handle = H },
   val handle:   H,
   val children: Vector[Slot[H]],
-  presented:    Boolean = false
+  /** Losing a child may change what it has selected, which it tells the app: a `TabView`. */
+  tellsSelection: Boolean,
+  presented:      Boolean = false
 ) extends Slot[H] {
 
   // Empty when presented: see Slot.handles. The widget exists and is owned, but it is not
@@ -368,7 +391,11 @@ final private class WidgetSlot[H](
   def dispose(): Unit =
     if !disposed then {
       disposed = true
-      children.foreach(_.dispose())
+      // Its tabs go one by one, and each time another is shown. That is not the user choosing, so the app's own
+      // selection has to stay what it was.
+      if tellsSelection then renderer.update(handle, Seq(Prop.OnSelect(_ => ())))
+      // Last to first: a container that places what comes after the one removed then has nothing to place.
+      children.reverseIterator.foreach(_.dispose())
       // A presented widget is dismissed before it is destroyed. `destroy` detaches, and a
       // presented widget was never attached — so without this the alert would be freed while
       // still on screen.
@@ -414,6 +441,9 @@ final private class VirtualRows[H, A, K](
     val slot:     Slot[H]
   )
 
+  /** The theme where the list was declared, as in [[RegionSlot]]: rows are built long after its `Provide` returned. */
+  private val declaredTheme: Theme = Theme.active
+
   private val rows = scala.collection.mutable.Map.empty[H, Row]
   private var listeners = () => ()
   // The items as of the last change, indexed: `bind` runs once per row the toolkit shows, and
@@ -454,7 +484,11 @@ final private class VirtualRows[H, A, K](
         val slot = Signal.untracked {
           given Owner = rowOwner
           // No parent: the container places the row itself.
-          Slot.build(renderer, Slot.row(spec, v, renderer.rowActionsInMenu), None, () => None)
+          try
+            Theme.withActive(declaredTheme)(
+              Slot.build(renderer, Slot.row(spec, v, renderer.rowActionsInMenu), None, () => None)
+            )
+          catch { case e: Throwable => rowOwner.dispose(); throw e }
         }
         val handle = slot.handles.headOption.getOrElse(
           throw new IllegalArgumentException(
@@ -492,7 +526,7 @@ final private class FragmentSlot[H](val slots: Vector[Slot[H]]) extends Slot[H] 
 
   def handles:               Vector[H] = slots.flatMap(_.handles)
   override def ownedHandles: Vector[H] = slots.flatMap(_.ownedHandles)
-  def dispose():             Unit = slots.foreach(_.dispose())
+  def dispose():             Unit = slots.reverseIterator.foreach(_.dispose())
 
 }
 
@@ -533,8 +567,15 @@ final private class RegionEntry[H](
   val value: Var[Any],
   val owner: Owner,
   val slot:  Slot[H],
+  val place: RegionPlace[H],
   var after: Option[H]
 )
+
+/** Where an entry is in its region: after `before`, or first. Content that comes and goes in an entry asks this each
+  * time it is placed. The handle that was there when the entry was mounted may have been destroyed since, and a toolkit
+  * given it crashes (review 2027-01-01, P0-1).
+  */
+final private class RegionPlace[H](var before: Option[RegionEntry[H]])
 
 /** The mutable heart of structural reconciliation. */
 final private class RegionSlot[H](
@@ -568,7 +609,7 @@ final private class RegionSlot[H](
   }
 
   def dispose(): Unit = {
-    entries.foreach(disposeEntry)
+    entries.reverseIterator.foreach(disposeEntry)
     entries = Vector.empty
   }
 
@@ -581,28 +622,54 @@ final private class RegionSlot[H](
     e.owner.dispose() // stops every effect this entry's content created
   }
 
-  /** Mount one entry at `at`.
+  /** The last handle of the nearest entry before `place` that shows anything, else what precedes the region. */
+  private def handleBefore(place: RegionPlace[H]): Option[H] = {
+    var entry = place.before
+    var found: Option[H] = None
+    while found.isEmpty && entry.nonEmpty do {
+      found = entry.flatMap(_.slot.lastHandle)
+      entry = entry.flatMap(_.place.before)
+    }
+    found.orElse(anchor())
+  }
+
+  /** Makes each entry's place follow the order of `es`. */
+  private def link(es: Vector[RegionEntry[H]]): Unit = {
+    var last: Option[RegionEntry[H]] = None
+    es.foreach { e =>
+      e.place.before = last
+      last = Some(e)
+    }
+  }
+
+  /** Mount one entry after `before`; `at` is the handle that precedes it now. If it throws, nothing of it is left.
     *
     * Untracked: the body's own signals belong to the body's effects, not to the region's, or every region would re-run
     * for any change anywhere beneath it.
     */
   private def mountEntry(
-    key:   Any,
-    value: Any,
-    at:    Option[H]
+    key:    Any,
+    value:  Any,
+    before: Option[RegionEntry[H]],
+    at:     Option[H]
   )(using
     parentOwner: Owner
   ): RegionEntry[H] = {
     val childOwner = Owner.child(using parentOwner)
     val v = Var[Any](value)
+    val place = RegionPlace(before)
     val slot = Signal.untracked {
       given Owner = childOwner
       // `declaredTheme`, not `Theme.active`: a region rebuilds its entries whenever its
       // signal fires, which is long after the `Provide` that enclosed it has returned. A
       // row added to a themed list an hour later must still be themed.
-      Theme.withActive(declaredTheme)(Slot.build(renderer, source.build(v), Some(parent), () => at))
+      try
+        Theme.withActive(declaredTheme)(
+          Slot.build(renderer, source.build(v), Some(parent), () => handleBefore(place))
+        )
+      catch { case e: Throwable => childOwner.dispose(); throw e }
     }
-    RegionEntry(key, v, childOwner, slot, after = at)
+    RegionEntry(key, v, childOwner, slot, place, after = at)
   }
 
   /** Diff the current entries against `next`, reusing anything whose key survived.
@@ -655,16 +722,20 @@ final private class RegionSlot[H](
           entries(i).value.set(next(i)._2)
           i += 1
         }
-        var previous = entries.lastOption.flatMap(_.slot.lastHandle).orElse(anchor())
+        var previous = lastHandle.orElse(anchor())
+        var last = entries.lastOption
         val added = Vector.newBuilder[RegionEntry[H]]
         i = entries.length
-        while (i < next.length) {
-          val e = mountEntry(next(i)._1, next(i)._2, previous)
-          e.slot.lastHandle.foreach(h => previous = Some(h))
-          added += e
-          i += 1
-        }
-        entries = entries ++ added.result()
+        // As below: a throw leaves `entries` holding exactly what is mounted.
+        try
+          while (i < next.length) {
+            val e = mountEntry(next(i)._1, next(i)._2, last, previous)
+            e.slot.lastHandle.foreach(h => previous = Some(h))
+            last = Some(e)
+            added += e
+            i += 1
+          }
+        finally entries = entries ++ added.result()
         return
       }
     }
@@ -677,9 +748,11 @@ final private class RegionSlot[H](
     // a second time (review 2026-10-20, P1-7).
     val (kept, gone) = entries.partition(e => wanted.contains(e.key))
     entries = kept
-    gone.foreach(disposeEntry)
+    link(kept)
+    gone.reverseIterator.foreach(disposeEntry)
 
     var previous = anchor()
+    var last: Option[RegionEntry[H]] = None
     val rebuilt = Vector.newBuilder[RegionEntry[H]]
     val placed = mutable.HashSet.empty[Any]
 
@@ -696,6 +769,7 @@ final private class RegionSlot[H](
             case Some(existing) =>
               // Same key, possibly new data: push it through the Var and let the row's own
               // effects patch whatever depends on it.
+              existing.place.before = last
               existing.value.set(value)
               val hs = existing.slot.handles
               if hs.nonEmpty && existing.after != previous then {
@@ -708,16 +782,19 @@ final private class RegionSlot[H](
               existing.after = previous
               existing
 
-            case None => mountEntry(key, value, previous)
+            case None => mountEntry(key, value, last, previous)
           }
 
           entry.slot.lastHandle.foreach(h => previous = Some(h))
+          last = Some(entry)
           rebuilt += entry
           placed += key
       }
     finally {
       val done = rebuilt.result()
-      entries = done ++ kept.filterNot(e => placed.contains(e.key))
+      val unreached = kept.filterNot(e => placed.contains(e.key))
+      entries = done ++ unreached
+      if unreached.nonEmpty then link(entries)
     }
   }
 

@@ -861,7 +861,7 @@ final private[thicket] class GtkRenderer extends Renderer {
 
       case Prop.Columns(count) =>
         gridColumns(handle) = count
-        placeGridCells(handle)
+        placeGridCells(handle, from = gtk_widget_get_first_child(handle))
 
       case Prop.Padding(dp) =>
         ownPadding(handle) = dp
@@ -1233,19 +1233,31 @@ final private[thicket] class GtkRenderer extends Renderer {
 
   private def isGrid(handle: Handle): Boolean = kinds.get(handle).contains(WidgetKind.Grid)
 
-  /** Put every cell where its index says: row `i / columns`, column `i % columns`.
+  /** Put the cells from `from` on where their index says: row `i / columns`, column `i % columns`. Those before it are
+    * in their places already; placing them all for each one added made a grid of n cells take n² steps.
     *
     * The order is the grid's own child order, which `insertAfter` and `moveAfter` keep right, so a cell inserted in the
     * middle moves every later one along. Re-placed through each child's `GtkGridLayoutChild` rather than by removing
     * and re-attaching it: `gtk_grid_remove` drops the grid's reference, which frees the child.
     */
-  private def placeGridCells(grid: Handle): Unit = {
+  private def placeGridCells(
+    grid: Handle,
+    from: Handle
+  ): Unit = {
     val columns = gridColumns.getOrElse(grid, 1)
     val layout = gtk_widget_get_layout_manager(grid)
-    var child = gtk_widget_get_first_child(grid)
-    var i = 0
+    def cellOf(child: Handle) =
+      gtk_layout_manager_get_layout_child(layout, child).asInstanceOf[Ptr[GtkGridLayoutChild]]
+    var child = from
+    val before = if from == null then null else gtk_widget_get_prev_sibling(from)
+    var i =
+      if before == null then 0
+      else {
+        val cell = cellOf(before)
+        gtk_grid_layout_child_get_row(cell) * columns + gtk_grid_layout_child_get_column(cell) + 1
+      }
     while child != null do {
-      val cell = gtk_layout_manager_get_layout_child(layout, child).asInstanceOf[Ptr[GtkGridLayoutChild]]
+      val cell = cellOf(child)
       gtk_grid_layout_child_set_row(cell, i / columns)
       gtk_grid_layout_child_set_column(cell, i % columns)
       child = gtk_widget_get_next_sibling(child)
@@ -1254,7 +1266,7 @@ final private[thicket] class GtkRenderer extends Renderer {
   }
 
   /** TabView and Tab, kept in their own class; see `GtkTabs`. */
-  private val tabs = GtkTabs(suppress)
+  private val tabs = GtkTabs(suppress, [V] => () => perHandle[V])
 
   private val platformViews = GtkPlatformViews(perHandle)
 
@@ -1276,7 +1288,7 @@ final private[thicket] class GtkRenderer extends Renderer {
       // `placeGridCells` reads positions from.
       gtk_grid_attach(parent.asInstanceOf[Ptr[GtkGrid]], child, 0, 0, 1, 1)
       gtk_widget_insert_after(child, parent, after.orNull)
-      placeGridCells(parent)
+      placeGridCells(parent, from = child)
       return
     }
     if kinds.get(parent).contains(WidgetKind.ZStack) then {
@@ -1311,8 +1323,9 @@ final private[thicket] class GtkRenderer extends Renderer {
     if tabs.isTabView(parent) then tabs.remove(parent, child)
     else if kinds.get(parent).contains(WidgetKind.Tab) then gtk_box_remove(parent.asInstanceOf[Ptr[GtkBox]], child)
     else if isGrid(parent) then {
+      val next = gtk_widget_get_next_sibling(child)
       gtk_grid_remove(parent.asInstanceOf[Ptr[GtkGrid]], child)
-      placeGridCells(parent)
+      placeGridCells(parent, from = next)
     } else if kinds.get(parent).contains(WidgetKind.ZStack) then
       gtk_overlay_remove_overlay(parent.asInstanceOf[Ptr[GtkOverlay]], child)
     else if kinds.get(parent).contains(WidgetKind.Scroll) then {
@@ -1336,7 +1349,7 @@ final private[thicket] class GtkRenderer extends Renderer {
     // GTK uses for that — so it is a reorder, the same as in a box.
     if kinds.get(parent).contains(WidgetKind.ZStack) || isGrid(parent) then {
       gtk_widget_insert_after(child, parent, after.orNull)
-      if isGrid(parent) then placeGridCells(parent)
+      if isGrid(parent) then placeGridCells(parent, from = gtk_widget_get_first_child(parent))
       return
     }
     val box = parent.asInstanceOf[Ptr[GtkBox]]
@@ -1469,7 +1482,7 @@ final private[thicket] class GtkRenderer extends Renderer {
       )
     virtualBinders.get(handle).foreach(_.foreach(Handles.release))
     menuIds.get(handle).foreach(_.foreach(Handles.release))
-    alertCancel.get(handle).foreach(g_cancellable_cancel)
+    alertCancel.get(handle).foreach(cancelAlert)
     // A provider is added to the whole display, so leaving it there kept every themed widget's
     // stylesheet in GTK's cascade for the life of the process, re-matched on every restyle.
     cssProviders.get(handle).foreach { p =>
@@ -1508,10 +1521,11 @@ final private[thicket] class GtkRenderer extends Renderer {
           case None =>
             val parent = gtk_widget_get_parent(handle)
             if parent != null then {
+              val next = gtk_widget_get_next_sibling(handle)
               gtk_widget_unparent(handle)
               // Destroying detaches without going through removeChild, and every cell after
               // this one has to move up a place.
-              if isGrid(parent) then placeGridCells(parent)
+              if isGrid(parent) then placeGridCells(parent, from = next)
             }
         }
     }
@@ -1522,8 +1536,17 @@ final private[thicket] class GtkRenderer extends Renderer {
 
     // Everything keyed by this handle, in every table. The handle is a raw pointer, so an
     // entry left behind would be found again by whatever GTK allocates at that address next.
+    val wasScroll = kinds.get(handle).contains(WidgetKind.Scroll)
     perHandleMaps.foreach(_.remove(handle))
     perHandleSets.foreach(_ -= handle)
+    // And what was in it: a LazyColumn's own view is no handle, so nothing destroys it by name.
+    if wasScroll then
+      setterParent.filterInPlace(
+        (
+          _,
+          scroll
+        ) => scroll != handle
+      )
   }
 
   override def present(handle: Handle): Unit =
@@ -1610,12 +1633,19 @@ final private[thicket] class GtkRenderer extends Renderer {
         GAsyncReadyCallback.fromPtr(Handles.alertChosenPtr),
         Handles.idToPointer(id)
       )
+      // GTK holds its own reference until it has answered; this one was ours, and every alert used to leave its behind.
+      g_object_unref(dialog.asInstanceOf[gpointer])
     }
+
+  private def cancelAlert(cancellable: Ptr[GCancellable]): Unit = {
+    g_cancellable_cancel(cancellable)
+    g_object_unref(cancellable.asInstanceOf[gpointer])
+  }
 
   override def dismiss(handle: Handle): Unit = {
     // Removing it first is what tells the response callback this was us rather than the
     // user, so OnDismiss does not fire for a dismissal the app itself asked for.
-    alertCancel.remove(handle).foreach(g_cancellable_cancel)
+    alertCancel.remove(handle).foreach(cancelAlert)
 
     // Only hide it. Tearing the window down here would free the content with it, and the
     // reconciler destroys the content immediately afterwards — `destroy` owns that, above.

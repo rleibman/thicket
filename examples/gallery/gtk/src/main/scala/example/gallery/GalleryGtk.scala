@@ -558,6 +558,16 @@ object GalleryGtk {
     // TabView: an AdwViewStack with an AdwViewSwitcherBar. The pages carry the titles and the
     // mapped icons; every tab's content is mounted; and a tab is switched the way a user does,
     // by clicking the switcher bar's own button.
+    {
+      val entries = GtkInspect.rendererEntries
+      val heard = Gallery.heardFromTabsLeaving(GtkInspect.renderer)
+      check("leaving a screen with tabs doesn't change the app's tab", heard == Nil, s"heard ${heard.reverse}")
+      check(
+        "and leaves nothing in the renderer's tables",
+        GtkInspect.rendererEntries == entries,
+        s"$entries before, ${GtkInspect.rendererEntries} after"
+      )
+    }
     val viewStacks = GtkInspect.findAll(root)(GtkInspect.isViewStack)
     check(
       "one AdwViewStack, with a switcher bar beside it",
@@ -1453,6 +1463,7 @@ object GalleryGtk {
         check(name, shown.startsWith(want), shown.take(want.length + 1).toString)
         next
       }
+    entriesBefore = GtkInspect.rendererEntries
     Gallery.currentNav.foreach(_.push(Gallery.Route.Sections))
     step(
       "a list with sections shows a heading before each one's rows",
@@ -1528,6 +1539,9 @@ object GalleryGtk {
     }
   }
 
+  /** The renderer's table entries before the list with sections was opened. */
+  private var entriesBefore: Int = 0
+
   /** Ctrl+R, and the spinner over the list while it loads. */
   private def listRefresh(): Unit = {
     def root = GtkInspect.rootHandle
@@ -1571,6 +1585,11 @@ object GalleryGtk {
               GtkInspect.liveListBinders.toString
             )
             check("and its shortcut goes with it", !GtkInspect.pressShortcut(root, "<Control>r"))
+            check(
+              "and every renderer table entry the page had",
+              GtkInspect.rendererEntries == entriesBefore,
+              s"$entriesBefore before, ${GtkInspect.rendererEntries} after"
+            )
             finish()
           }
         }

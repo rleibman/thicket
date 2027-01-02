@@ -137,6 +137,28 @@ object ProvideSpec extends ZIOSpecDefault {
         o.dispose()
         chk.result
       },
+      test("the rows of a LazyColumn are themed, those scrolled to later too") {
+        val o = Owner(); given Owner = o
+        Theme.install(Theme.platform)
+        val chk = Checks()
+        val r = TestRenderer()
+        r.virtualising = true
+        r.windowSize = 3
+        val items = Var[Seq[Int]](1 to 50)
+        val _ = Reconciler.mount(
+          r,
+          Provide(Theme.platform.withColor(ColorRole.Accent, red))(
+            LazyColumn(items, key = (i: Int) => i)(i => Button(i.map(_.toString))(()))
+          )
+        )
+        r.scrollTo(0)
+        r.windowSize = 6
+        r.scrollTo(20)
+        chk.eq(r.visibleRows.length, 6)
+        chk.eq(r.visibleRows.map(h => fillOf(r, h)).distinct, Seq(s"${red.r},${red.g},${red.b}"))
+        o.dispose()
+        chk.result
+      },
       test("Provide adds no node to the tree") {
         val o = Owner(); given Owner = o
         Theme.install(Theme.platform)
