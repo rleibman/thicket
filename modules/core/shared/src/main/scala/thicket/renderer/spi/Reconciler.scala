@@ -60,11 +60,9 @@ object Reconciler {
   */
 final class Mounted[H] private[thicket] (private[thicket] val slot: Slot[H]) {
 
-  /** The root handle, when the tree has exactly one. A `Fragment` root has none. */
+  /** The root handle. An element without a widget of its own, such as a `Show`, is in a `Column`. */
   def handle: H =
-    slot.ownedHandles.headOption.getOrElse(
-      throw new IllegalStateException("this tree has no root widget (a Fragment root?)")
-    )
+    slot.ownedHandles.headOption.getOrElse(throw new IllegalStateException("this tree has no root widget"))
 
   def handles:   Vector[H] = slot.handles
   def dispose(): Unit = slot.dispose()
@@ -110,17 +108,21 @@ private[thicket] object Slot {
     anchor:      () => Option[H]
   )(using owner: Owner
   ): Slot[H] =
-    element match {
-      case w: Element.Widget        => widget(renderer, w, parent, anchor)
-      case s: Element.Show          => region(renderer, parent, anchor, ShowSource(s))
-      case f: Element.ForEach[?, ?] => region(renderer, parent, anchor, ForEachSource(f))
-      case Element.Fragment(kids) => fragment(renderer, kids, parent, anchor)
+    (element, parent) match {
+      case (w: Element.Widget, _)              => widget(renderer, w, parent, anchor)
+      case (s: Element.Show, Some(p))          => region(renderer, p, anchor, ShowSource(s))
+      case (f: Element.ForEach[?, ?], Some(p)) => region(renderer, p, anchor, ForEachSource(f))
+      case (Element.Fragment(kids), Some(p))   => fragment(renderer, kids, p, anchor)
+
+      // A whole screen, or a row of a list.
+      case (_: Element.Show | _: Element.ForEach[?, ?] | _: Element.Fragment, None) =>
+        build(renderer, held(element), parent, anchor)
 
       // Contributes no node: it only changes which theme is in scope while its child is
       // built, because roles resolve to colours at build time.
-      case Element.Provide(theme, child) =>
+      case (Element.Provide(theme, child), _) =>
         Theme.withActive(theme)(build(renderer, child, parent, anchor))
-      case l: Element.LazyColumn[?, ?] =>
+      case (l: Element.LazyColumn[?, ?], _) =>
         if renderer.supportsVirtualRows then virtualList(renderer, l, parent, anchor)
         else
           // Correct, just heavier: every row is mounted. Wrapped in a container so that a
@@ -136,6 +138,14 @@ private[thicket] object Slot {
             parent,
             anchor
           )
+    }
+
+  /** `element` in a `Column` of its own if it has no widget, so that what comes and goes in it has somewhere to be. */
+  private def held(element: Element): Element =
+    element match {
+      case _: Element.Show | _: Element.ForEach[?, ?] | _: Element.Fragment => thicket.core.dsl.Column()(element)
+      case p: Element.Provide => p.copy(child = held(p.child))
+      case _ => element
     }
 
   /** Every row and heading of a list, for a renderer that cannot recycle rows. */
@@ -178,7 +188,7 @@ private[thicket] object Slot {
     item:  Signal[A],
     menus: Boolean
   ): Element = {
-    val body = l.body(item)
+    val body = held(l.body(item))
     l.swipe.filter(_ => menus).fold(body) { swipe =>
       val own = ownMenu(body)
       def entries(a: A) =
@@ -251,26 +261,17 @@ private[thicket] object Slot {
   private def fragment[H](
     renderer: Renderer { type Handle = H },
     kids:     Seq[Element],
-    parent:   Option[H],
+    parent:   H,
     anchor:   () => Option[H]
   )(using Owner
-  ): Slot[H] =
-    parent match {
-      case None if kids.isEmpty => FragmentSlot(Vector.empty)
-      case None                 =>
-        // The same rule, and the same message, as a root Show or ForEach. A root Fragment
-        // with children used to mount nothing and say nothing (review 2026-10-20, P1-4).
-        throw new IllegalArgumentException(
-          "a Fragment needs a parent widget to put its children in; wrap it in a Column or Row"
-        )
-      case Some(p) =>
-        val slots = mutable.ArrayBuffer.empty[Slot[H]]
-        kids.foreach { kid =>
-          val a = precedingAnchor(slots, slots.length, anchor)
-          slots += build(renderer, kid, Some(p), a)
-        }
-        FragmentSlot(slots.toVector)
+  ): Slot[H] = {
+    val slots = mutable.ArrayBuffer.empty[Slot[H]]
+    kids.foreach { kid =>
+      val a = precedingAnchor(slots, slots.length, anchor)
+      slots += build(renderer, kid, Some(parent), a)
     }
+    FragmentSlot(slots.toVector)
+  }
 
   /** The anchor for the child at `index`: the last handle of the nearest preceding sibling that has one, else `outer`.
     *
@@ -333,23 +334,17 @@ private[thicket] object Slot {
 
   private def region[H](
     renderer:    Renderer { type Handle = H },
-    parent:      Option[H],
+    parent:      H,
     anchor:      () => Option[H],
     source:      RegionSource
   )(using owner: Owner
-  ): Slot[H] =
-    parent match {
-      case None =>
-        throw new IllegalArgumentException(
-          "a dynamic region (Show/ForEach) needs a parent widget; wrap it in a Column or Row"
-        )
-      case Some(p) =>
-        val slot = RegionSlot[H](renderer, p, anchor, source)
-        // Only `source.current()` is read tracked; the mounting inside `reconcile` is
-        // untracked, so the body's own signals do not re-trigger this effect.
-        val _ = Signal.effect(slot.reconcile(source.current()))
-        slot
-    }
+  ): Slot[H] = {
+    val slot = RegionSlot[H](renderer, parent, anchor, source)
+    // Only `source.current()` is read tracked; the mounting inside `reconcile` is
+    // untracked, so the body's own signals do not re-trigger this effect.
+    val _ = Signal.effect(slot.reconcile(source.current()))
+    slot
+  }
 
 }
 

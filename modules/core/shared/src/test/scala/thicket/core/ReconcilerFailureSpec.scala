@@ -17,6 +17,7 @@
 package thicket.core
 
 import thicket.testing.TestRenderer
+import thicket.renderer.SwipeAction
 import thicket.renderer.spi.{Mounted, Reconciler}
 import scala.collection.mutable
 import zio.test.*
@@ -139,14 +140,44 @@ object ReconcilerFailureSpec extends ZIOSpecDefault {
         chk.yes(fails(Fragment(Label("x")).safeArea()))
         chk.result
       },
-      test("a root Fragment with children is refused like a root Show") {
+      test("a Show, Switch, ForEach or Fragment can be a whole screen") {
         val chk = Checks()
         val o = Owner(); given Owner = o
-        val thrown =
-          try { val _ = Reconciler.mount(TestRenderer(), Fragment(Label("x"))); false }
-          catch { case _: IllegalArgumentException => true }
-        chk.yes(thrown)
+        val on = Var(false)
+        val n = Var(1)
+        def shown(e: Element) = {
+          val r = TestRenderer()
+          val m = Reconciler.mount(r, e)
+          () => r.childrenOf(m.handle).map(r.text)
+        }
+        val show = shown(Show(on)(Label("there")))
+        val switch = shown(Switch(n)(i => Label(s"$i")))
+        val each = shown(ForEach(n.map(1 to _), key = (i: Int) => i)(i => Label(i.map(_.toString))))
+        val themed = shown(Provide(Theme.active)(Fragment(Label("a"), Label("b"))))
+        chk.eq(show(), Nil)
+        on.set(true)
+        n.set(2)
+        chk.eq(show(), Seq("there"))
+        chk.eq(switch(), Seq("2"))
+        chk.eq(each(), Seq("1", "2"))
+        chk.eq(themed(), Seq("a", "b"))
         o.dispose()
+        chk.result
+      },
+      test("and a row of a list, also one with swipe actions") {
+        val chk = Checks()
+        val items = Var(Seq(1, 2))
+        val screen = thicket.testing.TestScreen(
+          LazyColumn(
+            items,
+            key = (i: Int) => i,
+            swipe = (i: Int) => Seq(SwipeAction("Drop")(items.update(_.filter(_ != i))))
+          )(i => Provide(Theme.active)(Switch(i)(v => Label(s"row $v"))))
+        )
+        chk.eq(screen.texts, Seq("row 1", "row 2"))
+        screen.chooseFromMenu("row 1", "Drop")
+        chk.eq(screen.texts, Seq("row 2"))
+        screen.close()
         chk.result
       }
     ) @@ TestAspect.sequential

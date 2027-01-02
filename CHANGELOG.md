@@ -18,6 +18,13 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
   would (`typeText`, `tap`, `choose`, `shows`), with no device or window and any test library. `TestScreen.app` does
   the same for a whole app, with its navigation and title bar ([README](README.md#testing-a-screen)).
 
+### Less to write
+
+- **`effect.launchThen(result => …)`,** in `thicket-effect-zio`, runs an effect and hands its result over on the UI
+  thread, where it may change signals. It used to take a `UiThread.run` by hand.
+- **A `Show`, `Switch`, `ForEach` or `Fragment` can be a whole screen,** or a row of a list. It used to fail when it was
+  shown, and needed a `Column` around it.
+
 ### Lists
 
 - **Section headings:** `LazyColumn(meals, _.id, section = _.day)` puts a heading wherever that text changes, drawn
