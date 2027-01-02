@@ -14,9 +14,8 @@ echo "== sbt: building the Scala JARs =="
 # Gradle needs the whole runtime classpath, not just the example's own classes, and sbt 2
 # has no usable classpath export (it prints CAS placeholders). So package each module and
 # collect the jars. scala3-library is left to Gradle's own dependency.
-(cd "$root" && sbt --error \
-  "coreJVM/package" \
-  "rendererAndroid/package" "examplesSharedJVM/package" "todoAndroid/package" >/dev/null)
+# One argument, `;`-separated: the sbt CI installs joins separate arguments with a space.
+(cd "$root" && sbt --error "coreJVM/package; rendererAndroid/package; examplesSharedJVM/package; todoAndroid/package" >/dev/null)
 
 # Ask for the version rather than globbing for it. The version is git-derived and contains
 # the commit sha, so every commit leaves a differently-named jar in the same directory and

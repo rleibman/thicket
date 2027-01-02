@@ -14,13 +14,8 @@ export PATH="$ANDROID_HOME/platform-tools:$JAVA_HOME/bin:$PATH"
 "$root/modules/renderer-android/setup.sh" >/dev/null
 
 echo "== sbt: building the Scala JARs =="
-(cd "$root" && sbt --error \
-  "coreJVM/package" "effectZioJVM/package" "servicesJVM/package" "servicesAndroid/package" \
-  "sqliteJVM/package" "sqliteAndroid/package" "locationJVM/package" "locationAndroid/package" \
-  "notificationsJVM/package" "notificationsAndroid/package" \
-  "motionJVM/package" "motionAndroid/package" "cameraJVM/package" "cameraAndroid/package" \
-  "httpChecksJVM/package" "httpAndroid/package" \
-  "rendererAndroid/package" "gallerySharedJVM/package" "galleryAndroid/package" >/dev/null)
+# One argument, `;`-separated: the sbt CI installs joins separate arguments with a space.
+(cd "$root" && sbt --error "coreJVM/package; effectZioJVM/package; servicesJVM/package; servicesAndroid/package; sqliteJVM/package; sqliteAndroid/package; locationJVM/package; locationAndroid/package; notificationsJVM/package; notificationsAndroid/package; motionJVM/package; motionAndroid/package; cameraJVM/package; cameraAndroid/package; httpChecksJVM/package; httpAndroid/package; rendererAndroid/package; gallerySharedJVM/package; galleryAndroid/package" >/dev/null)
 
 # The version and the Scala version, asked rather than assumed: both are in the jar paths.
 vers=$(cd "$root" && sbt --error "print coreJVM/version; print coreJVM/scalaVersion" 2>/dev/null | tr -d '\r' | sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g' | grep -E '^[0-9]' | tail -2)

@@ -28,12 +28,12 @@ run() { # name, env var, binary, how many checks there are
   local verdict
   verdict=$(grep -E '(ALL CHECKS PASSED|CHECK\(S\) FAILED)' "$logs/$name.log" | tail -1 || true)
   local faults
-  faults=$(grep -cE '-CRITICAL|signal 11|uncaught exception' "$logs/$name.log" || true)
+  faults=$(grep -cE -e '-CRITICAL|signal 11|uncaught exception' "$logs/$name.log" || true)
   # Checks sit inside searches for a widget, and vanish with it.
   local passed
   passed=$(grep -cE ' ok ' "$logs/$name.log" || true)
   echo "   exit $code; ${verdict:-no verdict}; $faults fault line(s); $passed checks passed of $expected"
-  if [ "$code" -ne 0 ] || [ "$passed" -lt "$expected" ] || [ "$faults" -ne 0 ] || ! grep -q 'ALL CHECKS PASSED' <<<"$verdict"; then
+  if [ "$code" -ne 0 ] || [ "$passed" -lt "$expected" ] || [ "$faults" != 0 ] || ! grep -q 'ALL CHECKS PASSED' <<<"$verdict"; then
     grep -E 'FAIL|CRITICAL|signal 11|uncaught' "$logs/$name.log" | head -20 || true
     status=1
   fi
