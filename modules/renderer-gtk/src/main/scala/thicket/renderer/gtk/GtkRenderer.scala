@@ -22,10 +22,10 @@ import scala.collection.mutable
 import thicket.core.Rgb
 import thicket.renderer.*
 import thicket.renderer.spi.*
-import sn.gnome.gdk4.internal.GdkModifierType
+import sn.gnome.gdk4.internal.{GdkDisplay, GdkModifierType}
 import sn.gnome.gtk4.internal.*
 import sn.gnome.gobject.internal.*
-import sn.gnome.glib.internal.{GDestroyNotify, gchar, gpointer}
+import sn.gnome.glib.internal.{GDestroyNotify, g_free, gchar, gpointer}
 import sn.gnome.glib.internal.{GSourceFunc, g_idle_add}
 import sn.gnome.gio.internal.{GAsyncReadyCallback, GCancellable, g_cancellable_cancel, g_cancellable_new}
 import sn.gnome.gio.internal.{GListModel, GListStore, g_list_model_get_item, g_list_model_get_n_items}
@@ -117,67 +117,109 @@ final private[thicket] class GtkRenderer extends Renderer {
     */
   private val setterParent = perHandle[Ptr[GtkWidget]]
 
-  /** One CSS provider per themed widget.
-    *
-    * GTK has no per-widget colour setter, so an override becomes a tiny stylesheet scoped to that widget by a generated
-    * class. Widgets the app did not override get no provider at all — which is the point: they keep following the
-    * user's GTK theme.
-    */
-  private val cssProviders = perHandle[Ptr[GtkCssProvider]]
-  private var nextCssClass = 0
+  /** The colours an app gave a widget; `None` leaves that one to the user's GTK theme. */
+  final private case class Colours(
+    fill: Option[Rgb] = None,
+    text: Option[Rgb] = None
+  ) {
 
-  /** Attach a stylesheet to one widget, and optionally to its direct children.
-    *
-    * `childDeclaration` is a *separate flat rule*, not CSS nesting. GTK4's parser has no `&` selector: the previous
-    * version emitted `.sui-1 { color: X; & > * { color: X; } }` and GTK answered
-    *
-    * {{{
-    * Gtk-WARNING: Theme parser error: <data>:1:26-27: Expected an identifier
-    * }}}
-    *
-    * — column 26 being the `&`. It then abandoned the rest of the block, so the child rule never applied and a tinted
-    * container's children kept the platform's colour. It had been doing that since theming landed, 26 times per run of
-    * the demo, and nothing noticed because the self-tests grep for `Gtk-CRITICAL` while this is a `Gtk-WARNING`.
-    */
-  private def applyCss(
-    handle:           Ptr[GtkWidget],
-    declaration:      String,
-    childDeclaration: String = ""
-  ): Unit = {
-    val cls = cssProviders.get(handle) match {
-      case Some(_) => cssClassOf(handle)
-      case None    =>
-        nextCssClass += 1
-        val c = s"sui-$nextCssClass"
-        cssClasses(handle) = c
-        Zone(gtk_widget_add_css_class(handle, toCString(c)))
-        c
+    /** The text colour for the children is a *separate flat rule*, so a button's own `GtkLabel` gets it: GTK4's parser
+      * has no `&` selector, and given a nested rule it warns and drops the rest of the block (#30).
+      */
+    def css(cls: String): String = {
+      val colour = text.fold("")(c => s"color: ${hex(c)};")
+      val background = fill.fold("")(c => s"background-image: none; background-color: ${hex(c)};")
+      s".$cls { $background $colour }" + (if colour.isEmpty then "" else s" .$cls > * { $colour }")
     }
-    val provider = cssProviders.getOrElseUpdate(
-      handle, {
-        val fresh = gtk_css_provider_new()
-        // Added to the display once, when made — not on every restyle, which re-added the same
-        // provider each time — and removed in `destroy` (review 2026-10-20, P2-1).
-        gtk_style_context_add_provider_for_display(
-          gtk_widget_get_display(handle),
-          fresh.asInstanceOf[Ptr[GtkStyleProvider]],
-          600.toUInt.asInstanceOf[sn.gnome.glib.internal.guint] // above the theme, below user CSS
-        )
-        Handles.cssProvidersLive.incrementAndGet()
-        // Tell us when GTK rejects what we wrote. Connected once per provider, at creation,
-        // because a stylesheet this renderer generates is always a bug if it does not parse
-        // — and GTK's own response is a stderr warning nobody reads.
-        Handles.connect(fresh, "parsing-error", Handles.cssParsingErrorPtr, 0L)
-        fresh
-      }
-    )
-    val sheet =
-      if childDeclaration.isEmpty then s".$cls { $declaration }"
-      else s".$cls { $declaration } .$cls > * { $childDeclaration }"
-    Zone(gtk_css_provider_load_from_string(provider, toCString(sheet)))
+
   }
 
-  private val cssClasses = perHandle[String]
+  /** GTK has no per-widget colour setter, so colours become a small stylesheet for a generated class. The widgets with
+    * the same colours share it. One that the app gave none has no class either, and keeps following the user's theme.
+    */
+  final private class ColourSheet(
+    val cls:      String,
+    val provider: Ptr[GtkCssProvider]
+  ) {
+
+    var users = 0
+
+  }
+
+  private val colourSheets = mutable.Map.empty[Colours, ColourSheet]
+  private val coloursAsked = perHandle[Colours]
+  private val coloursShown = perHandle[Colours]
+  private var nextCssClass = 0
+
+  private def askColours(handle: Ptr[GtkWidget])(change: Colours => Colours): Unit = {
+    val asked = change(coloursAsked.getOrElse(handle, Colours()))
+    if asked == Colours() then { val _ = coloursAsked.remove(handle) }
+    else coloursAsked(handle) = asked
+  }
+
+  /** Give the widget the sheet for the colours asked of it. After a whole patch, not for each prop: a button's fill and
+    * text colour are two props, and the sheet for the first alone would be made only to be thrown away.
+    */
+  private def showColours(handle: Ptr[GtkWidget]): Unit = {
+    val asked = coloursAsked.get(handle)
+    val shown = coloursShown.get(handle)
+    if asked != shown then {
+      asked.foreach { c =>
+        val sheet = colourSheets.getOrElseUpdate(c, newColourSheet(c, gtk_widget_get_display(handle)))
+        sheet.users += 1
+        coloursShown(handle) = c
+        Zone(gtk_widget_add_css_class(handle, toCString(sheet.cls)))
+      }
+      shown.foreach { c =>
+        Zone(gtk_widget_remove_css_class(handle, toCString(colourSheets(c).cls)))
+        leaveColourSheet(c, gtk_widget_get_display(handle))
+      }
+      if asked.isEmpty then { val _ = coloursShown.remove(handle) }
+    }
+  }
+
+  private def newColourSheet(
+    colours: Colours,
+    display: Ptr[GdkDisplay]
+  ): ColourSheet = {
+    nextCssClass += 1
+    val sheet = ColourSheet(s"sui-$nextCssClass", gtk_css_provider_new())
+    gtk_style_context_add_provider_for_display(
+      display,
+      sheet.provider.asInstanceOf[Ptr[GtkStyleProvider]],
+      600.toUInt.asInstanceOf[sn.gnome.glib.internal.guint] // above the theme, below user CSS
+    )
+    Handles.cssProvidersLive.incrementAndGet()
+    // A stylesheet this renderer generates is always a bug if it does not parse, and GTK's own response is a stderr
+    // warning nobody reads.
+    Handles.connect(sheet.provider, "parsing-error", Handles.cssParsingErrorPtr, 0L)
+    Zone(gtk_css_provider_load_from_string(sheet.provider, toCString(colours.css(sheet.cls))))
+    sheet
+  }
+
+  /** The last widget to leave takes the sheet off the display: left there, GTK would match it on every restyle. */
+  private def leaveColourSheet(
+    colours: Colours,
+    display: Ptr[GdkDisplay]
+  ): Unit =
+    colourSheets.get(colours).foreach { sheet =>
+      sheet.users -= 1
+      if sheet.users == 0 then {
+        colourSheets.remove(colours)
+        gtk_style_context_remove_provider_for_display(display, sheet.provider.asInstanceOf[Ptr[GtkStyleProvider]])
+        g_object_unref(sheet.provider.asInstanceOf[gpointer])
+        Handles.cssProvidersLive.decrementAndGet()
+      }
+    }
+
+  /** The stylesheet a widget's colours came to, if it has any. For the self-tests. */
+  def colourSheetOf(handle: Ptr[GtkWidget]): Option[String] =
+    coloursShown.get(handle).flatMap(colourSheets.get).map { sheet =>
+      val css = gtk_css_provider_to_string(sheet.provider)
+      val text = fromCString(css.asInstanceOf[CString])
+      g_free(css.asInstanceOf[gpointer])
+      text
+    }
 
   /** Widgets with `Grow(true)`, and the padding each asked for. */
   // Only widgets that set Grow, either way: one that never mentioned it keeps whatever expand
@@ -222,7 +264,6 @@ final private[thicket] class GtkRenderer extends Renderer {
     gtk_widget_set_margin_start(handle, dp)
     gtk_widget_set_margin_end(handle, dp)
   }
-  private def cssClassOf(h: Ptr[GtkWidget]): String = cssClasses(h)
 
   def platform: String = "gtk4"
 
@@ -373,6 +414,14 @@ final private[thicket] class GtkRenderer extends Renderer {
   }
 
   def update(
+    handle: Handle,
+    patch:  Seq[Prop]
+  ): Unit = {
+    applyProps(handle, patch)
+    showColours(handle)
+  }
+
+  private def applyProps(
     handle: Handle,
     patch:  Seq[Prop]
   ): Unit =
@@ -790,12 +839,10 @@ final private[thicket] class GtkRenderer extends Renderer {
 
       case Prop.Tint(color) =>
         // `None` means "leave it to the platform" — deliberately not "use black".
-        // The second rule is for the children, so a button's internal GtkLabel inherits it;
-        // it is passed separately because GTK4 cannot parse a nested `&` selector.
-        color.foreach(c => applyCss(handle, s"color: ${hex(c)};", s"color: ${hex(c)};"))
+        askColours(handle)(_.copy(text = color))
 
       case Prop.Fill(color) =>
-        color.foreach(c => applyCss(handle, s"background-image: none; background-color: ${hex(c)};"))
+        askColours(handle)(_.copy(fill = color))
 
       case Prop.Picture(source) => pictures.set(handle, source)
 
@@ -1483,16 +1530,7 @@ final private[thicket] class GtkRenderer extends Renderer {
     virtualBinders.get(handle).foreach(_.foreach(Handles.release))
     menuIds.get(handle).foreach(_.foreach(Handles.release))
     alertCancel.get(handle).foreach(cancelAlert)
-    // A provider is added to the whole display, so leaving it there kept every themed widget's
-    // stylesheet in GTK's cascade for the life of the process, re-matched on every restyle.
-    cssProviders.get(handle).foreach { p =>
-      gtk_style_context_remove_provider_for_display(
-        gtk_widget_get_display(handle),
-        p.asInstanceOf[Ptr[GtkStyleProvider]]
-      )
-      g_object_unref(p.asInstanceOf[gpointer])
-      Handles.cssProvidersLive.decrementAndGet()
-    }
+    coloursShown.get(handle).foreach(leaveColourSheet(_, gtk_widget_get_display(handle)))
     // A popover is parented to its widget, so it must be unparented before the widget
     // goes — GTK4 frees a widget's children with it, and the popover is not in the child
     // list the box knows about.

@@ -83,9 +83,11 @@ checked is in [docs/14-releasing.md](docs/14-releasing.md) §14.5; why things ar
 - **Leaving a screen with a `LazyColumn`** left a reference to it behind, which could crash the app later.
 - **A `Grid` with many cells** is built and taken down in time that grows with their number, not its square.
 - **Each `Alert`** left a little memory behind.
+- **A `Button` in an app's own accent colour** has that colour as its background. It had only the text colour meant for it.
 
 ### Fixed on Android
 
+- **A `Button` in an app's own colour** keeps its shape and its ripple, and looks different when it is disabled.
 - **A damaged SQLite database is no longer deleted.** Android does so by itself, and the app went on with an empty one.
   Opening or reading it now throws an `SQLException`, as on the other platforms, and the file stays as it is.
 - **A `Column` with a `Spacer` in it, inside a `Row`,** had no width, so nothing in it showed.

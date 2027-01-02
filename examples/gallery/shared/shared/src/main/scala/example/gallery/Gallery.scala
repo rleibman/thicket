@@ -325,6 +325,25 @@ object Gallery {
     heard
   }
 
+  /** Buttons in the same theme, mounted beside the app, and how to take them down again. For the self-tests. */
+  def themedButtons[H](
+    renderer: Renderer { type Handle = H },
+    count:    Int
+  ): () => Unit = {
+    val owner = Owner()
+    given Owner = owner
+    val buttons = Reconciler.mount(
+      renderer,
+      Provide(Theme.active.withColor(ColorRole.Accent, Rgb(0x20, 0x60, 0x40))) {
+        Column()((1 to count).map(i => Button(s"$i")(()))*)
+      }
+    )
+    () => {
+      buttons.dispose()
+      owner.dispose()
+    }
+  }
+
   /** The TabView's tab titles. On the object so the self-test can name them. */
   val tabTitles: Seq[String] = Seq("Home", "Mail", "Settings")
 

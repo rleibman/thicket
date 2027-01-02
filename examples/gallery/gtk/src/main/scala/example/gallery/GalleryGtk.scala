@@ -568,6 +568,25 @@ object GalleryGtk {
         s"$entries before, ${GtkInspect.rendererEntries} after"
       )
     }
+    {
+      val sheets = GtkInspect
+        .findAll(root)(w => GtkInspect.isButton(w) && GtkInspect.allTexts(w) == List("Scoped red"))
+        .flatMap(GtkInspect.colourSheet)
+      check(
+        "a themed button has the theme's background and the text colour that goes with it",
+        sheets.exists(s => s.contains("background-color: rgb(176,48,48)") && s.contains("\n  color:")),
+        sheets.toString
+      )
+      val before = GtkInspect.liveCssProviders
+      val takeDown = Gallery.themedButtons(GtkInspect.renderer, 300)
+      val during = GtkInspect.liveCssProviders
+      takeDown()
+      check(
+        "300 buttons in one theme share a stylesheet, which goes with them",
+        during == before + 1 && GtkInspect.liveCssProviders == before,
+        s"$before before, $during with them, ${GtkInspect.liveCssProviders} after"
+      )
+    }
     val viewStacks = GtkInspect.findAll(root)(GtkInspect.isViewStack)
     check(
       "one AdwViewStack, with a switcher bar beside it",
@@ -1391,6 +1410,7 @@ object GalleryGtk {
   /** The 10 000-row LazyColumn after its data changes under it (review 2026-10-20, P1-3, P2-2). */
   private def lazyList(
     baseline:  Int,
+    entries:   Int,
     providers: Int
   ): Unit = {
     def click(label: String) =
@@ -1419,7 +1439,7 @@ object GalleryGtk {
         // of it, and after a frame has been drawn that is later than the pop (a ~200 ms pause before the reset was
         // enough to make the count below read one too many, then settle).
         when(200)(
-          GtkInspect.containerDepth == 1 && GtkInspect.liveListBinders == 0 && GtkInspect.liveCssProviders == providers
+          GtkInspect.containerDepth == 1 && GtkInspect.liveListBinders == 0 && GtkInspect.rendererEntries == entries
         ) {
           check(
             "leaving the list releases its list-view callbacks",
@@ -1428,12 +1448,13 @@ object GalleryGtk {
           )
           // Not equal: the root page the reset replaced is released in the meantime too,
           // which is the same fix seen from the other side.
-          // The reset replaced the catalogue with an identical one, and the old one's themed
-          // widgets have gone: one stylesheet each, as many as before — not twice as many.
+          // The reset replaced the catalogue with an identical one. The stylesheets can't show that the old one has
+          // gone, because the two share them, so this counts what the renderer holds for its widgets.
           check(
-            "the replaced catalogue's CSS providers were removed from the display",
-            GtkInspect.liveCssProviders == providers && providers > 0,
-            s"$providers before the reset, ${GtkInspect.liveCssProviders} after"
+            "the replaced catalogue's widgets have left the renderer's tables, and no stylesheet is left over",
+            GtkInspect.rendererEntries == entries && GtkInspect.liveCssProviders == providers && providers > 0,
+            s"$entries entries and $providers stylesheets before the reset, " +
+              s"${GtkInspect.rendererEntries} and ${GtkInspect.liveCssProviders} after"
           )
           check(
             "and the page's other callbacks with it: no more are held than before it was pushed",
@@ -1651,6 +1672,7 @@ object GalleryGtk {
     // The page releases below wait for pages to be freed, which happens when their transition
     // ends; without transitions that is at once, whatever the compositor is doing.
     GtkInspect.animateTransitions(false)
+    val entriesAtReset = GtkInspect.rendererEntries
     val providersBefore = GtkInspect.liveCssProviders
 
     // Reset from one page deep. AdwNavigationView will not pop its root, so the old root
@@ -1676,7 +1698,7 @@ object GalleryGtk {
     )
     when(50)(listTexts.nonEmpty) {
       check("the mounted list holds bind, unbind and teardown callbacks", GtkInspect.liveListBinders == 3)
-      lazyList(beforeList, providersBefore)
+      lazyList(beforeList, entriesAtReset, providersBefore)
     }
   }
 

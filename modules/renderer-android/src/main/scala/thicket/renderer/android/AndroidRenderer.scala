@@ -17,6 +17,7 @@
 package thicket.renderer.android
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.os.{Build, Handler, Looper}
 import android.graphics.Typeface
 import android.util.TypedValue
@@ -417,13 +418,25 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
         // using the theme attribute. Only an explicit override sets a literal colour.
         color.foreach { c =>
           handle match {
+            // Disabled, it looks as the platform's own do, and so does its background.
+            case b: Button   => b.setTextColor(whileEnabled(argb(c), disabledOf(b.getTextColors)))
             case t: TextView => t.setTextColor(argb(c))
             case _ => ()
           }
         }
 
       case Prop.Fill(color) =>
-        color.foreach(c => handle.setBackgroundColor(argb(c)))
+        color.foreach { c =>
+          handle match {
+            // Tinted, not replaced: the background is also the button's shape, its margin and its ripple.
+            case b: Button =>
+              val own = themeAttr(_root_.android.R.attr.colorButtonNormal)
+              val disabled =
+                if own.resourceId != 0 then disabledOf(context.getColorStateList(own.resourceId)) else own.data
+              b.setBackgroundTintList(whileEnabled(argb(c), disabled))
+            case v => v.setBackgroundColor(argb(c))
+          }
+        }
 
       case Prop.Picture(source) =>
         handle match {
@@ -942,6 +955,16 @@ final private[thicket] class AndroidRenderer(context: Context) extends Renderer 
     AndroidRenderer.dateDialog = Some(dialog)
     dialog.show()
   }
+
+  private val disabledState = Array(-_root_.android.R.attr.state_enabled)
+
+  private def disabledOf(colours: ColorStateList): Int =
+    colours.getColorForState(disabledState, colours.getDefaultColor)
+
+  private def whileEnabled(
+    colour:   Int,
+    disabled: Int
+  ): ColorStateList = ColorStateList(Array(disabledState, Array.empty[Int]), Array(disabled, colour))
 
   /** A theme colour attribute as a colour, whether the theme gives it as a resource or a literal. */
   private def colourAttr(attr: Int): Int = {

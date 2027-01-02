@@ -122,7 +122,10 @@ object GtkInspect {
   /** Entries across the renderer's per-handle tables; must come back down when widgets are destroyed. */
   def rendererEntries: Int = GtkApp.liveRenderer.tableEntries
 
-  /** CSS providers on the display, one per live themed widget; it must fall when themed widgets go. */
+  /** The stylesheet for the colours an app gave a widget, if it gave any. */
+  def colourSheet(widget: Ptr[GtkWidget]): Option[String] = GtkApp.liveRenderer.colourSheetOf(widget)
+
+  /** CSS providers on the display, one for each set of colours in use; it must fall when themed widgets go. */
   def liveCssProviders: Int = Handles.cssProvidersLive.get()
 
   /** Bind, unbind and teardown callbacks held for mounted LazyColumns — three each, and two more for one with headings.
