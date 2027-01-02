@@ -1522,8 +1522,17 @@ final private[thicket] class GtkRenderer extends Renderer {
 
     // Everything keyed by this handle, in every table. The handle is a raw pointer, so an
     // entry left behind would be found again by whatever GTK allocates at that address next.
+    val wasScroll = kinds.get(handle).contains(WidgetKind.Scroll)
     perHandleMaps.foreach(_.remove(handle))
     perHandleSets.foreach(_ -= handle)
+    // And what was in it: a LazyColumn's own view is no handle, so nothing destroys it by name.
+    if wasScroll then
+      setterParent.filterInPlace(
+        (
+          _,
+          scroll
+        ) => scroll != handle
+      )
   }
 
   override def present(handle: Handle): Unit =
